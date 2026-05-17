@@ -1,0 +1,34 @@
+services:
+  crypto-note-backend:
+    build: .
+    container_name: crypto-note-backend
+    volumes:
+      - ..:/workspace:cached
+    ports:
+      - "8080:8080"
+    network_mode: host
+#   db:
+#     image: postgres:18
+#     container_name: crypto-note-db
+#     env_file:
+#       - ../.env
+#     ports:
+#       - "54320:5432"
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/18/data
+#     environment:
+#       - TZ=Asia/Tokyo
+#       - PGTZ=Asia/Tokyo
+#   localstack:
+#     image: localstack/localstack:latest
+#     container_name: localstack
+#     ports:
+#       - "45660:4566"
+#     environment:
+#       - EAGER_SERVICE_LOADING=1
+#     volumes:
+#       - "./scripts:/etc/localstack/init/ready.d"
+#       - "./data:/home/localstack/data"
+
+# volumes:
+#   postgres_data:
