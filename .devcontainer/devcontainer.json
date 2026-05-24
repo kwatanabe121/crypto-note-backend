@@ -3,7 +3,7 @@
 {
 	"name": "crypto-note-backend",
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-	"overrideCommand": true,
+	"overrideCommand": false,
 	"dockerComposeFile": "compose.yml",
 	"service": "crypto-note-backend",
 	// "postCreateCommand": "git config --global --add safe.directory /workspace",

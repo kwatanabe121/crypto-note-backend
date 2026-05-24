@@ -12,12 +12,12 @@ RUN apt-get update && apt-get install -y \
     curl \
     git
 
-# # locales
-# RUN echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && locale-gen && source /etc/default/locale
-
 # user
 RUN groupadd --gid ${USER_GID} ${USERNAME} \
     && useradd --uid ${USER_UID} --gid ${USER_GID} -m ${USERNAME} \
     && echo ${USERNAME} ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/${USERNAME} \
     && chmod 0440 /etc/sudoers.d/${USERNAME}
 USER ${USERNAME}
+
+# diesel_cli
+RUN cargo install diesel_cli

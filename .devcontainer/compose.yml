@@ -8,6 +8,7 @@ services:
       - "8080:8080"
     depends_on:
       - db
+    command: sleep infinity
   db:
     image: postgres:18
     container_name: crypto-note-db
@@ -21,6 +22,7 @@ services:
       POSTGRES_PASSWORD: developer
       TZ: Asia/Tokyo
       PGTZ: Asia/Tokyo
+    command: sleep infinity
 
 volumes:
   postgres_data:
