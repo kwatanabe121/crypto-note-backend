@@ -11,4 +11,4 @@ serde = "1.0"
 tokio = { version = "1.52", features = ["rt-multi-thread"] }
 tower-http = { version = "0.6", features = ["trace"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3.23", features = ["std", "fmt", "env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["std", "fmt", "env-filter"] }
