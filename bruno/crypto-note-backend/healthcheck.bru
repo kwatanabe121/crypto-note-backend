@@ -5,11 +5,12 @@ meta {
 }
 
 get {
-  url: {{BASE_URL}}/healthcheck
+  url: {{BASE_URL}}/api/healthcheck
   body: none
   auth: inherit
 }
 
 settings {
   encodeUrl: true
+  timeout: 0
 }
