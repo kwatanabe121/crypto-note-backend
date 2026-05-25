@@ -21,3 +21,6 @@ USER ${USERNAME}
 
 # diesel_cli
 RUN cargo install diesel_cli
+
+# rustfmt
+RUN rustup component add rustfmt
