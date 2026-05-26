@@ -2,15 +2,20 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    body::Bytes,
+    body::{Body, Bytes},
     extract::{Path, State},
     response::IntoResponse,
     routing::{get, post},
 };
+use serde::Serialize;
 use uuid::Uuid;
 
 use crate::usecase::{
-    dto::notes::{CreateNoteInput, UpdateNoteInput},
+    dto::{
+        AppDateTime,
+        notes::{CreateNoteInput, Note, NoteId, UpdateNoteInput},
+        users::UserId,
+    },
     notes_service::NotesUsecase,
 };
 
@@ -24,8 +29,11 @@ where
         .route("/", post(create_note))
         .route(
             "/{id}",
-            get(get_note_by_id).put(update_note).delete(delete_note),
+            get(get_note_metadata_by_id)
+                .put(update_note)
+                .delete(delete_note),
         )
+        .route("/{id}/body", get(get_note_body_by_id))
         .with_state(state)
 }
 
@@ -34,7 +42,28 @@ struct NotesHandlerState<T: NotesUsecase> {
     notes_service: Arc<T>,
 }
 
-async fn get_note_by_id<T: NotesUsecase>(
+#[derive(Serialize)]
+struct NoteResponse {
+    id: NoteId,
+    user_id: UserId,
+    encryption_version: i32,
+    created_at: AppDateTime,
+    updated_at: AppDateTime,
+}
+
+impl From<Note> for NoteResponse {
+    fn from(value: Note) -> Self {
+        NoteResponse {
+            id: value.id,
+            user_id: value.user_id,
+            encryption_version: value.encryption_version,
+            created_at: value.created_at,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
+async fn get_note_metadata_by_id<T: NotesUsecase>(
     State(state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
 ) -> impl IntoResponse {
@@ -42,9 +71,19 @@ async fn get_note_by_id<T: NotesUsecase>(
         .notes_service
         .get_from_id(note_id)
         .await
-        .map(|note| Json(note))
+        .map(|note| Json::<NoteResponse>(note.into()))
 }
 
+async fn get_note_body_by_id<T: NotesUsecase>(
+    State(state): State<NotesHandlerState<T>>,
+    Path(note_id): Path<Uuid>,
+) -> impl IntoResponse {
+    state
+        .notes_service
+        .get_from_id(note_id)
+        .await
+        .map(|note| Body::from(note.body).into_response())
+}
 async fn create_note<T: NotesUsecase>(
     State(state): State<NotesHandlerState<T>>,
     body: Bytes,
@@ -57,7 +96,7 @@ async fn create_note<T: NotesUsecase>(
             encryption_version: 0,
         })
         .await
-        .map(|note| Json(note))
+        .map(|note| Json::<NoteResponse>(note.into()))
 }
 
 async fn update_note<T: NotesUsecase>(
@@ -73,7 +112,7 @@ async fn update_note<T: NotesUsecase>(
             encryption_version: None, // TODO
         })
         .await
-        .map(|note| Json(note))
+        .map(|note| Json::<NoteResponse>(note.into()))
 }
 
 async fn delete_note<T: NotesUsecase>(

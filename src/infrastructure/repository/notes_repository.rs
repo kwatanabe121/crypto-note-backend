@@ -45,7 +45,12 @@ impl NotesRepositoryInterface for NotesRepository {
             .first(&mut conn)
             .map_err(|e| {
                 tracing::error!(error = %e);
-                UsecaseError::Db(DbError::QueryFailed)
+                match e {
+                    diesel::result::Error::NotFound => {
+                        UsecaseError::Notes(NotesServiceError::NoteNotFound)
+                    }
+                    _ => UsecaseError::Db(DbError::QueryFailed),
+                }
             })?;
 
         Ok(note.into())
