@@ -1,2 +1,4 @@
 pub mod dto;
-pub mod notes;
+pub mod error;
+pub mod notes_service;
+pub mod repository_interface;

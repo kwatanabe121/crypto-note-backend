@@ -1,0 +1,20 @@
+meta {
+  name: create note
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{BASE_URL}}/api/notes
+  body: file
+  auth: inherit
+}
+
+body:file {
+  file: @file(\\wsl.localhost\Ubuntu\home\kazumi\dev\crypto-note-backend\Cargo.toml) @contentType(application/octet-stream)
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
