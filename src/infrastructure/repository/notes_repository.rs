@@ -43,13 +43,13 @@ impl NotesRepositoryInterface for NotesRepository {
         let note = NotesRecord::query()
             .filter(schema::notes::id.eq(id))
             .first(&mut conn)
-            .map_err(|e| {
-                tracing::error!(error = %e);
-                match e {
-                    diesel::result::Error::NotFound => {
-                        UsecaseError::Notes(NotesServiceError::NoteNotFound)
-                    }
-                    _ => UsecaseError::Db(DbError::QueryFailed),
+            .map_err(|e| match e {
+                diesel::result::Error::NotFound => {
+                    UsecaseError::Notes(NotesServiceError::NoteNotFound)
+                }
+                _ => {
+                    tracing::error!(error = %e);
+                    UsecaseError::Db(DbError::QueryFailed)
                 }
             })?;
 
@@ -86,13 +86,13 @@ impl NotesRepositoryInterface for NotesRepository {
         let note = diesel::update(&update_record)
             .set(&update_record)
             .get_result::<NotesRecord>(&mut conn)
-            .map_err(|e| {
-                tracing::error!(error = %e);
-                match e {
-                    diesel::result::Error::NotFound => {
-                        UsecaseError::Notes(NotesServiceError::NoteNotFound)
-                    }
-                    _ => UsecaseError::Db(DbError::QueryFailed),
+            .map_err(|e| match e {
+                diesel::result::Error::NotFound => {
+                    UsecaseError::Notes(NotesServiceError::NoteNotFound)
+                }
+                _ => {
+                    tracing::error!(error = %e);
+                    UsecaseError::Db(DbError::QueryFailed)
                 }
             })?;
 
