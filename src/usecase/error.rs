@@ -4,16 +4,19 @@ use axum::{http::StatusCode, response::IntoResponse};
 pub type Result<T> = std::result::Result<T, UsecaseError>;
 
 /// エラー型
+#[derive(Debug)]
 pub enum UsecaseError {
     Db(DbError),
     Notes(NotesServiceError),
 }
 
+#[derive(Debug)]
 pub enum DbError {
     ConnectionFailed,
     QueryFailed,
 }
 
+#[derive(Debug)]
 pub enum NotesServiceError {
     NoteNotFound,
 }

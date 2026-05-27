@@ -119,3 +119,179 @@ impl NotesRepositoryInterface for NotesRepository {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+
+    use diesel::{
+        ExpressionMethods, RunQueryDsl,
+        r2d2::{ConnectionManager, Pool},
+    };
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::{
+        schema,
+        usecase::{
+            dto::notes::{CreateNoteInput, UpdateNoteInput},
+            error::{NotesServiceError, UsecaseError},
+            repository_interface::NotesRepositoryInterface,
+        },
+    };
+
+    fn build_pool() -> DbConnPool {
+        dotenvy::dotenv().ok();
+        let database_url = env::var("TEST_DATABASE_URL")
+            .or_else(|_| env::var("DATABASE_URL"))
+            .expect("TEST_DATABASE_URL or DATABASE_URL must be set");
+        let manager = ConnectionManager::<DbConnection>::new(database_url);
+
+        Pool::builder()
+            .max_size(1)
+            .build(manager)
+            .expect("failed to create test database pool")
+    }
+
+    fn create_test_user(pool: &DbConnPool) -> Uuid {
+        let mut conn = pool.get().expect("failed to get test database connection");
+        let email = format!("notes-repository-test-{}@example.com", Uuid::new_v4());
+
+        diesel::insert_into(schema::users::table)
+            .values(schema::users::email.eq(email))
+            .returning(schema::users::id)
+            .get_result(&mut conn)
+            .expect("failed to create test user")
+    }
+
+    fn delete_test_user(pool: &DbConnPool, user_id: Uuid) {
+        let mut conn = pool.get().expect("failed to get test database connection");
+        diesel::delete(schema::users::table.filter(schema::users::id.eq(user_id)))
+            .execute(&mut conn)
+            .expect("failed to delete test user");
+    }
+
+    fn assert_note_not_found(result: Result<impl Sized>) {
+        match result {
+            Err(UsecaseError::Notes(NotesServiceError::NoteNotFound)) => {}
+            _ => panic!("expected NoteNotFound"),
+        }
+    }
+
+    #[test]
+    fn create_and_get_from_id_return_note() {
+        let runtime = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");
+        runtime.block_on(async {
+            let pool = build_pool();
+            let user_id = create_test_user(&pool);
+            let repository = NotesRepository::new(pool.clone());
+
+            let created = repository
+                .create(CreateNoteInput {
+                    user_id,
+                    body: b"encrypted note body".to_vec(),
+                    encryption_version: 1,
+                })
+                .await
+                .expect("failed to create note");
+
+            let found = repository
+                .get_from_id(created.id)
+                .await
+                .expect("failed to get note");
+
+            assert_eq!(found.id, created.id);
+            assert_eq!(found.user_id, user_id);
+            assert_eq!(found.body, b"encrypted note body");
+            assert_eq!(found.encryption_version, 1);
+
+            delete_test_user(&pool, user_id);
+        });
+    }
+
+    #[test]
+    fn update_changes_note_fields() {
+        let runtime = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");
+        runtime.block_on(async {
+            let pool = build_pool();
+            let user_id = create_test_user(&pool);
+            let repository = NotesRepository::new(pool.clone());
+
+            let created = repository
+                .create(CreateNoteInput {
+                    user_id,
+                    body: b"before".to_vec(),
+                    encryption_version: 1,
+                })
+                .await
+                .expect("failed to create note");
+
+            let updated = repository
+                .update(UpdateNoteInput {
+                    id: created.id,
+                    body: Some(b"after".to_vec()),
+                    encryption_version: Some(2),
+                })
+                .await
+                .expect("failed to update note");
+
+            assert_eq!(updated.id, created.id);
+            assert_eq!(updated.user_id, user_id);
+            assert_eq!(updated.body, b"after");
+            assert_eq!(updated.encryption_version, 2);
+            assert!(updated.updated_at >= created.updated_at);
+
+            delete_test_user(&pool, user_id);
+        });
+    }
+
+    #[test]
+    fn delete_removes_note() {
+        let runtime = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");
+        runtime.block_on(async {
+            let pool = build_pool();
+            let user_id = create_test_user(&pool);
+            let repository = NotesRepository::new(pool.clone());
+
+            let created = repository
+                .create(CreateNoteInput {
+                    user_id,
+                    body: b"to delete".to_vec(),
+                    encryption_version: 1,
+                })
+                .await
+                .expect("failed to create note");
+
+            repository
+                .delete(created.id)
+                .await
+                .expect("failed to delete note");
+
+            assert_note_not_found(repository.get_from_id(created.id).await);
+
+            delete_test_user(&pool, user_id);
+        });
+    }
+
+    #[test]
+    fn missing_note_operations_return_not_found() {
+        let runtime = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");
+        runtime.block_on(async {
+            let pool = build_pool();
+            let repository = NotesRepository::new(pool);
+            let missing_id = Uuid::new_v4();
+
+            assert_note_not_found(repository.get_from_id(missing_id).await);
+            assert_note_not_found(
+                repository
+                    .update(UpdateNoteInput {
+                        id: missing_id,
+                        body: Some(b"missing".to_vec()),
+                        encryption_version: Some(9),
+                    })
+                    .await,
+            );
+            assert_note_not_found(repository.delete(missing_id).await);
+        });
+    }
+}
