@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use diesel::{
-    ExpressionMethods, HasQuery, RunQueryDsl, query_dsl::methods::FilterDsl,
+    ExpressionMethods, HasQuery, RunQueryDsl, dsl::sql, query_dsl::methods::FilterDsl,
     r2d2::ConnectionManager,
 };
 use r2d2::PooledConnection;
@@ -84,7 +84,7 @@ impl NotesRepositoryInterface for NotesRepository {
             encryption_version: input.encryption_version,
         };
         let note = diesel::update(&update_record)
-            .set(&update_record)
+            .set((&update_record, schema::notes::updated_at.eq(sql("DEFAULT"))))
             .get_result::<NotesRecord>(&mut conn)
             .map_err(|e| match e {
                 diesel::result::Error::NotFound => {
