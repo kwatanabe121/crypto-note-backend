@@ -10,7 +10,7 @@ pub type ByteArray = Vec<u8>;
 pub type NoteId = Uuid;
 
 /// noteのデータ
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Note {
     pub id: NoteId,
     pub user_id: UserId,

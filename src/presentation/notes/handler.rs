@@ -121,3 +121,316 @@ async fn delete_note<T: NotesUsecase>(
 ) -> impl IntoResponse {
     state.notes_service.delete(note_id).await
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        collections::HashMap,
+        sync::{Arc, Mutex},
+    };
+
+    use async_trait::async_trait;
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Request, StatusCode},
+    };
+    use chrono::Utc;
+    use serde_json::Value;
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::usecase::{
+        dto::notes::{CreateNoteInput, UpdateNoteInput},
+        error::{NotesServiceError, Result, UsecaseError},
+    };
+
+    #[derive(Clone, Default)]
+    struct TestNotesUsecase {
+        notes: Arc<Mutex<HashMap<Uuid, Note>>>,
+        create_inputs: Arc<Mutex<Vec<CreateNoteInput>>>,
+        update_inputs: Arc<Mutex<Vec<UpdateNoteInput>>>,
+        delete_inputs: Arc<Mutex<Vec<Uuid>>>,
+    }
+
+    #[async_trait]
+    impl NotesUsecase for TestNotesUsecase {
+        async fn get_from_id(&self, id: NoteId) -> Result<Note> {
+            self.notes
+                .lock()
+                .expect("notes lock poisoned")
+                .get(&id)
+                .cloned()
+                .ok_or(UsecaseError::Notes(NotesServiceError::NoteNotFound))
+        }
+
+        async fn create(&self, input: CreateNoteInput) -> Result<Note> {
+            self.create_inputs
+                .lock()
+                .expect("create inputs lock poisoned")
+                .push(CreateNoteInput {
+                    user_id: input.user_id,
+                    body: input.body.clone(),
+                    encryption_version: input.encryption_version,
+                });
+
+            let note = build_note(
+                Uuid::new_v4(),
+                input.user_id,
+                input.body,
+                input.encryption_version,
+            );
+            self.notes
+                .lock()
+                .expect("notes lock poisoned")
+                .insert(note.id, note.clone());
+            Ok(note)
+        }
+
+        async fn update(&self, input: UpdateNoteInput) -> Result<Note> {
+            self.update_inputs
+                .lock()
+                .expect("update inputs lock poisoned")
+                .push(UpdateNoteInput {
+                    id: input.id,
+                    body: input.body.clone(),
+                    encryption_version: input.encryption_version,
+                });
+
+            let mut notes = self.notes.lock().expect("notes lock poisoned");
+            let note = notes
+                .get_mut(&input.id)
+                .ok_or(UsecaseError::Notes(NotesServiceError::NoteNotFound))?;
+            if let Some(body) = input.body {
+                note.body = body;
+            }
+            if let Some(encryption_version) = input.encryption_version {
+                note.encryption_version = encryption_version;
+            }
+            note.updated_at = Utc::now();
+            Ok(note.clone())
+        }
+
+        async fn delete(&self, id: NoteId) -> Result<()> {
+            self.delete_inputs
+                .lock()
+                .expect("delete inputs lock poisoned")
+                .push(id);
+
+            self.notes
+                .lock()
+                .expect("notes lock poisoned")
+                .remove(&id)
+                .map(|_| ())
+                .ok_or(UsecaseError::Notes(NotesServiceError::NoteNotFound))
+        }
+    }
+
+    fn build_note(id: Uuid, user_id: Uuid, body: Vec<u8>, encryption_version: i32) -> Note {
+        let now = Utc::now();
+        Note {
+            id,
+            user_id,
+            body,
+            encryption_version,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    fn build_app(service: Arc<TestNotesUsecase>) -> Router {
+        create_notes_handler(service)
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Runtime::new().expect("failed to create tokio runtime")
+    }
+
+    async fn read_json(response: axum::response::Response) -> Value {
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("failed to read response body");
+        serde_json::from_slice(&body).expect("failed to parse response json")
+    }
+
+    #[test]
+    fn get_note_metadata_returns_json_without_body() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let note_id = Uuid::new_v4();
+            let user_id = Uuid::new_v4();
+            service.notes.lock().expect("notes lock poisoned").insert(
+                note_id,
+                build_note(note_id, user_id, b"secret body".to_vec(), 3),
+            );
+
+            let response = build_app(service)
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/{note_id}"))
+                        .body(Body::empty())
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::OK);
+            let json = read_json(response).await;
+            assert_eq!(json["id"], note_id.to_string());
+            assert_eq!(json["user_id"], user_id.to_string());
+            assert_eq!(json["encryption_version"], 3);
+            assert!(json.get("body").is_none());
+        });
+    }
+
+    #[test]
+    fn get_note_body_returns_raw_body() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let note_id = Uuid::new_v4();
+            service.notes.lock().expect("notes lock poisoned").insert(
+                note_id,
+                build_note(note_id, Uuid::new_v4(), b"raw encrypted bytes".to_vec(), 1),
+            );
+
+            let response = build_app(service)
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/{note_id}/body"))
+                        .body(Body::empty())
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::OK);
+            let body = to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("failed to read response body");
+            assert_eq!(&body[..], b"raw encrypted bytes");
+        });
+    }
+
+    #[test]
+    fn create_note_passes_request_body_to_usecase() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let response = build_app(service.clone())
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri("/")
+                        .body(Body::from("new encrypted body"))
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::OK);
+            let json = read_json(response).await;
+            assert_eq!(json["user_id"], Uuid::from_u128(0).to_string());
+            assert_eq!(json["encryption_version"], 0);
+
+            let inputs = service
+                .create_inputs
+                .lock()
+                .expect("create inputs lock poisoned");
+            assert_eq!(inputs.len(), 1);
+            assert_eq!(inputs[0].user_id, Uuid::from_u128(0));
+            assert_eq!(inputs[0].body, b"new encrypted body");
+            assert_eq!(inputs[0].encryption_version, 0);
+        });
+    }
+
+    #[test]
+    fn update_note_passes_id_and_body_to_usecase() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let note_id = Uuid::new_v4();
+            service.notes.lock().expect("notes lock poisoned").insert(
+                note_id,
+                build_note(note_id, Uuid::new_v4(), b"before".to_vec(), 1),
+            );
+
+            let response = build_app(service.clone())
+                .oneshot(
+                    Request::builder()
+                        .method("PUT")
+                        .uri(format!("/{note_id}"))
+                        .body(Body::from("after"))
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::OK);
+            let json = read_json(response).await;
+            assert_eq!(json["id"], note_id.to_string());
+
+            let inputs = service
+                .update_inputs
+                .lock()
+                .expect("update inputs lock poisoned");
+            assert_eq!(inputs.len(), 1);
+            assert_eq!(inputs[0].id, note_id);
+            assert_eq!(inputs[0].body.as_deref(), Some(&b"after"[..]));
+            assert_eq!(inputs[0].encryption_version, None);
+        });
+    }
+
+    #[test]
+    fn delete_note_calls_usecase_and_returns_ok() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let note_id = Uuid::new_v4();
+            service.notes.lock().expect("notes lock poisoned").insert(
+                note_id,
+                build_note(note_id, Uuid::new_v4(), b"delete me".to_vec(), 1),
+            );
+
+            let response = build_app(service.clone())
+                .oneshot(
+                    Request::builder()
+                        .method("DELETE")
+                        .uri(format!("/{note_id}"))
+                        .body(Body::empty())
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(
+                service
+                    .delete_inputs
+                    .lock()
+                    .expect("delete inputs lock poisoned")
+                    .as_slice(),
+                &[note_id]
+            );
+        });
+    }
+
+    #[test]
+    fn missing_note_returns_not_found() {
+        runtime().block_on(async {
+            let service = Arc::new(TestNotesUsecase::default());
+            let missing_id = Uuid::new_v4();
+
+            let response = build_app(service)
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/{missing_id}"))
+                        .body(Body::empty())
+                        .expect("failed to build request"),
+                )
+                .await
+                .expect("request failed");
+
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            let body = to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("failed to read response body");
+            assert_eq!(&body[..], b"note not found");
+        });
+    }
+}
