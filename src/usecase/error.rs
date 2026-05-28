@@ -8,6 +8,7 @@ pub type Result<T> = std::result::Result<T, UsecaseError>;
 pub enum UsecaseError {
     Db(DbError),
     Notes(NotesServiceError),
+    Validation(ValidationError),
 }
 
 #[derive(Debug)]
@@ -19,6 +20,12 @@ pub enum DbError {
 #[derive(Debug)]
 pub enum NotesServiceError {
     NoteNotFound,
+}
+
+#[derive(Debug)]
+pub enum ValidationError {
+    MultipartParseFailed,
+    NothingToUpdate,
 }
 
 // conversion to http error response
@@ -38,6 +45,14 @@ impl IntoResponse for UsecaseError {
             UsecaseError::Notes(e) => match e {
                 NotesServiceError::NoteNotFound => {
                     (StatusCode::NOT_FOUND, "note not found").into_response()
+                }
+            },
+            UsecaseError::Validation(e) => match e {
+                ValidationError::MultipartParseFailed => {
+                    (StatusCode::BAD_REQUEST, "failed to parse multipart").into_response()
+                }
+                ValidationError::NothingToUpdate => {
+                    (StatusCode::BAD_REQUEST, "nothing to update").into_response()
                 }
             },
         }

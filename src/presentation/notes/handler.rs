@@ -3,20 +3,24 @@ use std::sync::Arc;
 use axum::{
     Json, Router,
     body::{Body, Bytes},
-    extract::{Path, State},
+    extract::{Multipart, Path, State},
     response::IntoResponse,
     routing::{get, post},
 };
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::usecase::{
-    dto::{
-        AppDateTime,
-        notes::{CreateNoteInput, Note, NoteId, UpdateNoteInput},
-        users::UserId,
+use crate::{
+    presentation::notes::request::UpdateNoteMetadata,
+    usecase::{
+        dto::{
+            AppDateTime,
+            notes::{CreateNoteInput, Note, NoteId, UpdateNoteInput},
+            users::UserId,
+        },
+        error::{UsecaseError, ValidationError},
+        notes_service::NotesUsecase,
     },
-    notes_service::NotesUsecase,
 };
 
 // create Router for endpoints associated with notes
@@ -102,15 +106,49 @@ async fn create_note<T: NotesUsecase>(
 async fn update_note<T: NotesUsecase>(
     State(state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
-    body: Bytes,
+    mut multipart: Multipart,
 ) -> impl IntoResponse {
+    let mut input = UpdateNoteInput {
+        id: note_id,
+        body: None,
+        encryption_version: None,
+    };
+
+    // parse multipart
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|_e| UsecaseError::Validation(ValidationError::MultipartParseFailed))?
+    {
+        match field.name() {
+            Some("body") => {
+                let body = field
+                    .bytes()
+                    .await
+                    .map_err(|_e| UsecaseError::Validation(ValidationError::MultipartParseFailed))?
+                    .to_vec();
+                input.body = Some(body);
+            }
+            Some("metadata") => {
+                let metadata = serde_json::from_str::<UpdateNoteMetadata>(
+                    &field.text().await.map_err(|_e| {
+                        UsecaseError::Validation(ValidationError::MultipartParseFailed)
+                    })?,
+                )
+                .map_err(|_e| UsecaseError::Validation(ValidationError::MultipartParseFailed))?;
+                input.encryption_version = metadata.encryption_version;
+            }
+            None | Some(_) => {}
+        }
+    }
+
+    if input.body.is_none() && input.encryption_version.is_none() {
+        return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
+    }
+
     state
         .notes_service
-        .update(UpdateNoteInput {
-            id: note_id,
-            body: Some(body.to_vec()),
-            encryption_version: None, // TODO
-        })
+        .update(input)
         .await
         .map(|note| Json::<NoteResponse>(note.into()))
 }

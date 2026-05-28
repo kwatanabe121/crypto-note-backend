@@ -6,12 +6,17 @@ meta {
 
 put {
   url: {{BASE_URL}}/api/notes/:id
-  body: file
+  body: multipartForm
   auth: inherit
 }
 
 params:path {
-  id: cb792ec6-a65d-43c4-866d-bfd35b07dcab
+  id: 2a3e14a2-8eab-4f90-900c-d418a0728f42
+}
+
+body:multipart-form {
+  body: @file(healthcheck.bru)
+  metadata: {"encryption_version": 2}
 }
 
 body:file {
