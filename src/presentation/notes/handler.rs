@@ -389,20 +389,28 @@ mod tests {
                 build_note(note_id, Uuid::new_v4(), b"before".to_vec(), 1),
             );
 
+            let boundary = "----my-boundary";
+            let body = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"body\"\r\n\r\nafter\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n{{\"encryption_version\": 2}}\r\n--{boundary}--");
             let response = build_app(service.clone())
                 .oneshot(
                     Request::builder()
                         .method("PUT")
                         .uri(format!("/{note_id}"))
-                        .body(Body::from("after"))
+                        .header(
+                            "Content-Type",
+                            format!("multipart/form-data; boundary={boundary}"),
+                        )
+                        .body(body)
                         .expect("failed to build request"),
                 )
                 .await
                 .expect("request failed");
 
             assert_eq!(response.status(), StatusCode::OK);
+            // println!("{:?}", response.into_body().collect().await.expect("failed to get response body").to_bytes());
             let json = read_json(response).await;
             assert_eq!(json["id"], note_id.to_string());
+            assert_eq!(json["encryption_version"], 2);
 
             let inputs = service
                 .update_inputs
@@ -411,7 +419,7 @@ mod tests {
             assert_eq!(inputs.len(), 1);
             assert_eq!(inputs[0].id, note_id);
             assert_eq!(inputs[0].body.as_deref(), Some(&b"after"[..]));
-            assert_eq!(inputs[0].encryption_version, None);
+            assert_eq!(inputs[0].encryption_version, Some(2));
         });
     }
 

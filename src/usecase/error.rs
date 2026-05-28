@@ -9,6 +9,7 @@ pub enum UsecaseError {
     Db(DbError),
     Notes(NotesServiceError),
     Validation(ValidationError),
+    InternalServerError,
 }
 
 #[derive(Debug)]
@@ -55,6 +56,9 @@ impl IntoResponse for UsecaseError {
                     (StatusCode::BAD_REQUEST, "nothing to update").into_response()
                 }
             },
+            UsecaseError::InternalServerError => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal server error").into_response()
+            }
         }
     }
 }
