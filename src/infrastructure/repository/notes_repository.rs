@@ -239,7 +239,7 @@ mod tests {
             .expect("failed to delete test user");
     }
 
-    fn assert_note_not_found(result: Result<impl Sized>) {
+    fn assert_note_not_found<T>(result: Result<T>) {
         match result {
             Err(UsecaseError::Notes(NotesServiceError::NoteNotFound)) => {}
             _ => panic!("expected NoteNotFound"),
