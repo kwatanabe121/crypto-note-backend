@@ -1,0 +1,29 @@
+meta {
+  name: update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{BASE_URL}}/api/notes/:id
+  body: multipartForm
+  auth: inherit
+}
+
+params:path {
+  id: 2a3e14a2-8eab-4f90-900c-d418a0728f42
+}
+
+body:multipart-form {
+  body: @file(healthcheck.bru)
+  metadata: {"encryption_version": 2}
+}
+
+body:file {
+  file: @file(\\wsl.localhost\Ubuntu\home\kazumi\dev\crypto-note-backend\.env) @contentType(application/octet-stream)
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
