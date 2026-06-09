@@ -21,6 +21,7 @@ pub enum DbError {
 #[derive(Debug)]
 pub enum NotesServiceError {
     NoteNotFound,
+    Unauthorized,
 }
 
 #[derive(Debug)]
@@ -46,6 +47,9 @@ impl IntoResponse for UsecaseError {
             UsecaseError::Notes(e) => match e {
                 NotesServiceError::NoteNotFound => {
                     (StatusCode::NOT_FOUND, "note not found").into_response()
+                }
+                NotesServiceError::Unauthorized => {
+                    (StatusCode::UNAUTHORIZED, "access denied").into_response()
                 }
             },
             UsecaseError::Validation(e) => match e {

@@ -1,9 +1,11 @@
 use async_trait::async_trait;
-use diesel::{ExpressionMethods, HasQuery, RunQueryDsl, dsl::sql, query_dsl::methods::FilterDsl};
+use diesel::{
+    Connection, ExpressionMethods, HasQuery, RunQueryDsl, dsl::sql, query_dsl::methods::FilterDsl,
+};
 
 use crate::{
     infrastructure::{
-        DbConnPool,
+        DbConnPool, DbConnection,
         model::note::{NewNotesRecord, NotesRecord, UpdateNotesRecord},
         repository::get_conn_from_pool,
     },
@@ -14,6 +16,26 @@ use crate::{
         repository_interface::NotesRepositoryInterface,
     },
 };
+
+impl From<diesel::result::Error> for UsecaseError {
+    fn from(value: diesel::result::Error) -> Self {
+        match value {
+            diesel::result::Error::NotFound => UsecaseError::Notes(NotesServiceError::NoteNotFound),
+            _ => {
+                tracing::error!(error = %value);
+                UsecaseError::Db(DbError::QueryFailed)
+            }
+        }
+    }
+}
+
+fn get_from_id(conn: &mut DbConnection, id: NoteId) -> Result<Note> {
+    NotesRecord::query()
+        .filter(schema::notes::id.eq(id))
+        .first(conn)
+        .map(Note::from)
+        .map_err(UsecaseError::from)
+}
 
 #[derive(Clone)]
 pub struct NotesRepository {
@@ -28,23 +50,22 @@ impl NotesRepository {
 
 #[async_trait]
 impl NotesRepositoryInterface for NotesRepository {
-    async fn get_from_id(&self, id: NoteId) -> Result<Note> {
+    async fn get_from_id_after_auth(&self, id: NoteId) -> Result<Note> {
         let pool = self.pool.clone();
         let note = tokio::task::spawn_blocking(move || {
             let mut conn = get_conn_from_pool(pool)?;
 
-            NotesRecord::query()
-                .filter(schema::notes::id.eq(id))
-                .first(&mut conn)
-                .map_err(|e| match e {
-                    diesel::result::Error::NotFound => {
-                        UsecaseError::Notes(NotesServiceError::NoteNotFound)
-                    }
-                    _ => {
-                        tracing::error!(error = %e);
-                        UsecaseError::Db(DbError::QueryFailed)
-                    }
-                })
+            conn.transaction(|conn| {
+                let note = get_from_id(conn, id)?;
+
+                // TODO: 権限チェック
+                let current_user_id = note.user_id;
+                if note.user_id != current_user_id {
+                    return Err(UsecaseError::Notes(NotesServiceError::Unauthorized));
+                }
+
+                Ok(note)
+            })
         })
         .await
         .map_err(|e| {
@@ -82,7 +103,7 @@ impl NotesRepositoryInterface for NotesRepository {
         Ok(note.into())
     }
 
-    async fn update(&self, input: UpdateNoteInput) -> Result<Note> {
+    async fn update_after_auth(&self, input: UpdateNoteInput) -> Result<Note> {
         let pool = self.pool.clone();
         let note = tokio::task::spawn_blocking(move || {
             let mut conn = get_conn_from_pool(pool)?;
@@ -92,18 +113,30 @@ impl NotesRepositoryInterface for NotesRepository {
                 body: input.body,
                 encryption_version: input.encryption_version,
             };
-            diesel::update(&update_record)
-                .set((&update_record, schema::notes::updated_at.eq(sql("DEFAULT"))))
-                .get_result::<NotesRecord>(&mut conn)
-                .map_err(|e| match e {
-                    diesel::result::Error::NotFound => {
-                        UsecaseError::Notes(NotesServiceError::NoteNotFound)
-                    }
-                    _ => {
-                        tracing::error!(error = %e);
-                        UsecaseError::Db(DbError::QueryFailed)
-                    }
-                })
+
+            conn.transaction(|conn| {
+                let note = get_from_id(conn, input.id)?;
+
+                // TODO: 権限チェック
+                let current_user_id = note.user_id;
+                if note.user_id != current_user_id {
+                    return Err(UsecaseError::Notes(NotesServiceError::Unauthorized));
+                }
+
+                // 更新実行
+                diesel::update(&update_record)
+                    .set((&update_record, schema::notes::updated_at.eq(sql("DEFAULT"))))
+                    .get_result::<NotesRecord>(conn)
+                    .map_err(|e| match e {
+                        diesel::result::Error::NotFound => {
+                            UsecaseError::Notes(NotesServiceError::NoteNotFound)
+                        }
+                        _ => {
+                            tracing::error!(error = %e);
+                            UsecaseError::Db(DbError::QueryFailed)
+                        }
+                    })
+            })
         })
         .await
         .map_err(|e| {
@@ -114,17 +147,28 @@ impl NotesRepositoryInterface for NotesRepository {
         Ok(note.into())
     }
 
-    async fn delete(&self, id: NoteId) -> Result<()> {
+    async fn delete_after_auth(&self, id: NoteId) -> Result<()> {
         let pool = self.pool.clone();
         let num = tokio::task::spawn_blocking(move || {
             let mut conn = get_conn_from_pool(pool)?;
 
-            diesel::delete(schema::notes::table.filter(schema::notes::id.eq(id)))
-                .execute(&mut conn)
-                .map_err(|e| {
-                    tracing::error!(error = %e);
-                    UsecaseError::Db(DbError::QueryFailed)
-                })
+            conn.transaction(|conn| {
+                let note = get_from_id(conn, id)?;
+
+                // TODO: 権限チェック
+                let current_user_id = note.user_id;
+                if note.user_id != current_user_id {
+                    return Err(UsecaseError::Notes(NotesServiceError::Unauthorized));
+                }
+
+                // 削除実行
+                diesel::delete(schema::notes::table.filter(schema::notes::id.eq(id)))
+                    .execute(conn)
+                    .map_err(|e| {
+                        tracing::error!(error = %e);
+                        UsecaseError::Db(DbError::QueryFailed)
+                    })
+            })
         })
         .await
         .map_err(|e| {
@@ -220,7 +264,7 @@ mod tests {
                 .expect("failed to create note");
 
             let found = repository
-                .get_from_id(created.id)
+                .get_from_id_after_auth(created.id)
                 .await
                 .expect("failed to get note");
 
@@ -251,7 +295,7 @@ mod tests {
                 .expect("failed to create note");
 
             let updated = repository
-                .update(UpdateNoteInput {
+                .update_after_auth(UpdateNoteInput {
                     id: created.id,
                     body: Some(b"after".to_vec()),
                     encryption_version: Some(2),
@@ -287,11 +331,11 @@ mod tests {
                 .expect("failed to create note");
 
             repository
-                .delete(created.id)
+                .delete_after_auth(created.id)
                 .await
                 .expect("failed to delete note");
 
-            assert_note_not_found(repository.get_from_id(created.id).await);
+            assert_note_not_found(repository.get_from_id_after_auth(created.id).await);
 
             delete_test_user(&pool, user_id);
         });
@@ -305,17 +349,17 @@ mod tests {
             let repository = NotesRepository::new(pool);
             let missing_id = Uuid::new_v4();
 
-            assert_note_not_found(repository.get_from_id(missing_id).await);
+            assert_note_not_found(repository.get_from_id_after_auth(missing_id).await);
             assert_note_not_found(
                 repository
-                    .update(UpdateNoteInput {
+                    .update_after_auth(UpdateNoteInput {
                         id: missing_id,
                         body: Some(b"missing".to_vec()),
                         encryption_version: Some(9),
                     })
                     .await,
             );
-            assert_note_not_found(repository.delete(missing_id).await);
+            assert_note_not_found(repository.delete_after_auth(missing_id).await);
         });
     }
 }

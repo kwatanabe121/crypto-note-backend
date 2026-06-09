@@ -32,7 +32,7 @@ impl<T: NotesRepositoryInterface> NotesService<T> {
 #[async_trait]
 impl<T: NotesRepositoryInterface + Sync + Send> NotesUsecase for NotesService<T> {
     async fn get_from_id(&self, id: NoteId) -> Result<Note> {
-        self.notes_repository.get_from_id(id).await
+        self.notes_repository.get_from_id_after_auth(id).await
     }
 
     async fn create(&self, input: CreateNoteInput) -> Result<Note> {
@@ -40,10 +40,10 @@ impl<T: NotesRepositoryInterface + Sync + Send> NotesUsecase for NotesService<T>
     }
 
     async fn update(&self, input: UpdateNoteInput) -> Result<Note> {
-        self.notes_repository.update(input).await
+        self.notes_repository.update_after_auth(input).await
     }
 
     async fn delete(&self, id: NoteId) -> Result<()> {
-        self.notes_repository.delete(id).await
+        self.notes_repository.delete_after_auth(id).await
     }
 }

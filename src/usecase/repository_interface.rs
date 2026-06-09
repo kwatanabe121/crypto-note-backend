@@ -8,8 +8,8 @@ use crate::usecase::{
 /// notesテーブルのリポジトリインターフェース
 #[async_trait]
 pub trait NotesRepositoryInterface {
-    async fn get_from_id(&self, id: NoteId) -> Result<Note>;
+    async fn get_from_id_after_auth(&self, id: NoteId) -> Result<Note>;
     async fn create(&self, input: CreateNoteInput) -> Result<Note>;
-    async fn update(&self, input: UpdateNoteInput) -> Result<Note>;
-    async fn delete(&self, id: NoteId) -> Result<()>;
+    async fn update_after_auth(&self, input: UpdateNoteInput) -> Result<Note>;
+    async fn delete_after_auth(&self, id: NoteId) -> Result<()>;
 }
