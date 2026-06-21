@@ -15,14 +15,13 @@ services:
     ports:
       - "54320:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     environment:
       POSTGRES_DB: crypto_note
       POSTGRES_USER: developer
       POSTGRES_PASSWORD: developer
       TZ: Asia/Tokyo
       PGTZ: Asia/Tokyo
-    command: sleep infinity
 
 volumes:
   postgres_data:

@@ -1,15 +1,16 @@
 meta {
   name: healthcheck
   type: http
-  seq: 1
+  seq: 2
 }
 
 get {
-  url: {{BASE_URL}}/healthcheck
+  url: {{BASE_URL}}/api/healthcheck
   body: none
   auth: inherit
 }
 
 settings {
   encodeUrl: true
+  timeout: 0
 }
