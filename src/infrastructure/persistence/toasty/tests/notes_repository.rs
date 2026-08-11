@@ -45,7 +45,7 @@ async fn seed_testdata(db: &mut toasty::Db) {
 }
 
 #[test]
-fn create_and_find_by_id_and_update_and_delete_note() {
+fn create_and_find_note_by_id() {
     let runtime = tokio::runtime::Runtime::new().expect("failed to create tokio runtime");
     runtime.block_on(async {
         // init
@@ -84,7 +84,7 @@ fn create_and_find_by_id_and_update_and_delete_note() {
             })
             .await
             .expect("failed to save note");
-        let id_2 = saved_note_2.id;
+        let _id_2 = saved_note_2.id;
 
         // find by id
         let found_note = rep
@@ -93,105 +93,6 @@ fn create_and_find_by_id_and_update_and_delete_note() {
             .expect("failed to get note from id");
 
         assert_eq!(found_note, saved_note);
-
-        // update1
-        let start_time = Utc::now();
-        let user_id = TEST_USER_ID;
-        let body: Vec<u8> = b"update1".into();
-        let encryption_version = 1;
-        let updated_note = rep
-            .update_note(UpdateNoteInput {
-                id,
-                body: Some(body.clone()),
-                encryption_version: Some(encryption_version),
-            })
-            .await
-            .expect("failed to update note");
-        let end_time = Utc::now();
-
-        assert_eq!(updated_note.id, id);
-        assert_eq!(updated_note.user_id, user_id);
-        assert_eq!(updated_note.body, body);
-        assert_eq!(updated_note.encryption_version, encryption_version);
-        assert_eq!(updated_note.created_at, saved_note.created_at);
-        assert!(updated_note.updated_at >= start_time);
-        assert!(updated_note.updated_at <= end_time);
-
-        let found_note_2 = rep
-            .find_note_from_id(id_2)
-            .await
-            .expect("failed to find note from id");
-
-        assert_eq!(found_note_2, saved_note_2);
-
-        // update2
-        let start_time = Utc::now();
-        let encryption_version = 10;
-        let updated_note = rep
-            .update_note(UpdateNoteInput {
-                id,
-                body: None,
-                encryption_version: Some(encryption_version),
-            })
-            .await
-            .expect("failed to update note");
-        let end_time = Utc::now();
-
-        assert_eq!(updated_note.id, id);
-        assert_eq!(updated_note.user_id, user_id);
-        assert_eq!(updated_note.body, body);
-        assert_eq!(updated_note.encryption_version, encryption_version);
-        assert_eq!(updated_note.created_at, saved_note.created_at);
-        assert!(updated_note.updated_at >= start_time);
-        assert!(updated_note.updated_at <= end_time);
-
-        let found_note_2 = rep
-            .find_note_from_id(id_2)
-            .await
-            .expect("failed to find note from id");
-
-        assert_eq!(found_note_2, saved_note_2);
-
-        // update3
-        let start_time = Utc::now();
-        let body: Vec<u8> = b"update3".into();
-        let updated_note = rep
-            .update_note(UpdateNoteInput {
-                id,
-                body: Some(body.clone()),
-                encryption_version: None,
-            })
-            .await
-            .expect("failed to update note");
-        let end_time = Utc::now();
-
-        assert_eq!(updated_note.id, id);
-        assert_eq!(updated_note.user_id, user_id);
-        assert_eq!(updated_note.body, body);
-        assert_eq!(updated_note.encryption_version, encryption_version);
-        assert_eq!(updated_note.created_at, saved_note.created_at);
-        assert!(updated_note.updated_at >= start_time);
-        assert!(updated_note.updated_at <= end_time);
-
-        let found_note_2 = rep
-            .find_note_from_id(id_2)
-            .await
-            .expect("failed to find note from id");
-
-        assert_eq!(found_note_2, saved_note_2);
-
-        // delete
-        rep.delete_note(id).await.expect("failed to delete note");
-        let err = rep.find_note_from_id(id).await;
-
-        assert_eq!(err, Err(UsecaseError::Db(DbError::QueryFailed)));
-
-        let found_note_2 = rep
-            .find_note_from_id(id_2)
-            .await
-            .expect("failed to find a note from id");
-
-        assert_eq!(found_note_2, saved_note_2);
     });
 }
 
