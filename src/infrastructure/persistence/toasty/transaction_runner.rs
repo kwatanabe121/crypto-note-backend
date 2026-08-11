@@ -53,7 +53,9 @@ impl TransactionRunner for ToastyTransactionRunner {
 }
 
 impl From<toasty::Error> for UsecaseError {
-    fn from(_value: toasty::Error) -> Self {
-        UsecaseError::Db(DbError::ConnectionFailed)
+    fn from(value: toasty::Error) -> Self {
+        match value {
+            _ => UsecaseError::Db(DbError::QueryFailed),
+        }
     }
 }
