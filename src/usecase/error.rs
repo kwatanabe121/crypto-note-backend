@@ -15,6 +15,7 @@ pub enum UsecaseError {
 #[derive(Debug, PartialEq)]
 pub enum DbError {
     ConnectionFailed,
+    RecordNotFound,
     QueryFailed,
 }
 
@@ -40,6 +41,9 @@ impl IntoResponse for UsecaseError {
                     "failed to establish database connection",
                 )
                     .into_response(),
+                DbError::RecordNotFound => {
+                    (StatusCode::NOT_FOUND, "record not found").into_response()
+                }
                 DbError::QueryFailed => {
                     (StatusCode::INTERNAL_SERVER_ERROR, "query failed").into_response()
                 }
