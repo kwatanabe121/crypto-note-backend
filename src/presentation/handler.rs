@@ -1,12 +1,10 @@
-use std::sync::Arc;
-
 use axum::{Router, routing::get};
 
 use crate::{
     presentation::notes::handler::create_notes_handler, usecase::notes_service::NotesUsecase,
 };
 
-pub fn create_handler<T: NotesUsecase>(notes_service: Arc<T>) -> Router
+pub fn create_handler<T: NotesUsecase>(notes_service: T) -> Router
 where
     T: Clone + Sync + Send + 'static,
 {

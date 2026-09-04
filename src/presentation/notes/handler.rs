@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use axum::{
     Json, Router,
     body::{Body, Bytes},
@@ -24,7 +22,7 @@ use crate::{
 };
 
 // create Router for endpoints associated with notes
-pub fn create_notes_handler<T>(notes_service: Arc<T>) -> Router
+pub fn create_notes_handler<T>(notes_service: T) -> Router
 where
     T: NotesUsecase + Clone + Sync + Send + 'static,
 {
@@ -43,7 +41,7 @@ where
 
 #[derive(Clone)]
 struct NotesHandlerState<T: NotesUsecase> {
-    notes_service: Arc<T>,
+    notes_service: T,
 }
 
 #[derive(Serialize)]
@@ -68,7 +66,7 @@ impl From<Note> for NoteResponse {
 }
 
 async fn get_note_metadata_by_id<T: NotesUsecase>(
-    State(state): State<NotesHandlerState<T>>,
+    State(mut state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
 ) -> impl IntoResponse {
     state
@@ -79,7 +77,7 @@ async fn get_note_metadata_by_id<T: NotesUsecase>(
 }
 
 async fn get_note_body_by_id<T: NotesUsecase>(
-    State(state): State<NotesHandlerState<T>>,
+    State(mut state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
 ) -> impl IntoResponse {
     state
@@ -89,7 +87,7 @@ async fn get_note_body_by_id<T: NotesUsecase>(
         .map(|note| Body::from(note.body).into_response())
 }
 async fn create_note<T: NotesUsecase>(
-    State(state): State<NotesHandlerState<T>>,
+    State(mut state): State<NotesHandlerState<T>>,
     body: Bytes,
 ) -> impl IntoResponse {
     state
@@ -104,7 +102,7 @@ async fn create_note<T: NotesUsecase>(
 }
 
 async fn update_note<T: NotesUsecase>(
-    State(state): State<NotesHandlerState<T>>,
+    State(mut state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> impl IntoResponse {
@@ -154,7 +152,7 @@ async fn update_note<T: NotesUsecase>(
 }
 
 async fn delete_note<T: NotesUsecase>(
-    State(state): State<NotesHandlerState<T>>,
+    State(mut state): State<NotesHandlerState<T>>,
     Path(note_id): Path<Uuid>,
 ) -> impl IntoResponse {
     state.notes_service.delete(note_id).await
@@ -192,7 +190,7 @@ mod tests {
 
     #[async_trait]
     impl NotesUsecase for TestNotesUsecase {
-        async fn get_from_id(&self, id: NoteId) -> Result<Note> {
+        async fn get_from_id(&mut self, id: NoteId) -> Result<Note> {
             self.notes
                 .lock()
                 .expect("notes lock poisoned")
@@ -201,7 +199,7 @@ mod tests {
                 .ok_or(UsecaseError::Notes(NotesServiceError::NoteNotFound))
         }
 
-        async fn create(&self, input: CreateNoteInput) -> Result<Note> {
+        async fn create(&mut self, input: CreateNoteInput) -> Result<Note> {
             self.create_inputs
                 .lock()
                 .expect("create inputs lock poisoned")
@@ -224,7 +222,7 @@ mod tests {
             Ok(note)
         }
 
-        async fn update(&self, input: UpdateNoteInput) -> Result<Note> {
+        async fn update(&mut self, input: UpdateNoteInput) -> Result<Note> {
             self.update_inputs
                 .lock()
                 .expect("update inputs lock poisoned")
@@ -248,7 +246,7 @@ mod tests {
             Ok(note.clone())
         }
 
-        async fn delete(&self, id: NoteId) -> Result<()> {
+        async fn delete(&mut self, id: NoteId) -> Result<()> {
             self.delete_inputs
                 .lock()
                 .expect("delete inputs lock poisoned")
@@ -275,7 +273,7 @@ mod tests {
         }
     }
 
-    fn build_app(service: Arc<TestNotesUsecase>) -> Router {
+    fn build_app(service: TestNotesUsecase) -> Router {
         create_notes_handler(service)
     }
 
@@ -293,7 +291,7 @@ mod tests {
     #[test]
     fn get_note_metadata_returns_json_without_body() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let note_id = Uuid::new_v4();
             let user_id = Uuid::new_v4();
             service.notes.lock().expect("notes lock poisoned").insert(
@@ -323,7 +321,7 @@ mod tests {
     #[test]
     fn get_note_body_returns_raw_body() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let note_id = Uuid::new_v4();
             service.notes.lock().expect("notes lock poisoned").insert(
                 note_id,
@@ -351,7 +349,7 @@ mod tests {
     #[test]
     fn create_note_passes_request_body_to_usecase() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let response = build_app(service.clone())
                 .oneshot(
                     Request::builder()
@@ -382,7 +380,7 @@ mod tests {
     #[test]
     fn update_note_passes_id_and_body_to_usecase() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let note_id = Uuid::new_v4();
             service.notes.lock().expect("notes lock poisoned").insert(
                 note_id,
@@ -426,7 +424,7 @@ mod tests {
     #[test]
     fn delete_note_calls_usecase_and_returns_ok() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let note_id = Uuid::new_v4();
             service.notes.lock().expect("notes lock poisoned").insert(
                 note_id,
@@ -459,7 +457,7 @@ mod tests {
     #[test]
     fn missing_note_returns_not_found() {
         runtime().block_on(async {
-            let service = Arc::new(TestNotesUsecase::default());
+            let service = TestNotesUsecase::default();
             let missing_id = Uuid::new_v4();
 
             let response = build_app(service)

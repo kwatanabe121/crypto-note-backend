@@ -1,12 +1,13 @@
-use std::{env, sync::Arc};
+use std::env;
 
 use axum::Router;
 use crypto_note::{
-    infrastructure::{DbConnection, repository::notes_repository::NotesRepository},
+    infrastructure::persistence::toasty::{
+        repositories::ToastyRepositories, transaction_runner::ToastyTransactionRunner,
+    },
     presentation::handler::create_handler,
     usecase::notes_service::NotesService,
 };
-use diesel::r2d2::ConnectionManager;
 use dotenvy::dotenv;
 use tower_http::trace::TraceLayer;
 use tracing::info;
@@ -22,16 +23,20 @@ async fn main() {
 
     // DB connection
     let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
-    let manager = ConnectionManager::<DbConnection>::new(url);
-    let pool = r2d2::Pool::builder()
-        .build(manager)
-        .expect("failed to establish db connection pool");
+    let db = toasty::Db::builder()
+        .models(crypto_note::models())
+        .connect(&url)
+        .await
+        .expect("failed to establish connection to db");
 
-    // notes repository
-    let notes_repository = Arc::new(NotesRepository::new(pool.clone()));
+    // repositories
+    let repositories = ToastyRepositories::new(db.clone());
+
+    // transaction runner
+    let transaction_runner = ToastyTransactionRunner::new(db.clone());
 
     // notes service
-    let notes_service = Arc::new(NotesService::new(notes_repository.clone()));
+    let notes_service = NotesService::new(repositories.clone(), transaction_runner.clone());
 
     // run server
     let app = Router::new().nest(
