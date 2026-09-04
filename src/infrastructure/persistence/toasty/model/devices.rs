@@ -16,7 +16,7 @@ pub struct DevicesRecord {
     name: String,
 
     credential_id: Vec<u8>,
-    public_ke: Vec<u8>,
+    public_key: Vec<u8>,
     sign_count: u64,
 
     #[auto]

@@ -33,7 +33,7 @@ storage_ty = "Blob"
 
 [[schema.tables.columns]]
 id = { table = 0, index = 4 }
-name = "public_ke"
+name = "public_key"
 ty = "Bytes"
 storage_ty = "Blob"
 
