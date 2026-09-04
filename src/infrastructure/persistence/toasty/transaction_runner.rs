@@ -39,15 +39,15 @@ impl TransactionRunner for ToastyTransactionRunner {
             let result = operation(&mut ctx).await;
 
             match result {
-                Ok(value) => {
+                Ok(_) => {
                     ctx.executor.commit().await.map_err(UsecaseError::from)?;
-                    Ok(value)
                 }
-                Err(err) => {
-                    // tx.rollback().await.map_err(|err| err.into())?;
-                    Err(err)
+                Err(_) => {
+                    ctx.executor.rollback().await.map_err(UsecaseError::from)?;
                 }
             }
+
+            result
         })
     }
 }
