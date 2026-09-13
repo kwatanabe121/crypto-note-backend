@@ -6,7 +6,6 @@ use crypto_note::{
         repositories::ToastyRepositories, transaction_runner::ToastyTransactionRunner,
     },
     presentation::handler::create_handler,
-    usecase::notes_service::NotesService,
 };
 use dotenvy::dotenv;
 use tower_http::trace::TraceLayer;
@@ -30,19 +29,13 @@ async fn main() {
         .expect("failed to establish connection to db");
 
     // repositories
-    let repositories = ToastyRepositories::new(db.clone());
+    let _repositories = ToastyRepositories::new(db.clone());
 
     // transaction runner
-    let transaction_runner = ToastyTransactionRunner::new(db.clone());
-
-    // notes service
-    let notes_service = NotesService::new(repositories.clone(), transaction_runner.clone());
+    let _transaction_runner = ToastyTransactionRunner::new(db.clone());
 
     // run server
-    let app = Router::new().nest(
-        "/api",
-        create_handler(notes_service.clone()).layer(TraceLayer::new_for_http()),
-    );
+    let app = Router::new().nest("/api", create_handler(0).layer(TraceLayer::new_for_http()));
 
     let addr = "0.0.0.0:8080";
     let listener = tokio::net::TcpListener::bind(addr)

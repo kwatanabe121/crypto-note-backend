@@ -1,5 +1,3 @@
-use crate::usecase::ports::notes_repository_interface::NotesRepositoryInterface;
+pub trait RepositoriesInterface: Send {}
 
-pub trait RepositoriesInterface: NotesRepositoryInterface + Send {}
-
-impl<T> RepositoriesInterface for T where T: NotesRepositoryInterface + Send {}
+impl<T> RepositoriesInterface for T where T: Send {}
