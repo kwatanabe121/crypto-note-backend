@@ -29,8 +29,6 @@ pub struct PasskeysRecord {
 
     passkey: String,
 
-    wrapped_user_key: Vec<u8>,
-
     #[auto]
     created_at: jiff::Timestamp,
 
