@@ -1,6 +1,7 @@
 pub mod model;
-pub mod repositories;
-pub mod transaction_runner;
+pub mod repository;
+pub mod toasty_repository;
+pub mod toasty_transaction_runner;
 
 #[cfg(test)]
 mod tests;

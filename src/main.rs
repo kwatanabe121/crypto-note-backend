@@ -3,7 +3,7 @@ use std::env;
 use axum::Router;
 use crypto_note::{
     infrastructure::persistence::toasty::{
-        repositories::ToastyRepositories, transaction_runner::ToastyTransactionRunner,
+        toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
     },
     presentation::handler::create_handler,
 };
@@ -29,7 +29,7 @@ async fn main() {
         .expect("failed to establish connection to db");
 
     // repositories
-    let _repositories = ToastyRepositories::new(db.clone());
+    let _repositories = ToastyRepository::new(db.clone());
 
     // transaction runner
     let _transaction_runner = ToastyTransactionRunner::new(db.clone());

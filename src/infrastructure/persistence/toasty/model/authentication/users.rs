@@ -1,8 +1,13 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::{
-    authentication::{passkeys::PasskeysRecord, user_master_keys::UserMasterKeysRecord},
-    vault::vaults::VaultsRecord,
+use crate::{
+    infrastructure::persistence::toasty::model::{
+        authentication::{
+            jiff_to_chrono, passkeys::PasskeysRecord, user_master_keys::UserMasterKeysRecord,
+        },
+        vault::vaults::VaultsRecord,
+    },
+    usecase::port::persistence::dto::user_dto::User,
 };
 
 #[derive(Debug, toasty::Model)]
@@ -10,18 +15,18 @@ use crate::infrastructure::persistence::toasty::model::{
 pub struct UsersRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[unique]
     #[column(type = varchar(256))]
-    email: String,
+    pub email: String,
 
     #[unique]
     #[column(type = varchar(256))]
-    name: String,
+    pub name: String,
 
     #[column(type = varchar(256))]
-    display_name: String,
+    pub display_name: String,
 
     #[index]
     current_user_master_key_id: Uuid,
@@ -34,11 +39,36 @@ pub struct UsersRecord {
 
     // relations
     #[has_many(pair = user)]
-    passkeys: toasty::Deferred<Vec<PasskeysRecord>>,
+    pub passkeys: toasty::Deferred<Vec<PasskeysRecord>>,
 
     #[has_many(pair = owner)]
     vaults: toasty::Deferred<Vec<VaultsRecord>>,
 
     #[has_one(pair = user)]
     current_user_master_key: toasty::Deferred<UserMasterKeysRecord>,
+}
+
+impl From<UsersRecord> for User {
+    fn from(value: UsersRecord) -> Self {
+        let UsersRecord {
+            id,
+            email,
+            name,
+            display_name,
+            current_user_master_key_id,
+            created_at,
+            updated_at,
+            ..
+        } = value;
+
+        Self {
+            id,
+            email,
+            name,
+            display_name,
+            current_user_master_key_id,
+            created_at: jiff_to_chrono(&created_at),
+            updated_at: jiff_to_chrono(&updated_at),
+        }
+    }
 }

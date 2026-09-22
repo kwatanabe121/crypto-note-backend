@@ -1,7 +1,10 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::authentication::{
-    passkeys::PasskeysRecord, user_master_keys::UserMasterKeysRecord,
+use crate::{
+    infrastructure::persistence::toasty::model::authentication::{
+        jiff_to_chrono, passkeys::PasskeysRecord, user_master_keys::UserMasterKeysRecord,
+    },
+    usecase::port::persistence::dto::user_master_key_dto::UserMasterKeyWrap,
 };
 
 #[derive(Debug, toasty::Model)]
@@ -17,7 +20,7 @@ pub struct UserMasterKeyWrapsRecord {
     #[index]
     passkey_id: Uuid,
 
-    key_wraps: Vec<u8>,
+    key_wrap: Vec<u8>,
 
     created_at: jiff::Timestamp,
 
@@ -29,4 +32,27 @@ pub struct UserMasterKeyWrapsRecord {
 
     #[belongs_to(key = passkey_id, references = id)]
     passkey: toasty::Deferred<PasskeysRecord>,
+}
+
+impl From<UserMasterKeyWrapsRecord> for UserMasterKeyWrap {
+    fn from(value: UserMasterKeyWrapsRecord) -> Self {
+        let UserMasterKeyWrapsRecord {
+            id,
+            user_master_key_id,
+            passkey_id,
+            key_wrap,
+            created_at,
+            revoked_at,
+            ..
+        } = value;
+
+        UserMasterKeyWrap {
+            id,
+            user_master_key_id,
+            passkey_id,
+            key_wrap,
+            created_at: jiff_to_chrono(&created_at),
+            revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+        }
+    }
 }

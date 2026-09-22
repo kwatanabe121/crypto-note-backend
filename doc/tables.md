@@ -35,6 +35,7 @@
 
 - webauthn_requests
     - id: uuid
+    - token hash: bytea unique
     - kind: varchar (registration or authentication)
     - status: varchar (waiting or completed)
     - state: bytea

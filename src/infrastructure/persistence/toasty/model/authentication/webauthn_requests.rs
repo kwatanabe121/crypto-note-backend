@@ -2,21 +2,28 @@ use uuid::Uuid;
 
 #[derive(Debug, toasty::Model)]
 #[table = "webauthn_requests"]
-pub struct WebauthnRequestsRecord {
+pub struct WebAuthnRequestsRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
+
+    #[unique]
+    #[index]
+    token_hash: Vec<u8>,
 
     #[column(type = varchar(256))]
-    kind: String,
+    pub kind: String,
 
     #[column(type = varchar(256))]
-    status: String,
+    pub status: String,
 
-    state: Vec<u8>,
+    pub state: Vec<u8>,
 
-    expires_at: jiff::Timestamp,
+    pub expires_at: jiff::Timestamp,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
+
+    #[auto]
+    pub updated_at: jiff::Timestamp,
 }

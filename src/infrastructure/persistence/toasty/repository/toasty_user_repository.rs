@@ -1,0 +1,112 @@
+use async_trait::async_trait;
+use toasty::Executor;
+use uuid::Uuid;
+
+use crate::{
+    infrastructure::persistence::toasty::model::authentication::users::UsersRecord,
+    usecase::{
+        error::{DbError, Result, UsecaseError},
+        port::persistence::{
+            authentication::user_repository::{UserIdentifierOption, UserRepository},
+            dto::{
+                passkey_dto::Passkey,
+                user_dto::{User, UserAuthData},
+            },
+        },
+    },
+};
+
+pub struct ToastyUserRepository<'tx, E: Executor> {
+    executor: &'tx mut E,
+}
+
+impl<'tx, E: Executor> ToastyUserRepository<'tx, E> {
+    pub fn new(executor: &'tx mut E) -> Self {
+        Self { executor }
+    }
+}
+
+#[async_trait]
+impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
+    async fn create_user(
+        &mut self,
+        id: Uuid,
+        email: String,
+        name: String,
+        display_name: String,
+        current_user_master_key_id: Uuid,
+    ) -> Result<User> {
+        let user = toasty::create!(UsersRecord {
+            id,
+            email,
+            name,
+            display_name,
+            current_user_master_key_id
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(user.into())
+    }
+
+    async fn update_user(
+        &mut self,
+        id: Uuid,
+        email: Option<String>,
+        display_name: Option<String>,
+        current_user_master_key_id: Option<Uuid>,
+    ) -> Result<User> {
+        if email.is_none() && display_name.is_none() && current_user_master_key_id.is_none() {
+            return Err(UsecaseError::Db(DbError::NotModified));
+        }
+
+        let mut user = UsersRecord::get_by_id(self.executor, id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::RecordNotFound))?;
+
+        let mut update = user.update();
+        if let Some(email) = email {
+            update.set_email(email);
+        }
+        if let Some(display_name) = display_name {
+            update.set_display_name(display_name);
+        }
+        if let Some(current_user_master_key_id) = current_user_master_key_id {
+            update.set_current_user_master_key_id(current_user_master_key_id);
+        }
+
+        update
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(user.into())
+    }
+
+    async fn get_user_auth_data(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<UserAuthData> {
+        let query = match user_info {
+            UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
+            UserIdentifierOption::UserName(username) => UsersRecord::filter_by_name(username),
+        };
+
+        let user = query
+            .include(UsersRecord::fields().passkeys())
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let user_auth_data = UserAuthData {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            display_name: user.display_name,
+            passkeys: user.passkeys.get().iter().map(Passkey::from).collect(),
+        };
+
+        Ok(user_auth_data)
+    }
+}

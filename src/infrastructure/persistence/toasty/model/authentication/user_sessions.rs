@@ -19,9 +19,9 @@ pub struct UserSessionsRecord {
     #[auto]
     created_at: jiff::Timestamp,
 
-    expires_at: jiff::Timestamp,
+    pub expires_at: jiff::Timestamp,
 
-    revoked_at: Option<jiff::Timestamp>,
+    pub revoked_at: Option<jiff::Timestamp>,
 
     last_seen_at: Option<jiff::Timestamp>,
 

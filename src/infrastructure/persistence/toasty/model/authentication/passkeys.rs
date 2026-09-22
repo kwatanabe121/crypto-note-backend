@@ -1,11 +1,14 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::{
-    authentication::{
-        user_master_key_wraps::UserMasterKeyWrapsRecord, user_sessions::UserSessionsRecord,
-        users::UsersRecord,
+use crate::{
+    infrastructure::persistence::toasty::model::{
+        authentication::{
+            jiff_to_chrono, user_master_key_wraps::UserMasterKeyWrapsRecord,
+            user_sessions::UserSessionsRecord, users::UsersRecord,
+        },
+        vault::vault_key_wraps::VaultKeyWrapsRecord,
     },
-    vault::vault_key_wraps::VaultKeyWrapsRecord,
+    usecase::port::persistence::dto::passkey_dto::Passkey,
 };
 
 #[derive(Debug, toasty::Model)]
@@ -27,7 +30,7 @@ pub struct PasskeysRecord {
     #[index]
     credential_id: Vec<u8>,
 
-    passkey: String,
+    pub passkey: String,
 
     #[auto]
     created_at: jiff::Timestamp,
@@ -48,4 +51,62 @@ pub struct PasskeysRecord {
 
     #[has_many(pair = passkey)]
     user_sessions: toasty::Deferred<Vec<UserSessionsRecord>>,
+}
+
+impl From<PasskeysRecord> for Passkey {
+    fn from(value: PasskeysRecord) -> Self {
+        let PasskeysRecord {
+            id,
+            user_id,
+            encrypted_name,
+            name_encryption_user_master_key_id,
+            credential_id,
+            passkey,
+            created_at,
+            last_used_at,
+            revoked_at,
+            ..
+        } = value;
+
+        Self {
+            id,
+            user_id,
+            encrypted_name,
+            name_encryption_user_master_key_id,
+            credential_id,
+            passkey,
+            created_at: jiff_to_chrono(&created_at),
+            last_used_at: last_used_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+            revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+        }
+    }
+}
+
+impl From<&PasskeysRecord> for Passkey {
+    fn from(value: &PasskeysRecord) -> Self {
+        let PasskeysRecord {
+            id,
+            user_id,
+            encrypted_name,
+            name_encryption_user_master_key_id,
+            credential_id,
+            passkey,
+            created_at,
+            last_used_at,
+            revoked_at,
+            ..
+        } = value;
+
+        Self {
+            id: *id,
+            user_id: *user_id,
+            encrypted_name: encrypted_name.clone(),
+            name_encryption_user_master_key_id: *name_encryption_user_master_key_id,
+            credential_id: credential_id.clone(),
+            passkey: passkey.clone(),
+            created_at: jiff_to_chrono(created_at),
+            last_used_at: last_used_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+            revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+        }
+    }
 }

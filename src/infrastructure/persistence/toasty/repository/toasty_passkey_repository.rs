@@ -1,0 +1,77 @@
+use async_trait::async_trait;
+use toasty::Executor;
+use uuid::Uuid;
+
+use crate::{
+    infrastructure::persistence::toasty::model::authentication::passkeys::PasskeysRecord,
+    usecase::{
+        error::{DbError, Result, UsecaseError},
+        port::persistence::{
+            authentication::passkey_repository::{PasskeyCredData, PasskeyRepository},
+            dto::{ByteArray, passkey_dto::Passkey},
+        },
+    },
+};
+
+#[derive(Debug)]
+pub struct ToastyPasskeyRepository<'tx, E: Executor> {
+    executor: &'tx mut E,
+}
+
+impl<'tx, E: Executor> ToastyPasskeyRepository<'tx, E> {
+    pub fn new(executor: &'tx mut E) -> Self {
+        Self { executor }
+    }
+}
+
+#[async_trait]
+impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
+    async fn create_passkey(
+        &mut self,
+        user_id: Uuid,
+        encrypted_name: ByteArray,
+        name_encryption_user_master_key_id: Uuid,
+        cred_data: PasskeyCredData,
+    ) -> Result<Passkey> {
+        let passkey_str =
+            serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
+        let passkey = toasty::create!(PasskeysRecord {
+            user_id,
+            encrypted_name,
+            name_encryption_user_master_key_id,
+            credential_id: cred_data.cred_id().to_vec(),
+            passkey: passkey_str,
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(Passkey::from(passkey))
+    }
+
+    async fn get_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
+        let passkey_record = PasskeysRecord::get_by_credential_id(self.executor, credential_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(passkey_record.into())
+    }
+
+    async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()> {
+        let mut passkey_record =
+            PasskeysRecord::get_by_credential_id(self.executor, cred_data.cred_id().to_vec())
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let cred_data =
+            serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
+        passkey_record
+            .update()
+            .passkey(cred_data)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(())
+    }
+}
