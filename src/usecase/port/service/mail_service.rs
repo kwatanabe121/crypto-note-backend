@@ -7,5 +7,5 @@ use crate::usecase::{
 
 #[async_trait]
 pub trait MailServiceInterface {
-    async fn send_signup_mail(&self, token: &WebAuthnRequestToken) -> Result<()>;
+    async fn send_signup_mail(&self, to: String, token: &WebAuthnRequestToken) -> Result<()>;
 }

@@ -100,13 +100,13 @@ where
             .create_request(
                 token.clone(),
                 SIGNUP_INITIAL_STATUS,
-                email.into_bytes(),
+                email.clone().into_bytes(),
                 TimeDelta::minutes(15),
             )
             .await?;
 
         // メール送信
-        self.mail.send_signup_mail(&token).await?;
+        self.mail.send_signup_mail(email, &token).await?;
 
         Ok(())
     }
