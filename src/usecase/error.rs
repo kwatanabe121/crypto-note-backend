@@ -33,6 +33,8 @@ pub enum ValidationError {
     MultipartParseFailed,
     NothingToUpdate,
     EmailUnmatched,
+    Bas64DecodeFailed,
+    InvalidJsonFormat,
 }
 
 #[derive(Debug, PartialEq)]
@@ -81,6 +83,12 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::EmailUnmatched => {
                     (StatusCode::BAD_REQUEST, "email unmatched").into_response()
+                }
+                ValidationError::Bas64DecodeFailed => {
+                    (StatusCode::BAD_REQUEST, "base64 decode failed").into_response()
+                }
+                ValidationError::InvalidJsonFormat => {
+                    (StatusCode::BAD_REQUEST, "invalid json format").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

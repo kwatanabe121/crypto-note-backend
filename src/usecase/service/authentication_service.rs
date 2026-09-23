@@ -1,4 +1,4 @@
-use std::{env, marker::PhantomData};
+use std::env;
 
 use async_trait::async_trait;
 use chrono::TimeDelta;
@@ -21,7 +21,11 @@ use crate::{
                     },
                 },
                 dto::webauthn_request::WebAuthnRequest,
-                repository_interface::{HasAllRepository, HasNonTransactionalRepository},
+                repository_interface::{
+                    HasAllRepository, HasNonTransactionalRepository, HasPasskeyRepository,
+                    HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
+                    HasWebAuthnRequestRepository,
+                },
                 transaction_runner::TransactionRunner,
             },
             service::{
@@ -34,34 +38,22 @@ use crate::{
             SignupStatus, WebAuthnRequestKindAndStatus,
         },
         service::dto::webauthn_request::{
-            FinishAuthenticationRequest, FinishSignupRequest, SignupWaitingAuthenticationState,
-            VerifyEmailRequest, VerifyEmailResponse,
+            FinishAuthenticationRequest, FinishSignupRequest, SignupCompleteState,
+            SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
         },
     },
     utility::rand::generate_random_bytes,
 };
 
-pub struct AuthenticationService<R, TR, M, A>
-where
-    R: HasNonTransactionalRepository,
-    A: HasAllRepository,
-    TR: for<'s> TransactionRunner<'s, A>,
-    M: MailServiceInterface,
-{
+#[derive(Clone)]
+pub struct AuthenticationService<R, TR, M> {
     repository: R,
     transaction: TR,
     mail: M,
     webauthn: webauthn_rs::Webauthn,
-    all_repository: PhantomData<A>,
 }
 
-impl<R, TR, M, A> AuthenticationService<R, TR, M, A>
-where
-    R: HasNonTransactionalRepository,
-    A: HasAllRepository,
-    TR: for<'s> TransactionRunner<'s, A>,
-    M: MailServiceInterface,
-{
+impl<R, TR, M> AuthenticationService<R, TR, M> {
     pub fn new(repository: R, mail: M, transaction: TR) -> Result<Self> {
         let rp_id = env::var("RP_ID").map_err(|_| UsecaseError::InternalServerError)?;
         let url = env::var("URL").map_err(|_| UsecaseError::InternalServerError)?;
@@ -76,17 +68,16 @@ where
             mail,
             transaction,
             webauthn,
-            all_repository: PhantomData,
         })
     }
 }
 
 #[async_trait]
-impl<R, TR, M, A> AuthenticationServiceInterface<TR> for AuthenticationService<R, TR, M, A>
+impl<R, TR, M> AuthenticationServiceInterface for AuthenticationService<R, TR, M>
 where
     R: HasNonTransactionalRepository + Send + Sync,
-    A: HasAllRepository + Send + Sync,
-    TR: for<'s> TransactionRunner<'s, A> + Send + Sync,
+    TR: TransactionRunner + Send + Sync,
+    for<'a> TR::R<'a>: HasAllRepository + Send + Sync,
     M: MailServiceInterface + Send + Sync,
 {
     async fn start_signup(&mut self, email: String) -> Result<()> {
@@ -194,7 +185,7 @@ where
             .run(|repository| {
                 Box::pin(async move {
                     let FinishSignupRequest {
-                        token,
+                        token: request_token,
                         reg,
                         key_wrap,
                         encrypted_passkey_name,
@@ -205,7 +196,10 @@ where
                         kind_and_status,
                         state,
                         ..
-                    } = repository.webauthn_request().get_by_token(token).await?;
+                    } = repository
+                        .webauthn_request()
+                        .get_by_token(request_token.clone())
+                        .await?;
 
                     // トークンはサインアップリクエストかつユーザ認証待ちステータスである必要がある
                     if kind_and_status
@@ -252,24 +246,44 @@ where
                         .await?;
 
                     // ユーザマスターキー登録
-                    let (_user_master_key, _user_master_key_wrap) = repository
+                    let (user_master_key, user_master_key_wrap) = repository
                         .user_master_key()
                         .create_user_master_key(user_master_key_id, user_id, passkey.id, key_wrap)
                         .await?;
 
                     // ユーザ登録
-                    let _user = repository
+                    let user = repository
                         .user()
                         .create_user(user_id, email, user_name, display_name, user_master_key_id)
                         .await?;
 
                     // セッション発行
-                    let token = repository
+                    let session_token = repository
                         .user_session()
                         .issue_session(passkey.id, TimeDelta::hours(24))
                         .await?;
 
-                    Ok(token)
+                    // リクエストを完了状態に遷移
+                    let state = serde_json::to_string(&SignupCompleteState {
+                        user_id: user.id,
+                        passkey_id: passkey.id,
+                        user_master_key_id: user_master_key.id,
+                        user_master_key_wrap_id: user_master_key_wrap.id,
+                    })
+                    .map(Vec::from)
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                    repository
+                        .webauthn_request()
+                        .update_request(
+                            request_token,
+                            Some(WebAuthnRequestKindAndStatus::Singup(
+                                SignupStatus::Completed,
+                            )),
+                            Some(state),
+                        )
+                        .await?;
+
+                    Ok(session_token)
                 })
             })
             .await?;

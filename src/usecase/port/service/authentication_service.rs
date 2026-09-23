@@ -13,7 +13,7 @@ use crate::usecase::{
 };
 
 #[async_trait]
-pub trait AuthenticationServiceInterface<TR> {
+pub trait AuthenticationServiceInterface {
     async fn start_signup(&mut self, email: String) -> Result<()>;
 
     async fn get_signup_email(&mut self, token: WebAuthnRequestToken) -> Result<String>;

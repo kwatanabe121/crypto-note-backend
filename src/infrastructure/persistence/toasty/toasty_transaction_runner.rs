@@ -22,15 +22,14 @@ impl ToastyTransactionRunner {
 }
 
 #[async_trait]
-impl<'s, 'tx> TransactionRunner<'s, ToastyRepository<Transaction<'tx>>> for ToastyTransactionRunner
-where
-    's: 'tx,
-{
-    async fn run<T, F>(&'s mut self, operation: F) -> Result<T>
+impl TransactionRunner for ToastyTransactionRunner {
+    type R<'a> = ToastyRepository<Transaction<'a>>;
+
+    async fn run<'s, 'tx, T, F>(&'s mut self, operation: F) -> Result<T>
     where
         T: Send,
-        F: for<'r> FnOnce(&'r mut ToastyRepository<Transaction<'tx>>) -> BoxFuture<'r, Result<T>>
-            + Send,
+        F: for<'r> FnOnce(&'r mut Self::R<'tx>) -> BoxFuture<'r, Result<T>> + Send,
+        's: 'tx,
     {
         let tx = self.db.transaction().await.map_err(UsecaseError::from)?;
         let mut repository = ToastyRepository::new(tx);

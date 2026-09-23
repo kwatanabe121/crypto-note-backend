@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use toasty::Executor;
+use tracing::info;
 use uuid::Uuid;
 
 use crate::{
@@ -36,12 +37,16 @@ impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
         display_name: String,
         current_user_master_key_id: Uuid,
     ) -> Result<User> {
+        info!("create_user called");
+        let now = jiff::Timestamp::now();
         let user = toasty::create!(UsersRecord {
             id,
             email,
             name,
             display_name,
-            current_user_master_key_id
+            current_user_master_key_id,
+            created_at: now.clone(),
+            updated_at: now,
         })
         .exec(self.executor)
         .await

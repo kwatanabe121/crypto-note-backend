@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 use webauthn_rs::prelude::{
     CreationChallengeResponse, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential,
@@ -15,6 +16,15 @@ pub struct SignupWaitingAuthenticationState {
     pub user_name: String,
     pub display_name: String,
     pub passkey_registration: PasskeyRegistration,
+}
+
+/// サインアップリクエスト完了時の状態
+#[derive(Debug, Serialize)]
+pub struct SignupCompleteState {
+    pub user_id: Uuid,
+    pub passkey_id: Uuid,
+    pub user_master_key_id: Uuid,
+    pub user_master_key_wrap_id: Uuid,
 }
 
 /// 認証リクエストでのDBに保持する状態

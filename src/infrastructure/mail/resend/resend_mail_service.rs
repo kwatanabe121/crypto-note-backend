@@ -12,6 +12,7 @@ use crate::usecase::{
     },
 };
 
+#[derive(Clone)]
 pub struct ResendMailService {
     base_url: String,
     mail_address: String,
@@ -39,7 +40,7 @@ impl ResendMailService {
 impl MailServiceInterface for ResendMailService {
     async fn send_signup_mail(&self, to: String, token: &WebAuthnRequestToken) -> Result<()> {
         let token_str = URL_SAFE_NO_PAD.encode(token);
-        let signup_url = format!("{}/signup?token={}", self.base_url, token_str);
+        let signup_url = format!("{}/auth/signup/form?token={}", self.base_url, token_str);
         let html = format!("<a href=\"{}\">サインアップ</a>", signup_url);
 
         let email = CreateEmailBaseOptions::new(

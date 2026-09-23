@@ -2,10 +2,14 @@ use std::env;
 
 use axum::Router;
 use crypto_note::{
-    infrastructure::persistence::toasty::{
-        toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
+    infrastructure::{
+        mail::resend::resend_mail_service::ResendMailService,
+        persistence::toasty::{
+            toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
+        },
     },
     presentation::handler::create_handler,
+    usecase::service::authentication_service::AuthenticationService,
 };
 use dotenvy::dotenv;
 use tower_http::trace::TraceLayer;
@@ -29,13 +33,24 @@ async fn main() {
         .expect("failed to establish connection to db");
 
     // repositories
-    let _repositories = ToastyRepository::new(db.clone());
+    let repository = ToastyRepository::new(db.clone());
 
     // transaction runner
-    let _transaction_runner = ToastyTransactionRunner::new(db.clone());
+    let transaction_runner = ToastyTransactionRunner::new(db.clone());
+
+    // mail
+    let mail_service = ResendMailService::new().expect("failed to initialize resend mail service");
+
+    // authentication service
+    let authentication_service =
+        AuthenticationService::new(repository, mail_service, transaction_runner)
+            .expect("failed to initialize authentication service");
 
     // run server
-    let app = Router::new().nest("/api", create_handler(0).layer(TraceLayer::new_for_http()));
+    let app = Router::new().nest(
+        "/api",
+        create_handler(authentication_service).layer(TraceLayer::new_for_http()),
+    );
 
     let addr = "0.0.0.0:8080";
     let listener = tokio::net::TcpListener::bind(addr)

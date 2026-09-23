@@ -1,10 +1,17 @@
 use axum::{Router, routing::get};
 
-pub fn create_handler<T>(_notes_service: T) -> Router
+use crate::{
+    presentation::authentication::auth_handler::create_auth_handler,
+    usecase::port::service::authentication_service::AuthenticationServiceInterface,
+};
+
+pub fn create_handler<A>(authentication_service: A) -> Router
 where
-    T: Clone + Sync + Send + 'static,
+    A: AuthenticationServiceInterface + Clone + Sync + Send + 'static,
 {
-    Router::new().route("/healthcheck", get(health_check))
+    Router::new()
+        .route("/healthcheck", get(health_check))
+        .nest("/auth", create_auth_handler(authentication_service))
 }
 
 async fn health_check() -> &'static str {

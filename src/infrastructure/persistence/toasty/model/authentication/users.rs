@@ -45,7 +45,7 @@ pub struct UsersRecord {
     vaults: toasty::Deferred<Vec<VaultsRecord>>,
 
     #[has_one(pair = user)]
-    current_user_master_key: toasty::Deferred<UserMasterKeysRecord>,
+    current_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,
 }
 
 impl From<UsersRecord> for User {

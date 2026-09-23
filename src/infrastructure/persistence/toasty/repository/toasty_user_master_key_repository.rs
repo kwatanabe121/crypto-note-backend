@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use toasty::Transaction;
+use tracing::{error, info};
 use uuid::Uuid;
 
 use crate::{
@@ -50,15 +51,23 @@ where
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        info!("debug: user_master_key inserted.");
 
+        let now = jiff::Timestamp::now();
         let user_master_key_wrap = toasty::create!(UserMasterKeyWrapsRecord {
             user_master_key_id: id,
             passkey_id,
-            key_wrap
+            key_wrap,
+            created_at: now,
+            revoked_at: None,
         })
         .exec(self.executor)
         .await
-        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        .map_err(|e| {
+            error!("{e:?}");
+            UsecaseError::Db(DbError::QueryFailed)
+        })?;
+        info!("debug: user_master_key_wrap inserted.");
 
         Ok((user_master_key.into(), user_master_key_wrap.into()))
     }
