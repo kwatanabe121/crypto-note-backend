@@ -99,12 +99,20 @@ impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        let passkeys = user
+            .passkeys
+            .get()
+            .iter()
+            .map(Passkey::try_from)
+            .filter_map(|item| item.ok())
+            .collect::<Vec<Passkey>>();
+
         let user_auth_data = UserAuthData {
             id: user.id,
             email: user.email,
             name: user.name,
             display_name: user.display_name,
-            passkeys: user.passkeys.get().iter().map(Passkey::from).collect(),
+            passkeys,
         };
 
         Ok(user_auth_data)

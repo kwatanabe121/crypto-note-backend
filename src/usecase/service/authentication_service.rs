@@ -11,7 +11,7 @@ use crate::{
         port::{
             persistence::{
                 authentication::{
-                    passkey_repository::PasskeyRepository,
+                    passkey_repository::{PasskeyCredData, PasskeyRepository},
                     user_master_key_repository::UserMasterKeyRepository,
                     user_repository::{UserIdentifierOption, UserRepository},
                     user_session_repository::{UserSessionRepository, UserSessionToken},
@@ -292,15 +292,8 @@ where
                     let creds = user_auth_data
                         .passkeys
                         .iter()
-                        .map(|passkey| {
-                            serde_json::from_str::<webauthn_rs::prelude::Passkey>(&passkey.passkey)
-                        })
-                        .fold(Vec::new(), |mut acc, item| {
-                            if let Ok(passkey) = item {
-                                acc.push(passkey);
-                            }
-                            acc
-                        });
+                        .map(|passkey| passkey.cred_data.clone())
+                        .collect::<Vec<PasskeyCredData>>();
                     if creds.len() == 0 {
                         return Err(UsecaseError::Verification(
                             VerificationError::PasskeyNotFound,
@@ -389,14 +382,10 @@ where
                         .passkey()
                         .get_by_credential_id(result.cred_id().to_vec())
                         .await?;
-                    let mut passkey_cred =
-                        serde_json::from_str::<webauthn_rs::prelude::Passkey>(&passkey.passkey)
-                            .map_err(|_| {
-                                UsecaseError::Application(ApplicationError::InconsistentData)
-                            })?;
-                    match passkey_cred.update_credential(&result) {
+                    let mut cred_data = passkey.cred_data;
+                    match cred_data.update_credential(&result) {
                         Some(true) => {
-                            repository.passkey().update_credential(passkey_cred).await?;
+                            repository.passkey().update_credential(cred_data).await?;
                         }
                         Some(false) => {}
                         None => {

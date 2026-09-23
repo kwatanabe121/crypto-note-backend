@@ -33,28 +33,30 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
         name_encryption_user_master_key_id: Uuid,
         cred_data: PasskeyCredData,
     ) -> Result<Passkey> {
-        let passkey_str =
+        let cred_data_str =
             serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
         let passkey = toasty::create!(PasskeysRecord {
             user_id,
             encrypted_name,
             name_encryption_user_master_key_id,
             credential_id: cred_data.cred_id().to_vec(),
-            passkey: passkey_str,
+            cred_data: cred_data_str,
         })
         .exec(self.executor)
         .await
-        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
+        .map(Passkey::try_from)??;
 
-        Ok(Passkey::from(passkey))
+        Ok(passkey)
     }
 
     async fn get_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
-        let passkey_record = PasskeysRecord::get_by_credential_id(self.executor, credential_id)
+        let passkey = PasskeysRecord::get_by_credential_id(self.executor, credential_id)
             .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
+            .map(Passkey::try_from)??;
 
-        Ok(passkey_record.into())
+        Ok(passkey)
     }
 
     async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()> {
@@ -67,7 +69,7 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
             serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
         passkey_record
             .update()
-            .passkey(cred_data)
+            .cred_data(cred_data)
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;

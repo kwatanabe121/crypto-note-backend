@@ -1,6 +1,6 @@
 version = 1
 
 [[migrations]]
-id = 8967520679299569386
-name = "20260922_231637_migration.sql"
-snapshot_name = "20260922_231637_snapshot.toml"
+id = 2996775517125751968
+name = "20260923_023506_migration.sql"
+snapshot_name = "20260923_023506_snapshot.toml"

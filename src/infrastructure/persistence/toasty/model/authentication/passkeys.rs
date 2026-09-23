@@ -8,7 +8,12 @@ use crate::{
         },
         vault::vault_key_wraps::VaultKeyWrapsRecord,
     },
-    usecase::port::persistence::dto::passkey_dto::Passkey,
+    usecase::{
+        error::{ApplicationError, Result, UsecaseError},
+        port::persistence::{
+            authentication::passkey_repository::PasskeyCredData, dto::passkey_dto::Passkey,
+        },
+    },
 };
 
 #[derive(Debug, toasty::Model)]
@@ -30,7 +35,7 @@ pub struct PasskeysRecord {
     #[index]
     credential_id: Vec<u8>,
 
-    pub passkey: String,
+    pub cred_data: String,
 
     #[auto]
     created_at: jiff::Timestamp,
@@ -53,60 +58,44 @@ pub struct PasskeysRecord {
     user_sessions: toasty::Deferred<Vec<UserSessionsRecord>>,
 }
 
-impl From<PasskeysRecord> for Passkey {
-    fn from(value: PasskeysRecord) -> Self {
+impl TryFrom<PasskeysRecord> for Passkey {
+    type Error = UsecaseError;
+
+    fn try_from(value: PasskeysRecord) -> Result<Self> {
         let PasskeysRecord {
             id,
             user_id,
             encrypted_name,
             name_encryption_user_master_key_id,
             credential_id,
-            passkey,
+            cred_data,
             created_at,
             last_used_at,
             revoked_at,
             ..
         } = value;
 
-        Self {
+        let cred_data = serde_json::from_str::<PasskeyCredData>(&cred_data)
+            .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+
+        Ok(Self {
             id,
             user_id,
             encrypted_name,
             name_encryption_user_master_key_id,
             credential_id,
-            passkey,
+            cred_data,
             created_at: jiff_to_chrono(&created_at),
             last_used_at: last_used_at.map(|timestamp| jiff_to_chrono(&timestamp)),
             revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
-        }
+        })
     }
 }
 
-impl From<&PasskeysRecord> for Passkey {
-    fn from(value: &PasskeysRecord) -> Self {
-        let PasskeysRecord {
-            id,
-            user_id,
-            encrypted_name,
-            name_encryption_user_master_key_id,
-            credential_id,
-            passkey,
-            created_at,
-            last_used_at,
-            revoked_at,
-            ..
-        } = value;
+impl TryFrom<&PasskeysRecord> for Passkey {
+    type Error = UsecaseError;
 
-        Self {
-            id: *id,
-            user_id: *user_id,
-            encrypted_name: encrypted_name.clone(),
-            name_encryption_user_master_key_id: *name_encryption_user_master_key_id,
-            credential_id: credential_id.clone(),
-            passkey: passkey.clone(),
-            created_at: jiff_to_chrono(created_at),
-            last_used_at: last_used_at.map(|timestamp| jiff_to_chrono(&timestamp)),
-            revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
-        }
+    fn try_from(value: &PasskeysRecord) -> Result<Self> {
+        value.try_into()
     }
 }

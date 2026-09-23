@@ -15,7 +15,7 @@
     - encrypted_name: bytea
     - name_encryption_user_master_key_id: uuid
     - credential_id: bytea unique
-    - passkey: text
+    - cred_data: text
     - created_at: timestamptz
     - last_used_at: timestamptz nullable
     - revoked_at: timestamptz nullable
