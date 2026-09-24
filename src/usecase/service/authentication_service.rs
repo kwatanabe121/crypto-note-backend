@@ -2,7 +2,6 @@ use std::env;
 
 use async_trait::async_trait;
 use chrono::TimeDelta;
-use uuid::Uuid;
 use webauthn_rs::prelude::{RequestChallengeResponse, Url};
 
 use crate::{
@@ -42,7 +41,7 @@ use crate::{
             SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
         },
     },
-    utility::rand::generate_random_bytes,
+    utility::rand::{generate_random_bytes, generate_uuid},
 };
 
 #[derive(Clone)]
@@ -150,7 +149,7 @@ where
         // チャレンジ発行
         let (challenge, passkey_registration) = self
             .webauthn
-            .start_passkey_registration(Uuid::new_v4(), &user_name, &display_name, None)
+            .start_passkey_registration(generate_uuid(), &user_name, &display_name, None)
             .map_err(|_| UsecaseError::InternalServerError)?;
 
         // ステータスとステートを更新
@@ -231,8 +230,8 @@ where
                         })?;
 
                     // ID発行
-                    let user_id = Uuid::new_v4();
-                    let user_master_key_id = Uuid::new_v4();
+                    let user_id = generate_uuid();
+                    let user_master_key_id = generate_uuid();
 
                     // パスキー登録
                     let passkey = repository
