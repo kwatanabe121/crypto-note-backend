@@ -40,8 +40,10 @@ pub struct PasskeysRecord {
     #[auto]
     created_at: jiff::Timestamp,
 
+    #[default(None)]
     last_used_at: Option<jiff::Timestamp>,
 
+    #[default(None)]
     revoked_at: Option<jiff::Timestamp>,
 
     // relations

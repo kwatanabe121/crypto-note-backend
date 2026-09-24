@@ -2,9 +2,7 @@ use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::{
     authentication::users::UsersRecord,
-    vault::{
-        nodes::NodesRecord, vault_key_wraps::VaultKeyWrapsRecord, vault_keys::VaultKeysRecord,
-    },
+    vault::{nodes::NodesRecord, vault_keys::VaultKeysRecord},
 };
 
 #[derive(Debug, toasty::Model)]
@@ -37,9 +35,6 @@ pub struct VaultsRecord {
 
     #[belongs_to(key = current_vault_key_id, references = id)]
     vault_key: toasty::Deferred<VaultKeysRecord>,
-
-    #[has_many(pair = vault)]
-    wrapped_vault_keys: toasty::Deferred<Vec<VaultKeyWrapsRecord>>,
 
     #[has_many(pair = vault)]
     nodes: toasty::Deferred<Vec<NodesRecord>>,

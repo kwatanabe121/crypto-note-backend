@@ -18,19 +18,21 @@ pub struct UserMasterKeyWrapsRecord {
     user_master_key_id: Uuid,
 
     #[index]
-    passkey_id: Uuid,
+    source_passkey_id: Uuid,
 
     key_wrap: Vec<u8>,
 
+    #[auto]
     created_at: jiff::Timestamp,
 
+    #[default(None)]
     revoked_at: Option<jiff::Timestamp>,
 
     // relations
     #[belongs_to(key = user_master_key_id, references = id)]
     user_master_key: toasty::Deferred<UserMasterKeysRecord>,
 
-    #[belongs_to(key = passkey_id, references = id)]
+    #[belongs_to(key = source_passkey_id, references = id)]
     passkey: toasty::Deferred<PasskeysRecord>,
 }
 
@@ -39,7 +41,7 @@ impl From<UserMasterKeyWrapsRecord> for UserMasterKeyWrap {
         let UserMasterKeyWrapsRecord {
             id,
             user_master_key_id,
-            passkey_id,
+            source_passkey_id,
             key_wrap,
             created_at,
             revoked_at,
@@ -49,7 +51,7 @@ impl From<UserMasterKeyWrapsRecord> for UserMasterKeyWrap {
         UserMasterKeyWrap {
             id,
             user_master_key_id,
-            passkey_id,
+            source_passkey_id,
             key_wrap,
             created_at: jiff_to_chrono(&created_at),
             revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),

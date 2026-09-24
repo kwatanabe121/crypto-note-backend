@@ -21,7 +21,7 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 0, index = 2 }
-name = "passkey_id"
+name = "source_passkey_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
@@ -60,7 +60,7 @@ columns = [{ column = { table = 0, index = 1 }, op = "Eq", scope = "Partition" }
 
 [[schema.tables.indices]]
 id = { table = 0, index = 2 }
-name = "index_user_master_key_wraps_by_passkey_id"
+name = "index_user_master_key_wraps_by_source_passkey_id"
 on = 0
 columns = [{ column = { table = 0, index = 2 }, op = "Eq", scope = "Partition" }]
 
@@ -277,7 +277,7 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 4, index = 1 }
-name = "vault_id"
+name = "vault_key_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
@@ -297,26 +297,19 @@ nullable = true
 
 [[schema.tables.columns]]
 id = { table = 4, index = 4 }
-name = "source_vault_key_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-nullable = true
-
-[[schema.tables.columns]]
-id = { table = 4, index = 5 }
 name = "source_pbkdf_params"
 ty = "String"
 storage_ty = "Text"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 4, index = 6 }
+id = { table = 4, index = 5 }
 name = "key_wrap"
 ty = "Bytes"
 storage_ty = "Blob"
 
 [[schema.tables.columns]]
-id = { table = 4, index = 7 }
+id = { table = 4, index = 6 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -331,7 +324,7 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 4, index = 1 }
-name = "index_vault_key_wraps_by_vault_id"
+name = "index_vault_key_wraps_by_vault_key_id"
 on = 4
 columns = [{ column = { table = 4, index = 1 }, op = "Eq", scope = "Partition" }]
 
@@ -347,15 +340,9 @@ name = "index_vault_key_wraps_by_source_user_master_key_id"
 on = 4
 columns = [{ column = { table = 4, index = 3 }, op = "Eq", scope = "Partition" }]
 
-[[schema.tables.indices]]
-id = { table = 4, index = 4 }
-name = "index_vault_key_wraps_by_source_vault_key_id"
-on = 4
-columns = [{ column = { table = 4, index = 4 }, op = "Eq", scope = "Partition" }]
-
 [[schema.tables]]
 id = 5
-name = "vaults"
+name = "vault_keys"
 primary_key = { columns = [{ table = 5, index = 0 }], index = { table = 5, index = 0 } }
 
 [[schema.tables.columns]]
@@ -366,43 +353,19 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 5, index = 1 }
-name = "encrypted_name"
-ty = "Bytes"
-storage_ty = "Blob"
+name = "vault_id"
+ty = "Uuid"
+storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 5, index = 2 }
-name = "name_encryption_vault_key_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 5, index = 3 }
-name = "owner_user_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 5, index = 4 }
-name = "current_vault_key_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 5, index = 5 }
 name = "created_at"
-ty = "Timestamp"
-storage_ty = { Timestamp = 6 }
-
-[[schema.tables.columns]]
-id = { table = 5, index = 6 }
-name = "updated_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.indices]]
 id = { table = 5, index = 0 }
-name = "index_vaults_by_id"
+name = "index_vault_keys_by_id"
 on = 5
 columns = [{ column = { table = 5, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -410,25 +373,13 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 5, index = 1 }
-name = "index_vaults_by_name_encryption_vault_key_id"
+name = "index_vault_keys_by_vault_id"
 on = 5
-columns = [{ column = { table = 5, index = 2 }, op = "Eq", scope = "Partition" }]
-
-[[schema.tables.indices]]
-id = { table = 5, index = 2 }
-name = "index_vaults_by_owner_user_id"
-on = 5
-columns = [{ column = { table = 5, index = 3 }, op = "Eq", scope = "Partition" }]
-
-[[schema.tables.indices]]
-id = { table = 5, index = 3 }
-name = "index_vaults_by_current_vault_key_id"
-on = 5
-columns = [{ column = { table = 5, index = 4 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 5, index = 1 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables]]
 id = 6
-name = "vault_keys"
+name = "vaults"
 primary_key = { columns = [{ table = 6, index = 0 }], index = { table = 6, index = 0 } }
 
 [[schema.tables.columns]]
@@ -439,19 +390,43 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 6, index = 1 }
-name = "vault_id"
+name = "encrypted_name"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
+id = { table = 6, index = 2 }
+name = "name_encryption_vault_key_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
-id = { table = 6, index = 2 }
+id = { table = 6, index = 3 }
+name = "owner_user_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 6, index = 4 }
+name = "current_vault_key_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 6, index = 5 }
 name = "created_at"
+ty = "Timestamp"
+storage_ty = { Timestamp = 6 }
+
+[[schema.tables.columns]]
+id = { table = 6, index = 6 }
+name = "updated_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.indices]]
 id = { table = 6, index = 0 }
-name = "index_vault_keys_by_id"
+name = "index_vaults_by_id"
 on = 6
 columns = [{ column = { table = 6, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -459,13 +434,25 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 6, index = 1 }
-name = "index_vault_keys_by_vault_id"
+name = "index_vaults_by_name_encryption_vault_key_id"
 on = 6
-columns = [{ column = { table = 6, index = 1 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 6, index = 2 }, op = "Eq", scope = "Partition" }]
+
+[[schema.tables.indices]]
+id = { table = 6, index = 2 }
+name = "index_vaults_by_owner_user_id"
+on = 6
+columns = [{ column = { table = 6, index = 3 }, op = "Eq", scope = "Partition" }]
+
+[[schema.tables.indices]]
+id = { table = 6, index = 3 }
+name = "index_vaults_by_current_vault_key_id"
+on = 6
+columns = [{ column = { table = 6, index = 4 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables]]
 id = 7
-name = "node_revisions"
+name = "nodes"
 primary_key = { columns = [{ table = 7, index = 0 }], index = { table = 7, index = 0 } }
 
 [[schema.tables.columns]]
@@ -476,25 +463,25 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 7, index = 1 }
-name = "content_hash"
-ty = "Bytes"
-storage_ty = "Blob"
-
-[[schema.tables.columns]]
-id = { table = 7, index = 2 }
-name = "node_id"
+name = "vault_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
+id = { table = 7, index = 2 }
+name = "encrypted_metadata"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
 id = { table = 7, index = 3 }
-name = "serial_number"
-ty = "U64"
-storage_ty = { UnsignedInteger = 8 }
+name = "metadata_encryption_vault_key_id"
+ty = "Uuid"
+storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 7, index = 4 }
-name = "content_encryption_vault_key_id"
+name = "current_revision_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
@@ -504,9 +491,15 @@ name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
+[[schema.tables.columns]]
+id = { table = 7, index = 6 }
+name = "updated_at"
+ty = "Timestamp"
+storage_ty = { Timestamp = 6 }
+
 [[schema.tables.indices]]
 id = { table = 7, index = 0 }
-name = "index_node_revisions_by_id"
+name = "index_nodes_by_id"
 on = 7
 columns = [{ column = { table = 7, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -514,26 +507,25 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 7, index = 1 }
-name = "index_node_revisions_by_content_hash"
+name = "index_nodes_by_vault_id"
 on = 7
 columns = [{ column = { table = 7, index = 1 }, op = "Eq", scope = "Partition" }]
-unique = true
 
 [[schema.tables.indices]]
 id = { table = 7, index = 2 }
-name = "index_node_revisions_by_node_id"
+name = "index_nodes_by_metadata_encryption_vault_key_id"
 on = 7
-columns = [{ column = { table = 7, index = 2 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 7, index = 3 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables.indices]]
 id = { table = 7, index = 3 }
-name = "index_node_revisions_by_content_encryption_vault_key_id"
+name = "index_nodes_by_current_revision_id"
 on = 7
 columns = [{ column = { table = 7, index = 4 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables]]
 id = 8
-name = "nodes"
+name = "node_revisions"
 primary_key = { columns = [{ table = 8, index = 0 }], index = { table = 8, index = 0 } }
 
 [[schema.tables.columns]]
@@ -544,25 +536,25 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 8, index = 1 }
-name = "vault_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 8, index = 2 }
-name = "encrypted_metadata"
+name = "content_hash"
 ty = "Bytes"
 storage_ty = "Blob"
 
 [[schema.tables.columns]]
-id = { table = 8, index = 3 }
-name = "metadata_encryption_vault_key_id"
+id = { table = 8, index = 2 }
+name = "node_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
+id = { table = 8, index = 3 }
+name = "serial_number"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
 id = { table = 8, index = 4 }
-name = "current_revision_id"
+name = "content_encryption_vault_key_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
@@ -572,15 +564,9 @@ name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
-[[schema.tables.columns]]
-id = { table = 8, index = 6 }
-name = "updated_at"
-ty = "Timestamp"
-storage_ty = { Timestamp = 6 }
-
 [[schema.tables.indices]]
 id = { table = 8, index = 0 }
-name = "index_nodes_by_id"
+name = "index_node_revisions_by_id"
 on = 8
 columns = [{ column = { table = 8, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -588,19 +574,20 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 8, index = 1 }
-name = "index_nodes_by_vault_id"
+name = "index_node_revisions_by_content_hash"
 on = 8
 columns = [{ column = { table = 8, index = 1 }, op = "Eq", scope = "Partition" }]
+unique = true
 
 [[schema.tables.indices]]
 id = { table = 8, index = 2 }
-name = "index_nodes_by_metadata_encryption_vault_key_id"
+name = "index_node_revisions_by_node_id"
 on = 8
-columns = [{ column = { table = 8, index = 3 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 8, index = 2 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables.indices]]
 id = { table = 8, index = 3 }
-name = "index_nodes_by_current_revision_id"
+name = "index_node_revisions_by_content_encryption_vault_key_id"
 on = 8
 columns = [{ column = { table = 8, index = 4 }, op = "Eq", scope = "Partition" }]
 

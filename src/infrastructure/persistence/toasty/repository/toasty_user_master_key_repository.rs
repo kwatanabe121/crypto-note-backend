@@ -56,7 +56,7 @@ where
         let now = jiff::Timestamp::now();
         let user_master_key_wrap = toasty::create!(UserMasterKeyWrapsRecord {
             user_master_key_id: id,
-            passkey_id,
+            source_passkey_id: passkey_id,
             key_wrap,
             created_at: now,
             revoked_at: None,

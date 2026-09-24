@@ -6,7 +6,7 @@ use crate::usecase::port::persistence::dto::{AppDateTime, ByteArray};
 pub struct UserMasterKeyWrap {
     pub id: Uuid,
     pub user_master_key_id: Uuid,
-    pub passkey_id: Uuid,
+    pub source_passkey_id: Uuid,
     pub key_wrap: ByteArray,
     pub created_at: AppDateTime,
     pub revoked_at: Option<AppDateTime>,
