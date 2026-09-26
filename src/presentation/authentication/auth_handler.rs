@@ -4,7 +4,6 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 
 use crate::{
     presentation::authentication::request::{
@@ -16,7 +15,7 @@ use crate::{
         port::service::authentication_service::AuthenticationServiceInterface,
         service::dto::webauthn_request::{FinishSignupRequest, VerifyEmailRequest},
     },
-    utility::base64::base64encode,
+    utility::base64::{base64decode, base64encode},
 };
 
 #[derive(Clone)]
@@ -42,8 +41,7 @@ async fn get_signup_email<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
     Query(req): Query<GetSignupEmailRequestParameter>,
 ) -> impl IntoResponse {
-    let token = URL_SAFE_NO_PAD
-        .decode(req.token)
+    let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
     state.authentication_service.get_signup_email(token).await
@@ -60,8 +58,7 @@ async fn verify_email<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
     Json(req): Json<SignupEmailVerifyRequestParameter>,
 ) -> impl IntoResponse {
-    let token = URL_SAFE_NO_PAD
-        .decode(req.token)
+    let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
     let response = state
@@ -83,18 +80,15 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
     Json(req): Json<SignupCompleteRequestParameter>,
 ) -> impl IntoResponse {
-    let token = URL_SAFE_NO_PAD
-        .decode(req.token)
+    let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
     let reg = req.reg;
 
-    let key_wrap = URL_SAFE_NO_PAD
-        .decode(req.key_wrap)
+    let key_wrap = base64decode(req.key_wrap)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
-    let encrypted_passkey_name = URL_SAFE_NO_PAD
-        .decode(req.encrypted_passkey_name)
+    let encrypted_passkey_name = base64decode(req.encrypted_passkey_name)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
     state

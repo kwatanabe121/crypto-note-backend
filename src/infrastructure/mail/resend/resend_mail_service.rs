@@ -1,15 +1,17 @@
 use std::env;
 
 use async_trait::async_trait;
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use resend_rs::{Resend, types::CreateEmailBaseOptions};
 
-use crate::usecase::{
-    error::{Result, UsecaseError},
-    port::{
-        persistence::authentication::webauthn_request_repository::WebAuthnRequestToken,
-        service::mail_service::MailServiceInterface,
+use crate::{
+    usecase::{
+        error::{Result, UsecaseError},
+        port::{
+            persistence::authentication::webauthn_request_repository::WebAuthnRequestToken,
+            service::mail_service::MailServiceInterface,
+        },
     },
+    utility::base64::base64encode,
 };
 
 #[derive(Clone)]
@@ -39,7 +41,7 @@ impl ResendMailService {
 #[async_trait]
 impl MailServiceInterface for ResendMailService {
     async fn send_signup_mail(&self, to: String, token: &WebAuthnRequestToken) -> Result<()> {
-        let token_str = URL_SAFE_NO_PAD.encode(token);
+        let token_str = base64encode(token.clone());
         let signup_url = format!("{}/auth/signup/form?token={}", self.base_url, token_str);
         let html = format!("<a href=\"{}\">サインアップ</a>", signup_url);
 
