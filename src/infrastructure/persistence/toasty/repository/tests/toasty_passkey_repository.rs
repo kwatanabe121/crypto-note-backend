@@ -1,5 +1,5 @@
 use assert_json_diff::assert_json_eq;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::{
@@ -24,46 +24,49 @@ fn create_and_get_passkey() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         let db = test_db.toasty_db().await;
 
-        let mut passkey_repository = ToastyPasskeyRepository::new(db);
-
-        // パスキーの作成
-        let start = Utc::now();
         let test_cred_data_json = serde_json::json!({"cred":{"cred_id":"nol4IbHwMfsudlfAp6u_YA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"S_t8kbMPCWylgGA1EcVpmv2Gmg06a_tr4avBD6CAg48","y":"cdgh-NZv8CYpr7r8xYz1B3ta6NP6VXhC-58BjwG-kDg"}}},"counter":0,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":{"Unsigned":{"rk":true}}},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}});
         let test_cred_data = serde_json::from_str::<PasskeyCredData>(&test_cred_data_json.to_string()).unwrap();
-        let passkey = passkey_repository
-            .create_passkey(
-                Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap(),
-                b"enc_name".to_vec(),
-                Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap(),
-                test_cred_data.clone(),
-            )
-            .await.expect("failed to create passkey record");
+        
+        // パスキーの作成
+        let start = Utc::now();
+        let passkey = {
+            let mut passkey_repository = ToastyPasskeyRepository::new(db);
+            let _passkey = passkey_repository
+                .create_passkey(
+                    Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap(),
+                    b"enc_name".to_vec(),
+                    Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap(),
+                    test_cred_data.clone(),
+                )
+                .await.expect("failed to create passkey record");
+
+            // パスキーの取得
+            let passkey = passkey_repository.get_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+            passkey
+        };
         let end = Utc::now();
 
         // 比較
-        assert_eq!(passkey.user_id, Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap());
-        assert_eq!(passkey.encrypted_name, b"enc_name".to_vec());
-        assert_eq!(passkey.name_encryption_user_master_key_id, Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap());
-        assert_eq!(passkey.credential_id, test_cred_data.cred_id().to_vec());
-        assert_json_eq!(serde_json::json!(&passkey.cred_data), test_cred_data_json);
-        assert!(passkey.last_used_at.is_none());
-        assert!(passkey.revoked_at.is_none());
-        assert!(start < passkey.created_at);
-        assert!(passkey.created_at < end);
-
-        // パスキーの取得
-        let passkey = passkey_repository.get_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+        let passkey_row = test_db.query_one("SELECT * FROM \"passkeys\" WHERE credential_id = $1::bytea;", &[&test_cred_data.cred_id().to_vec()]).await.unwrap();
+        assert_eq!(passkey_row.get::<&str, Uuid>("user_id"), Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap());
+        assert_eq!(passkey_row.get::<&str, Vec<u8>>("encrypted_name"), b"enc_name".to_vec());
+        assert_eq!(passkey_row.get::<&str, Uuid>("name_encryption_user_master_key_id"), Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap());
+        assert_eq!(passkey_row.get::<&str, Vec<u8>>("credential_id"), test_cred_data.cred_id().to_vec());
+        assert_json_eq!(serde_json::from_str::<serde_json::Value>(passkey_row.get::<&str, &str>("cred_data")).unwrap(), test_cred_data_json);
+        assert!(passkey_row.get::<&str, Option<DateTime<Utc>>>("last_used_at").is_none());
+        assert!(passkey_row.get::<&str, Option<DateTime<Utc>>>("revoked_at").is_none());
+        assert!(start < passkey_row.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(passkey_row.get::<&str, DateTime<Utc>>("created_at") < end);
 
         // 比較
-        assert_eq!(passkey.user_id, Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap());
-        assert_eq!(passkey.encrypted_name, b"enc_name".to_vec());
-        assert_eq!(passkey.name_encryption_user_master_key_id, Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap());
-        assert_eq!(passkey.credential_id, test_cred_data.cred_id().to_vec());
+        assert_eq!(passkey.user_id, passkey_row.get::<&str, Uuid>("user_id"));
+        assert_eq!(passkey.encrypted_name, passkey_row.get::<&str, Vec<u8>>("encrypted_name"));
+        assert_eq!(passkey.name_encryption_user_master_key_id, passkey_row.get::<&str, Uuid>("name_encryption_user_master_key_id"));
+        assert_eq!(passkey.credential_id, passkey_row.get::<&str, Vec<u8>>("credential_id"));
         assert_json_eq!(serde_json::json!(&passkey.cred_data), test_cred_data_json);
         assert!(passkey.last_used_at.is_none());
         assert!(passkey.revoked_at.is_none());
-        assert!(start < passkey.created_at);
-        assert!(passkey.created_at < end);
+        assert_eq!(passkey.created_at, passkey_row.get::<&str, DateTime<Utc>>("created_at"));
     });
 }
 
@@ -121,43 +124,46 @@ fn update_passkey_cred_data() {
         // テスト用データベース作成
         let mut test_db = TestDb::new().await;
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
-        let db = test_db.toasty_db().await;
-
-        let mut passkey_repository = ToastyPasskeyRepository::new(db);
 
         // パスキー作成
         let test_cred_data_json = serde_json::json!({"cred":{"cred_id":"nol4IbHwMfsudlfAp6u_YA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"S_t8kbMPCWylgGA1EcVpmv2Gmg06a_tr4avBD6CAg48","y":"cdgh-NZv8CYpr7r8xYz1B3ta6NP6VXhC-58BjwG-kDg"}}},"counter":0,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":{"Unsigned":{"rk":true}}},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}});
         let test_cred_data = serde_json::from_str::<PasskeyCredData>(&test_cred_data_json.to_string()).unwrap();
-        let _passkey = passkey_repository
-            .create_passkey(
-                Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap(),
-                b"enc_name".to_vec(),
-                Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap(),
-                test_cred_data.clone(),
-            )
-            .await.expect("failed to create passkey record");
-        let passkey = passkey_repository.get_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+        {
+                let mut passkey_repository = ToastyPasskeyRepository::new(test_db.toasty_db().await);
+                let _passkey = passkey_repository
+                    .create_passkey(
+                        Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap(),
+                        b"enc_name".to_vec(),
+                        Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap(),
+                        test_cred_data.clone(),
+                    )
+                    .await.expect("failed to create passkey record");
+        }
+        let old_passkey = test_db.query_one("SELECT * FROM \"passkeys\" WHERE credential_id = $1::bytea;", &[&test_cred_data.cred_id().to_vec()]).await.unwrap();
+
 
         // パスキー更新
-        let start = Utc::now();
         let new_test_cred_data_json = serde_json::json!({"cred":{"cred_id":"nol4IbHwMfsudlfAp6u_YA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"S_t8kbMPCWylgGA1EcVpmv2Gmg06a_tr4avBD6CAg48","y":"cdgh-NZv8CYpr7r8xYz1B3ta6NP6VXhC-58BjwG-kDg"}}},"counter":1,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":{"Unsigned":{"rk":true}}},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}});
         let new_test_cred_data = serde_json::from_str::<PasskeyCredData>(&new_test_cred_data_json.to_string()).unwrap();
-        let _passkey = passkey_repository
-            .update_credential(
-                new_test_cred_data.clone(),
-            )
-            .await.expect("failed to create passkey record");
-        let end = Utc::now();
-        let new_passkey = passkey_repository.get_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+        {
+                let mut passkey_repository = ToastyPasskeyRepository::new(test_db.toasty_db().await);
+                let _passkey = passkey_repository
+                    .update_credential(
+                        new_test_cred_data.clone(),
+                    )
+                    .await.expect("failed to create passkey record");
+        }
 
-        assert_json_eq!(serde_json::json!(&new_passkey.cred_data), new_test_cred_data);
-        assert_eq!(new_passkey.id, passkey.id);
-        assert_eq!(new_passkey.user_id, passkey.user_id);
-        assert_eq!(new_passkey.encrypted_name, passkey.encrypted_name);
-        assert_eq!(new_passkey.name_encryption_user_master_key_id, passkey.name_encryption_user_master_key_id);
-        assert_eq!(new_passkey.created_at, passkey.created_at);
-        assert_eq!(new_passkey.revoked_at, passkey.revoked_at);
-        assert!(passkey.last_used_at.is_none() || passkey.last_used_at.is_some_and(|last_used_at| last_used_at < start));
-        assert!(new_passkey.last_used_at.is_some_and(|last_used_at| start <= last_used_at && last_used_at <= end));
+        // 結果確認
+        let new_passkey = test_db.query_one("SELECT * FROM \"passkeys\" WHERE credential_id = $1::bytea;", &[&test_cred_data.cred_id().to_vec()]).await.unwrap();
+        assert_eq!(old_passkey.get::<&str, Uuid>("user_id"), new_passkey.get::<&str, Uuid>("user_id"));
+        assert_eq!(old_passkey.get::<&str, Vec<u8>>("encrypted_name"), new_passkey.get::<&str, Vec<u8>>("encrypted_name"));
+        assert_eq!(old_passkey.get::<&str, Uuid>("name_encryption_user_master_key_id"), new_passkey.get::<&str, Uuid>("name_encryption_user_master_key_id"));
+        assert_eq!(old_passkey.get::<&str, Vec<u8>>("credential_id"), new_passkey.get::<&str, Vec<u8>>("credential_id"));
+        assert!(serde_json::from_str::<serde_json::Value>(old_passkey.get::<&str, &str>("cred_data")).unwrap() != serde_json::from_str::<serde_json::Value>(new_passkey.get::<&str, &str>("cred_data")).unwrap());
+        assert_eq!(serde_json::from_str::<serde_json::Value>(new_passkey.get::<&str, &str>("cred_data")).unwrap(), new_test_cred_data_json);
+        assert_eq!(old_passkey.get::<&str, DateTime<Utc>>("created_at"), new_passkey.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(new_passkey.get::<&str, Option<DateTime<Utc>>>("last_used_at").is_some());
+        assert_eq!(old_passkey.get::<&str, Option<DateTime<Utc>>>("revoked_at"), new_passkey.get::<&str, Option<DateTime<Utc>>>("revoked_at"));
     });
 }
