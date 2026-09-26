@@ -28,6 +28,8 @@ uuid = { version = "1.23", features = ["serde", "v4"] }
 webauthn-rs = { version = "0.5.5", features = ["danger-allow-state-serialisation"] }
 
 [dev-dependencies]
+assert-json-diff = "2.0.2"
 toasty = { version = "0.9", features = ["sqlite"] }
 tokio = { version = "1.52", features = ["sync"] }
+tokio-postgres = "0.7"
 tower = { version = "0.5", features = ["util"] }

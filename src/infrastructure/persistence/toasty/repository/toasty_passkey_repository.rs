@@ -1,9 +1,12 @@
 use async_trait::async_trait;
+use chrono::Utc;
 use toasty::Executor;
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::model::authentication::passkeys::PasskeysRecord,
+    infrastructure::persistence::toasty::model::authentication::{
+        chrono_to_jiff, passkeys::PasskeysRecord,
+    },
     usecase::{
         error::{DbError, Result, UsecaseError},
         port::persistence::{
@@ -67,9 +70,11 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
 
         let cred_data =
             serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
+        let now = chrono_to_jiff(&Utc::now());
         passkey_record
             .update()
             .cred_data(cred_data)
+            .last_used_at(now)
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;

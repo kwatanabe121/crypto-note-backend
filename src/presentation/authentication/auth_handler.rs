@@ -16,6 +16,7 @@ use crate::{
         port::service::authentication_service::AuthenticationServiceInterface,
         service::dto::webauthn_request::{FinishSignupRequest, VerifyEmailRequest},
     },
+    utility::base64::base64encode,
 };
 
 #[derive(Clone)]
@@ -105,4 +106,5 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
             encrypted_passkey_name,
         })
         .await
+        .map(|token| base64encode(token))
 }
