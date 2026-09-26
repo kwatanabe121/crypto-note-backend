@@ -31,5 +31,5 @@ webauthn-rs = { version = "0.5.5", features = ["danger-allow-state-serialisation
 assert-json-diff = "2.0.2"
 toasty = { version = "0.9", features = ["sqlite"] }
 tokio = { version = "1.52", features = ["sync"] }
-tokio-postgres = "0.7"
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-chrono-0_4"] }
 tower = { version = "0.5", features = ["util"] }

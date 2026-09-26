@@ -4,7 +4,8 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::repository::{
-        tests::TestDb, toasty_passkey_repository::ToastyPasskeyRepository,
+        tests::{SEED_TEST_USER_SQL, TestDb},
+        toasty_passkey_repository::ToastyPasskeyRepository,
     },
     usecase::{
         error::{DbError, UsecaseError},
@@ -20,7 +21,7 @@ fn create_and_get_passkey() {
     runtime.block_on(async {
         // テスト用データベース作成
         let mut test_db = TestDb::new().await;
-        test_db.seed_user().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
         let db = test_db.toasty_db().await;
 
         let mut passkey_repository = ToastyPasskeyRepository::new(db);
@@ -72,7 +73,7 @@ fn check_passkeys_forign_key_constraint() {
     runtime.block_on(async {
         // テスト用データベース作成
         let mut test_db = TestDb::new().await;
-        test_db.seed_user().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
         let db = test_db.toasty_db().await;
 
         let mut passkey_repository = ToastyPasskeyRepository::new(db);
@@ -119,7 +120,7 @@ fn update_passkey_cred_data() {
     runtime.block_on(async {
         // テスト用データベース作成
         let mut test_db = TestDb::new().await;
-        test_db.seed_user().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
         let db = test_db.toasty_db().await;
 
         let mut passkey_repository = ToastyPasskeyRepository::new(db);

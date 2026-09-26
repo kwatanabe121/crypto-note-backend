@@ -1,16 +1,20 @@
 use toasty::Db;
-use tokio_postgres::NoTls;
+use tokio_postgres::{NoTls, Row, types::ToSql};
 use uuid::Uuid;
 
 use crate::models;
 
 pub mod toasty_passkey_repository;
+pub mod toasty_user_master_key_repository;
 
 struct TestDb {
     client: Option<tokio_postgres::Client>,
     db: Option<Db>,
     dbname: String,
 }
+
+const SEED_TEST_USER_SQL: &'static str = include_str!("seed_test_user.sql");
+const SEED_TEST_PASSKEY_SQL: &'static str = include_str!("seed_test_passkey.sql");
 
 impl TestDb {
     async fn new() -> Self {
@@ -83,10 +87,21 @@ impl TestDb {
         }
     }
 
-    async fn seed_user(&self) {
+    async fn execute_sql(&self, sql: &str) {
         if let Some(client) = &self.client {
-            let sql = include_str!("seed_test_user.sql");
-            client.batch_execute(&sql).await.expect("query failed");
+            client.batch_execute(sql).await.unwrap();
+        }
+    }
+
+    async fn query_one(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> Result<Row, tokio_postgres::Error> {
+        if let Some(client) = &self.client {
+            client.query_one(sql, params).await
+        } else {
+            panic!("no client");
         }
     }
 
