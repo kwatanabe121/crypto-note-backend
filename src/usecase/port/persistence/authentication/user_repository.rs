@@ -13,15 +13,6 @@ pub enum UserIdentifierOption {
 
 #[async_trait]
 pub trait UserRepository {
-    async fn create_user(
-        &mut self,
-        id: Uuid,
-        email: String,
-        name: String,
-        display_name: String,
-        current_user_master_key_id: Uuid,
-    ) -> Result<User>;
-
     async fn update_user(
         &mut self,
         id: Uuid,
@@ -32,4 +23,16 @@ pub trait UserRepository {
 
     async fn get_user_auth_data(&mut self, user_info: UserIdentifierOption)
     -> Result<UserAuthData>;
+}
+
+#[async_trait]
+pub trait TransactionalUserRepository {
+    async fn create_user(
+        &mut self,
+        id: Uuid,
+        email: String,
+        name: String,
+        display_name: String,
+        current_user_master_key_id: Uuid,
+    ) -> Result<User>;
 }

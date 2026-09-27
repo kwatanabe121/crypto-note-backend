@@ -47,7 +47,10 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
         })
         .exec(self.executor)
         .await
-        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
+        .map_err(|e| {
+            eprintln!("{e:?}");
+            UsecaseError::Db(DbError::QueryFailed)
+        })
         .map(Passkey::try_from)??;
 
         Ok(passkey)

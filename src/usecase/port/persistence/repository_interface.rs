@@ -1,6 +1,8 @@
 use crate::usecase::port::persistence::authentication::{
-    passkey_repository::PasskeyRepository, user_master_key_repository::UserMasterKeyRepository,
-    user_repository::UserRepository, user_session_repository::UserSessionRepository,
+    passkey_repository::PasskeyRepository,
+    user_master_key_repository::TransactionalUserMasterKeyRepository,
+    user_repository::{TransactionalUserRepository, UserRepository},
+    user_session_repository::UserSessionRepository,
     webauthn_request_repository::WebAuthnRequestRepository,
 };
 
@@ -9,6 +11,13 @@ pub trait HasUserRepository {
     where
         Self: 'a;
     fn user<'a>(&'a mut self) -> Self::UR<'a>;
+}
+
+pub trait HasTransactionalUserRepository {
+    type TUR<'a>: UserRepository + TransactionalUserRepository + Send
+    where
+        Self: 'a;
+    fn trn_user<'a>(&'a mut self) -> Self::TUR<'a>;
 }
 
 pub trait HasPasskeyRepository {
@@ -32,11 +41,11 @@ pub trait HasUserSessionRepository {
     fn user_session<'a>(&'a mut self) -> Self::USR<'a>;
 }
 
-pub trait HasUserMasterKeyRepository {
-    type UMKR<'a>: UserMasterKeyRepository + Send
+pub trait HasTransactionalUserMasterKeyRepository {
+    type TUMKR<'a>: TransactionalUserMasterKeyRepository + Send
     where
         Self: 'a;
-    fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a>;
+    fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a>;
 }
 
 /// トランザクション無しでも動作可能なリポジトリ
@@ -46,7 +55,10 @@ pub trait HasNonTransactionalRepository:
 }
 
 /// トランザクション必須のリポジトリ
-pub trait HasTransactionalRepository: HasUserMasterKeyRepository {}
+pub trait HasTransactionalRepository:
+    HasTransactionalUserMasterKeyRepository + HasTransactionalUserRepository
+{
+}
 
 /// 全リポジトリ
 pub trait HasAllRepository: HasNonTransactionalRepository + HasTransactionalRepository {}

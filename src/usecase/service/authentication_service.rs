@@ -11,8 +11,10 @@ use crate::{
             persistence::{
                 authentication::{
                     passkey_repository::{PasskeyCredData, PasskeyRepository},
-                    user_master_key_repository::UserMasterKeyRepository,
-                    user_repository::{UserIdentifierOption, UserRepository},
+                    user_master_key_repository::TransactionalUserMasterKeyRepository,
+                    user_repository::{
+                        TransactionalUserRepository, UserIdentifierOption, UserRepository,
+                    },
                     user_session_repository::{UserSessionRepository, UserSessionToken},
                     webauthn_request_repository::{
                         WEBAUTHN_TOKEN_SIZE_IN_BYTE, WebAuthnRequestRepository,
@@ -22,8 +24,8 @@ use crate::{
                 dto::webauthn_request::WebAuthnRequest,
                 repository_interface::{
                     HasAllRepository, HasNonTransactionalRepository, HasPasskeyRepository,
-                    HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
-                    HasWebAuthnRequestRepository,
+                    HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
+                    HasUserRepository, HasUserSessionRepository, HasWebAuthnRequestRepository,
                 },
                 transaction_runner::TransactionRunner,
             },
@@ -246,13 +248,13 @@ where
 
                     // ユーザマスターキー登録
                     let (user_master_key, user_master_key_wrap) = repository
-                        .user_master_key()
+                        .trn_user_master_key()
                         .create_user_master_key(user_master_key_id, user_id, passkey.id, key_wrap)
                         .await?;
 
                     // ユーザ登録
                     let user = repository
-                        .user()
+                        .trn_user()
                         .create_user(user_id, email, user_name, display_name, user_master_key_id)
                         .await?;
 

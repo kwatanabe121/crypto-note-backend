@@ -1,12 +1,13 @@
 use chrono::{DateTime, Utc};
+use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::repository::{
-        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb},
+        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb, pg_error_code_check},
         toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
     },
-    usecase::port::persistence::authentication::user_master_key_repository::UserMasterKeyRepository,
+    usecase::port::persistence::authentication::user_master_key_repository::TransactionalUserMasterKeyRepository,
 };
 
 #[test]
@@ -118,11 +119,13 @@ fn check_user_master_key_foreign_key_constraint() {
                     b"key_wrap".to_vec(),
                 )
                 .await
-                .unwrap(); // 遅延制約のためここはエラーなし
+                .unwrap(); // 遅延設定のためここはエラーなし
 
-            tx.commit()
+            let is_fk_constraint_violated = tx
+                .commit()
                 .await
-                .expect_err("inserted non-existent user_id");
+                .is_err_and(|e| pg_error_code_check(Some(&e), SqlState::FOREIGN_KEY_VIOLATION));
+            assert!(is_fk_constraint_violated);
         }
 
         // passkey_id
@@ -139,9 +142,13 @@ fn check_user_master_key_foreign_key_constraint() {
                     b"key_wrap".to_vec(),
                 )
                 .await
-                .expect_err("inserted non-existet passkey_id");
+                .unwrap(); // 遅延設定のためここはエラーなし
 
-            tx.rollback().await.unwrap();
+            let is_fk_constraint_violated = tx
+                .commit()
+                .await
+                .is_err_and(|e| pg_error_code_check(Some(&e), SqlState::FOREIGN_KEY_VIOLATION));
+            assert!(is_fk_constraint_violated);
         }
     });
 }

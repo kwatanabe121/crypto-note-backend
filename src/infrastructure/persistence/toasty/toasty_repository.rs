@@ -10,8 +10,9 @@ use crate::{
     },
     usecase::port::persistence::repository_interface::{
         HasAllRepository, HasNonTransactionalRepository, HasPasskeyRepository,
-        HasTransactionalRepository, HasUserMasterKeyRepository, HasUserRepository,
-        HasUserSessionRepository, HasWebAuthnRequestRepository,
+        HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
+        HasTransactionalUserRepository, HasUserRepository, HasUserSessionRepository,
+        HasWebAuthnRequestRepository,
     },
 };
 
@@ -34,6 +35,16 @@ impl<E: Executor> HasUserRepository for ToastyRepository<E> {
         Self: 'a;
     fn user<'a>(&'a mut self) -> Self::UR<'a> {
         Self::UR::new(&mut self.executor)
+    }
+}
+
+impl<'tx> HasTransactionalUserRepository for ToastyRepository<Transaction<'tx>> {
+    type TUR<'a>
+        = ToastyUserRepository<'a, Transaction<'tx>>
+    where
+        Self: 'a;
+    fn trn_user<'a>(&'a mut self) -> Self::TUR<'a> {
+        Self::TUR::new(&mut self.executor)
     }
 }
 
@@ -71,13 +82,13 @@ impl<E: Executor> HasUserSessionRepository for ToastyRepository<E> {
 }
 
 // ユーザマスターキーリポジトリ
-impl<'tx> HasUserMasterKeyRepository for ToastyRepository<Transaction<'tx>> {
-    type UMKR<'a>
+impl<'tx> HasTransactionalUserMasterKeyRepository for ToastyRepository<Transaction<'tx>> {
+    type TUMKR<'a>
         = ToastyUserMasterKeyRepository<'tx, 'a>
     where
         Self: 'a;
-    fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a> {
-        Self::UMKR::new(&mut self.executor)
+    fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a> {
+        Self::TUMKR::new(&mut self.executor)
     }
 }
 

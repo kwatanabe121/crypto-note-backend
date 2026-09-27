@@ -98,6 +98,21 @@ impl TryFrom<&PasskeysRecord> for Passkey {
     type Error = UsecaseError;
 
     fn try_from(value: &PasskeysRecord) -> Result<Self> {
-        value.try_into()
+        let cred_data = serde_json::from_str::<PasskeyCredData>(&value.cred_data)
+            .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+
+        Ok(Self {
+            id: value.id,
+            user_id: value.user_id,
+            encrypted_name: value.encrypted_name.clone(),
+            name_encryption_user_master_key_id: value.name_encryption_user_master_key_id,
+            credential_id: value.credential_id.clone(),
+            cred_data,
+            created_at: jiff_to_chrono(&value.created_at),
+            last_used_at: value
+                .last_used_at
+                .map(|timestamp| jiff_to_chrono(&timestamp)),
+            revoked_at: value.revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),
+        })
     }
 }

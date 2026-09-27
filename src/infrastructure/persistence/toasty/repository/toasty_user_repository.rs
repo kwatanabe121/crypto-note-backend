@@ -1,6 +1,5 @@
 use async_trait::async_trait;
-use toasty::Executor;
-use tracing::info;
+use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
@@ -8,7 +7,9 @@ use crate::{
     usecase::{
         error::{DbError, Result, UsecaseError},
         port::persistence::{
-            authentication::user_repository::{UserIdentifierOption, UserRepository},
+            authentication::user_repository::{
+                TransactionalUserRepository, UserIdentifierOption, UserRepository,
+            },
             dto::{
                 passkey_dto::Passkey,
                 user_dto::{User, UserAuthData},
@@ -21,14 +22,14 @@ pub struct ToastyUserRepository<'tx, E: Executor> {
     executor: &'tx mut E,
 }
 
-impl<'tx, E: Executor> ToastyUserRepository<'tx, E> {
-    pub fn new(executor: &'tx mut E) -> Self {
+impl<'a, E: Executor> ToastyUserRepository<'a, E> {
+    pub fn new(executor: &'a mut E) -> Self {
         Self { executor }
     }
 }
 
 #[async_trait]
-impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
+impl<'a, 'tx> TransactionalUserRepository for ToastyUserRepository<'a, Transaction<'tx>> {
     async fn create_user(
         &mut self,
         id: Uuid,
@@ -37,7 +38,6 @@ impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
         display_name: String,
         current_user_master_key_id: Uuid,
     ) -> Result<User> {
-        info!("create_user called");
         let now = jiff::Timestamp::now();
         let user = toasty::create!(UsersRecord {
             id,
@@ -54,7 +54,10 @@ impl<'tx, E: Executor> UserRepository for ToastyUserRepository<'tx, E> {
 
         Ok(user.into())
     }
+}
 
+#[async_trait]
+impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
     async fn update_user(
         &mut self,
         id: Uuid,

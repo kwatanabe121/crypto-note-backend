@@ -1,11 +1,12 @@
 use toasty::Db;
-use tokio_postgres::{NoTls, Row, types::ToSql};
+use tokio_postgres::{NoTls, Row, error::SqlState, types::ToSql};
 use uuid::Uuid;
 
 use crate::models;
 
 pub mod toasty_passkey_repository;
 pub mod toasty_user_master_key_repository;
+pub mod toasty_user_repository;
 
 struct TestDb {
     client: Option<tokio_postgres::Client>,
@@ -154,4 +155,19 @@ impl Drop for TestDb {
             tokio::runtime::Handle::current().block_on(handle).unwrap();
         });
     }
+}
+
+fn pg_error_code_check(
+    mut err: Option<&(dyn std::error::Error + 'static)>,
+    code: SqlState,
+) -> bool {
+    while let Some(e) = err {
+        if let Some(pg_err) = e.downcast_ref::<tokio_postgres::Error>() {
+            return pg_err
+                .as_db_error()
+                .is_some_and(|db_err| *db_err.code() == code); // foreign key violation error code: 23503
+        }
+        err = e.source()
+    }
+    false
 }

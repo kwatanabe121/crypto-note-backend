@@ -10,7 +10,7 @@ use crate::usecase::{
 };
 
 #[async_trait]
-pub trait UserMasterKeyRepository {
+pub trait TransactionalUserMasterKeyRepository {
     async fn create_user_master_key(
         &mut self,
         id: Uuid,

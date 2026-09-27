@@ -10,7 +10,7 @@ use crate::{
     usecase::{
         error::{DbError, Result, UsecaseError},
         port::persistence::{
-            authentication::user_master_key_repository::UserMasterKeyRepository,
+            authentication::user_master_key_repository::TransactionalUserMasterKeyRepository,
             dto::{
                 ByteArray,
                 user_master_key_dto::{UserMasterKey, UserMasterKeyWrap},
@@ -36,7 +36,7 @@ where
 }
 
 #[async_trait]
-impl<'tx, 'a> UserMasterKeyRepository for ToastyUserMasterKeyRepository<'tx, 'a>
+impl<'tx, 'a> TransactionalUserMasterKeyRepository for ToastyUserMasterKeyRepository<'tx, 'a>
 where
     'tx: 'a,
 {
