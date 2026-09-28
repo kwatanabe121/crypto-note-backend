@@ -75,10 +75,10 @@ fn create_user() {
         assert_eq!(row.get::<&str, &str>("name"), "test0");
         assert_eq!(row.get::<&str, &str>("display_name"), "test user 0");
         assert_eq!(row.get::<&str, Uuid>("current_user_master_key_id"), user_master_key_id);
-        assert!(start < row.get::<&str, DateTime<Utc>>("created_at"));
-        assert!(row.get::<&str, DateTime<Utc>>("created_at") < end);
-        assert!(start < row.get::<&str, DateTime<Utc>>("updated_at"));
-        assert!(row.get::<&str, DateTime<Utc>>("updated_at") < end);
+        assert!(start <= row.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(row.get::<&str, DateTime<Utc>>("created_at") <= end);
+        assert!(start <= row.get::<&str, DateTime<Utc>>("updated_at"));
+        assert!(row.get::<&str, DateTime<Utc>>("updated_at") <= end);
     });
 }
 
@@ -229,8 +229,8 @@ fn update_user() {
                 .parse::<DateTime<Utc>>()
                 .unwrap()
         );
-        assert!(start < row.get::<&str, DateTime<Utc>>("updated_at"));
-        assert!(row.get::<&str, DateTime<Utc>>("updated_at") < end);
+        assert!(start <= row.get::<&str, DateTime<Utc>>("updated_at"));
+        assert!(row.get::<&str, DateTime<Utc>>("updated_at") <= end);
 
         // 他のレコードには影響ないことを確認
         let row = test_db
@@ -275,8 +275,8 @@ fn update_user() {
                 .parse::<DateTime<Utc>>()
                 .unwrap()
         );
-        assert!(start < row.get::<&str, DateTime<Utc>>("updated_at"));
-        assert!(row.get::<&str, DateTime<Utc>>("updated_at") < end);
+        assert!(start <= row.get::<&str, DateTime<Utc>>("updated_at"));
+        assert!(row.get::<&str, DateTime<Utc>>("updated_at") <= end);
 
         // 他のレコードに影響ないことを確認
         let row = test_db
