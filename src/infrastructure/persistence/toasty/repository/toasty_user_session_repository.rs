@@ -5,10 +5,10 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::model::authentication::{
-        chrono_to_jiff, user_sessions::UserSessionsRecord,
+        chrono_to_jiff, jiff_to_chrono, user_sessions::UserSessionsRecord,
     },
     usecase::{
-        error::{DbError, Result, UsecaseError},
+        error::{DbError, Result, SessionError, UsecaseError},
         port::persistence::authentication::user_session_repository::{
             USER_SESSION_TOKEN_SIZE_IN_BYTE, UserSessionRepository, UserSessionToken,
         },
@@ -27,16 +27,21 @@ impl<'tx, E: Executor> ToastyUserSessionRepository<'tx, E> {
 }
 
 impl<'tx, E: Executor> ToastyUserSessionRepository<'tx, E> {
-    async fn get_session(&mut self, token: UserSessionToken) -> Result<UserSessionsRecord> {
+    async fn get_valid_session(&mut self, token: UserSessionToken) -> Result<UserSessionsRecord> {
         // セッションの検索
         let token_hash = hash(&token).to_vec();
         let user_session = UserSessionsRecord::get_by_token_hash(self.executor, token_hash)
             .await
             .map_err(|_| UsecaseError::Db(DbError::RecordNotFound))?;
 
-        // 削除済 or 期限切れならnot found
-        if user_session.revoked_at.is_some() || user_session.expires_at <= jiff::Timestamp::now() {
-            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        // 削除済ならエラー
+        if user_session.revoked_at.is_some() {
+            return Err(UsecaseError::Session(SessionError::Revoked));
+        }
+
+        // 期限切れならエラー
+        if jiff_to_chrono(&user_session.expires_at) <= Utc::now() {
+            return Err(UsecaseError::Session(SessionError::Expired));
         }
 
         Ok(user_session)
@@ -72,11 +77,11 @@ impl<'tx, E: Executor> UserSessionRepository for ToastyUserSessionRepository<'tx
     }
 
     async fn confirm_session(&mut self, token: UserSessionToken) -> Result<()> {
-        self.get_session(token).await.map(|_| ())
+        self.get_valid_session(token).await.map(|_| ())
     }
 
     async fn revoke_session(&mut self, token: UserSessionToken) -> Result<()> {
-        let mut user_session = self.get_session(token).await?;
+        let mut user_session = self.get_valid_session(token).await?;
 
         // セッション削除
         let revoked_at = chrono_to_jiff(&Utc::now());

@@ -11,6 +11,7 @@ pub enum UsecaseError {
     Validation(ValidationError),
     Application(ApplicationError),
     Verification(VerificationError),
+    Session(SessionError),
     InternalServerError,
 }
 
@@ -46,6 +47,12 @@ pub enum ApplicationError {
 pub enum VerificationError {
     ChallengeVerificationFailed,
     PasskeyNotFound,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum SessionError {
+    Expired,
+    Revoked,
 }
 
 // conversion to http error response
@@ -102,6 +109,14 @@ impl IntoResponse for UsecaseError {
                 }
                 VerificationError::PasskeyNotFound => {
                     (StatusCode::UNAUTHORIZED, "passkey not found").into_response()
+                }
+            },
+            UsecaseError::Session(e) => match e {
+                SessionError::Expired => {
+                    (StatusCode::UNAUTHORIZED, "session expired").into_response()
+                }
+                SessionError::Revoked => {
+                    (StatusCode::UNAUTHORIZED, "session revoked").into_response()
                 }
             },
             UsecaseError::InternalServerError => {
