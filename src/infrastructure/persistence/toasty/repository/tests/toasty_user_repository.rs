@@ -298,6 +298,7 @@ fn update_user() {
 fn not_modified_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
 
         let is_not_modified = ToastyUserRepository::new(test_db.toasty_db().await)
             .update_user(
