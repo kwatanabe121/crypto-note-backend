@@ -24,6 +24,11 @@ pub trait WebAuthnRequestRepository {
 
     async fn get_by_token(&mut self, token: WebAuthnRequestToken) -> Result<WebAuthnRequest>;
 
+    async fn get_valid_request_by_token(
+        &mut self,
+        token: WebAuthnRequestToken,
+    ) -> Result<WebAuthnRequest>;
+
     async fn update_request(
         &mut self,
         token: WebAuthnRequestToken,

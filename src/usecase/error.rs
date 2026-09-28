@@ -12,6 +12,7 @@ pub enum UsecaseError {
     Application(ApplicationError),
     Verification(VerificationError),
     Session(SessionError),
+    RequestSession(RequestSessionError),
     InternalServerError,
 }
 
@@ -53,6 +54,11 @@ pub enum VerificationError {
 pub enum SessionError {
     Expired,
     Revoked,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum RequestSessionError {
+    Expired,
 }
 
 // conversion to http error response
@@ -117,6 +123,11 @@ impl IntoResponse for UsecaseError {
                 }
                 SessionError::Revoked => {
                     (StatusCode::UNAUTHORIZED, "session revoked").into_response()
+                }
+            },
+            UsecaseError::RequestSession(e) => match e {
+                RequestSessionError::Expired => {
+                    (StatusCode::UNAUTHORIZED, "request session error").into_response()
                 }
             },
             UsecaseError::InternalServerError => {

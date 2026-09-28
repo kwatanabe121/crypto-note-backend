@@ -7,7 +7,7 @@ use crate::{
         chrono_to_jiff, jiff_to_chrono, webauthn_requests::WebAuthnRequestsRecord,
     },
     usecase::{
-        error::{DbError, Result, UsecaseError},
+        error::{DbError, RequestSessionError, Result, UsecaseError},
         port::persistence::{
             authentication::webauthn_request_repository::{
                 WebAuthnRequestRepository, WebAuthnRequestToken,
@@ -87,6 +87,20 @@ impl<'tx, E: Executor> WebAuthnRequestRepository for ToastyWebAuthnRequestReposi
             created_at,
             updated_at,
         })
+    }
+
+    async fn get_valid_request_by_token(
+        &mut self,
+        token: WebAuthnRequestToken,
+    ) -> Result<WebAuthnRequest> {
+        let request = self.get_by_token(token).await?;
+
+        // 期限切れチェック
+        if request.expires_at <= Utc::now() {
+            return Err(UsecaseError::RequestSession(RequestSessionError::Expired));
+        }
+
+        Ok(request)
     }
 
     async fn update_request(
