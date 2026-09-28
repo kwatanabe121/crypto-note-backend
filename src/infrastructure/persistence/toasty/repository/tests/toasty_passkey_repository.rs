@@ -26,7 +26,7 @@ fn create_and_get_passkey() {
 
         let test_cred_data_json = serde_json::json!({"cred":{"cred_id":"nol4IbHwMfsudlfAp6u_YA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"S_t8kbMPCWylgGA1EcVpmv2Gmg06a_tr4avBD6CAg48","y":"cdgh-NZv8CYpr7r8xYz1B3ta6NP6VXhC-58BjwG-kDg"}}},"counter":0,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":{"Unsigned":{"rk":true}}},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}});
         let test_cred_data = serde_json::from_str::<PasskeyCredData>(&test_cred_data_json.to_string()).unwrap();
-        
+
         // パスキーの作成
         let start = Utc::now();
         let passkey = {

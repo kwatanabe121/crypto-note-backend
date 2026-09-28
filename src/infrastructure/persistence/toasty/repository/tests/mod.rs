@@ -10,17 +10,17 @@ pub mod toasty_user_repository;
 pub mod toasty_user_session_repository;
 pub mod toasty_webauthn_request_repository;
 
-struct TestDb {
+pub struct TestDb {
     client: Option<tokio_postgres::Client>,
     db: Option<Db>,
     dbname: String,
 }
 
-const SEED_TEST_USER_SQL: &'static str = include_str!("seed_test_user.sql");
-const SEED_TEST_PASSKEY_SQL: &'static str = include_str!("seed_test_passkey.sql");
+pub const SEED_TEST_USER_SQL: &'static str = include_str!("seed_test_user.sql");
+pub const SEED_TEST_PASSKEY_SQL: &'static str = include_str!("seed_test_passkey.sql");
 
 impl TestDb {
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         // DB接続
         let host = "db";
         let port = 5432;
@@ -90,13 +90,13 @@ impl TestDb {
         }
     }
 
-    async fn execute_sql(&self, sql: &str) {
+    pub async fn execute_sql(&self, sql: &str) {
         if let Some(client) = &self.client {
             client.batch_execute(sql).await.unwrap();
         }
     }
 
-    async fn query_one(
+    pub async fn query_one(
         &self,
         sql: &str,
         params: &[&(dyn ToSql + Sync)],
@@ -108,7 +108,19 @@ impl TestDb {
         }
     }
 
-    async fn toasty_db(&mut self) -> &mut Db {
+    pub async fn query_opt(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> Result<Option<Row>, tokio_postgres::Error> {
+        if let Some(client) = &self.client {
+            client.query_opt(sql, params).await
+        } else {
+            panic!("no client");
+        }
+    }
+
+    pub async fn toasty_db(&mut self) -> &mut Db {
         if let Some(db) = &mut self.db {
             db
         } else {
