@@ -1,7 +1,7 @@
 use crate::usecase::error::{ApplicationError, Result, UsecaseError};
 
 /// サインアップリクエストのステータス
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum SignupStatus {
     /// Eメール認証待ち
     WaitingEmailVerification,
@@ -24,7 +24,7 @@ impl ToString for SignupStatus {
 }
 
 /// 新規パスキー登録リクエストのステータス
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum RegistrationStatus {
     /// チャレンジ発行済、クライアントからのレスポンス待ち
     Waiting,
@@ -43,7 +43,7 @@ impl ToString for RegistrationStatus {
 }
 
 /// 認証リクエストのステータス
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum AuthenticationStatus {
     /// チャレンジ発行済、クライアントからのレスポンス待ち
     Waiting,
@@ -62,7 +62,7 @@ impl ToString for AuthenticationStatus {
 }
 
 /// WebAuthnリクエストの種別とステータス
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum WebAuthnRequestKindAndStatus {
     /// サインアップリクエスト
     Singup(SignupStatus),

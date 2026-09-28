@@ -8,6 +8,7 @@ pub mod toasty_passkey_repository;
 pub mod toasty_user_master_key_repository;
 pub mod toasty_user_repository;
 pub mod toasty_user_session_repository;
+pub mod toasty_webauthn_request_repository;
 
 struct TestDb {
     client: Option<tokio_postgres::Client>,
