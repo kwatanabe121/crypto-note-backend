@@ -127,7 +127,7 @@ impl IntoResponse for UsecaseError {
             },
             UsecaseError::RequestSession(e) => match e {
                 RequestSessionError::Expired => {
-                    (StatusCode::UNAUTHORIZED, "request session error").into_response()
+                    (StatusCode::UNAUTHORIZED, "request session expired").into_response()
                 }
             },
             UsecaseError::InternalServerError => {

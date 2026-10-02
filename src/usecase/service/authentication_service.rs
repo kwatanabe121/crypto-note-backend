@@ -56,6 +56,9 @@ pub struct AuthenticationService<R, TR, M> {
 
 impl<R, TR, M> AuthenticationService<R, TR, M> {
     pub fn new(repository: R, mail: M, transaction: TR) -> Result<Self> {
+        #[cfg(debug_assertions)]
+        dotenvy::dotenv().expect("failed to read .env");
+
         let rp_id = env::var("RP_ID").map_err(|_| UsecaseError::InternalServerError)?;
         let url = env::var("URL").map_err(|_| UsecaseError::InternalServerError)?;
         let url = Url::parse(&url).map_err(|_| UsecaseError::InternalServerError)?;
@@ -114,7 +117,7 @@ where
         } = self
             .repository
             .webauthn_request()
-            .get_by_token(token)
+            .get_valid_request_by_token(token)
             .await?;
 
         // トークンはサインアップリクエストかつメール認証待ちステータスである必要がある
@@ -141,38 +144,74 @@ where
             user_name,
             display_name,
         } = req;
+        let webauthn = self.webauthn.clone();
 
-        // リクエストの検索、メールアドレス抽出、チェック
-        let state_email = self.get_signup_email(token.clone()).await?;
-        if email != state_email {
-            return Err(UsecaseError::Validation(ValidationError::EmailUnmatched));
-        }
+        let challenge = self
+            .transaction
+            .run(|repository| {
+                Box::pin(async move {
+                    // リクエストの検索、メールアドレス抽出、チェック
+                    let WebAuthnRequest {
+                        id: _id,
+                        token: _token,
+                        kind_and_status,
+                        state,
+                        ..
+                    } = repository
+                        .webauthn_request()
+                        .get_valid_request_by_token(token.clone())
+                        .await?;
 
-        // チャレンジ発行
-        let (challenge, passkey_registration) = self
-            .webauthn
-            .start_passkey_registration(generate_uuid(), &user_name, &display_name, None)
-            .map_err(|_| UsecaseError::InternalServerError)?;
+                    // トークンはサインアップリクエストかつメール認証待ちステータスである必要がある
+                    if kind_and_status
+                        != WebAuthnRequestKindAndStatus::Singup(
+                            SignupStatus::WaitingEmailVerification,
+                        )
+                    {
+                        return Err(UsecaseError::Application(
+                            ApplicationError::InconsistentData,
+                        ));
+                    }
 
-        // ステータスとステートを更新
-        let state = serde_json::to_string(&SignupWaitingAuthenticationState {
-            email,
-            user_name,
-            display_name,
-            passkey_registration,
-        })
-        .map_err(|_| UsecaseError::InternalServerError)?;
-        let state = Vec::<u8>::from(state);
+                    // メールアドレス抽出
+                    let Ok(state_email) = String::from_utf8(state) else {
+                        return Err(UsecaseError::InternalServerError);
+                    };
+                    if email != state_email {
+                        return Err(UsecaseError::Validation(ValidationError::EmailUnmatched));
+                    }
 
-        self.repository
-            .webauthn_request()
-            .update_request(
-                token,
-                Some(WebAuthnRequestKindAndStatus::Singup(
-                    SignupStatus::WaitingAuthentication,
-                )),
-                Some(state),
-            )
+                    // 仮ユーザIDとチャレンジ発行
+                    let user_id = generate_uuid();
+                    let (challenge, passkey_registration) = webauthn
+                        .start_passkey_registration(user_id, &user_name, &display_name, None)
+                        .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // ステータスとステートを更新
+                    let state = serde_json::to_string(&SignupWaitingAuthenticationState {
+                        user_id,
+                        email,
+                        user_name,
+                        display_name,
+                        passkey_registration,
+                    })
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                    let state = Vec::<u8>::from(state);
+
+                    repository
+                        .webauthn_request()
+                        .update_request(
+                            token,
+                            Some(WebAuthnRequestKindAndStatus::Singup(
+                                SignupStatus::WaitingAuthentication,
+                            )),
+                            Some(state),
+                        )
+                        .await?;
+
+                    Ok(challenge)
+                })
+            })
             .await?;
 
         Ok(challenge)
@@ -199,7 +238,7 @@ where
                         ..
                     } = repository
                         .webauthn_request()
-                        .get_by_token(request_token.clone())
+                        .get_valid_request_by_token(request_token.clone())
                         .await?;
 
                     // トークンはサインアップリクエストかつユーザ認証待ちステータスである必要がある
@@ -213,6 +252,7 @@ where
 
                     // 状態からデシリアライズ
                     let SignupWaitingAuthenticationState {
+                        user_id,
                         email,
                         user_name,
                         display_name,
@@ -232,7 +272,6 @@ where
                         })?;
 
                     // ID発行
-                    let user_id = generate_uuid();
                     let user_master_key_id = generate_uuid();
 
                     // パスキー登録
@@ -359,8 +398,10 @@ where
             .run(|repository| {
                 Box::pin(async move {
                     // リクエスト情報取得
-                    let webauthn_request =
-                        repository.webauthn_request().get_by_token(token).await?;
+                    let webauthn_request = repository
+                        .webauthn_request()
+                        .get_valid_request_by_token(token)
+                        .await?;
 
                     if webauthn_request.kind_and_status
                         != WebAuthnRequestKindAndStatus::Authentication(
@@ -424,3 +465,12 @@ where
         Ok(session_token)
     }
 }
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod mock_repository;
+
+#[cfg(test)]
+mod test_transaction_runner;

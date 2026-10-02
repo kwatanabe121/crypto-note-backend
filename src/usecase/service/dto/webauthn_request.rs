@@ -12,6 +12,7 @@ use crate::usecase::port::persistence::{
 /// サインアップリクエストの認証待ちステータスの状態
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SignupWaitingAuthenticationState {
+    pub user_id: Uuid,
     pub email: String,
     pub user_name: String,
     pub display_name: String,

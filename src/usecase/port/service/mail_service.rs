@@ -5,6 +5,7 @@ use crate::usecase::{
     port::persistence::authentication::webauthn_request_repository::WebAuthnRequestToken,
 };
 
+#[mockall::automock]
 #[async_trait]
 pub trait MailServiceInterface {
     async fn send_signup_mail(&self, to: String, token: &WebAuthnRequestToken) -> Result<()>;

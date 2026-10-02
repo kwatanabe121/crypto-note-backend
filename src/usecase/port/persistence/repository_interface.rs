@@ -14,7 +14,7 @@ pub trait HasUserRepository {
 }
 
 pub trait HasTransactionalUserRepository {
-    type TUR<'a>: UserRepository + TransactionalUserRepository + Send
+    type TUR<'a>: TransactionalUserRepository + Send
     where
         Self: 'a;
     fn trn_user<'a>(&'a mut self) -> Self::TUR<'a>;

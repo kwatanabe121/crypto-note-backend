@@ -18,8 +18,8 @@ use crate::{
     },
 };
 
-pub struct ToastyUserRepository<'tx, E: Executor> {
-    executor: &'tx mut E,
+pub struct ToastyUserRepository<'a, E: Executor> {
+    executor: &'a mut E,
 }
 
 impl<'a, E: Executor> ToastyUserRepository<'a, E> {

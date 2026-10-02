@@ -8,6 +8,7 @@ use crate::usecase::{
 
 pub type PasskeyCredData = webauthn_rs::prelude::Passkey;
 
+#[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait PasskeyRepository {
     async fn create_passkey(
@@ -21,4 +22,32 @@ pub trait PasskeyRepository {
     async fn get_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey>;
 
     async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()>;
+}
+
+#[async_trait]
+impl<T: PasskeyRepository + Send> PasskeyRepository for &mut T {
+    async fn create_passkey(
+        &mut self,
+        user_id: Uuid,
+        encrypted_name: ByteArray,
+        name_encryption_user_master_key_id: Uuid,
+        cred_data: PasskeyCredData,
+    ) -> Result<Passkey> {
+        <T as PasskeyRepository>::create_passkey(
+            &mut **self,
+            user_id,
+            encrypted_name,
+            name_encryption_user_master_key_id,
+            cred_data,
+        )
+        .await
+    }
+
+    async fn get_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
+        <T as PasskeyRepository>::get_by_credential_id(&mut **self, credential_id).await
+    }
+
+    async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()> {
+        <T as PasskeyRepository>::update_credential(&mut **self, cred_data).await
+    }
 }
