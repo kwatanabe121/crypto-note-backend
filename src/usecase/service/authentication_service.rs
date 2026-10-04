@@ -1,8 +1,8 @@
-use std::env;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::TimeDelta;
-use webauthn_rs::prelude::{RequestChallengeResponse, Url};
+use webauthn_rs::prelude::RequestChallengeResponse;
 
 use crate::{
     usecase::{
@@ -31,7 +31,7 @@ use crate::{
             },
             service::{
                 authentication_service::AuthenticationServiceInterface,
-                mail_service::MailServiceInterface,
+                mail_service::MailServiceInterface, webauthn_service::WebAuthnServiceInterface,
             },
         },
         segments::webauthn_request::{
@@ -47,42 +47,32 @@ use crate::{
 };
 
 #[derive(Clone)]
-pub struct AuthenticationService<R, TR, M> {
+pub struct AuthenticationService<R, TR, M, W> {
     repository: R,
     transaction: TR,
     mail: M,
-    webauthn: webauthn_rs::Webauthn,
+    webauthn: Arc<W>,
 }
 
-impl<R, TR, M> AuthenticationService<R, TR, M> {
-    pub fn new(repository: R, mail: M, transaction: TR) -> Result<Self> {
-        #[cfg(debug_assertions)]
-        dotenvy::dotenv().expect("failed to read .env");
-
-        let rp_id = env::var("RP_ID").map_err(|_| UsecaseError::InternalServerError)?;
-        let url = env::var("URL").map_err(|_| UsecaseError::InternalServerError)?;
-        let url = Url::parse(&url).map_err(|_| UsecaseError::InternalServerError)?;
-        let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
-            .map_err(|_| UsecaseError::InternalServerError)?
-            .build()
-            .map_err(|_| UsecaseError::InternalServerError)?;
-
-        Ok(Self {
+impl<R, TR, M, W> AuthenticationService<R, TR, M, W> {
+    pub fn new(repository: R, mail: M, transaction: TR, webauthn: Arc<W>) -> Self {
+        Self {
             repository,
             mail,
             transaction,
             webauthn,
-        })
+        }
     }
 }
 
 #[async_trait]
-impl<R, TR, M> AuthenticationServiceInterface for AuthenticationService<R, TR, M>
+impl<R, TR, M, W> AuthenticationServiceInterface for AuthenticationService<R, TR, M, W>
 where
     R: HasNonTransactionalRepository + Send + Sync,
     TR: TransactionRunner + Send + Sync,
     for<'a> TR::R<'a>: HasAllRepository + Send + Sync,
     M: MailServiceInterface + Send + Sync,
+    W: WebAuthnServiceInterface + Send + Sync + 'static,
 {
     async fn start_signup(&mut self, email: String) -> Result<()> {
         // トークン発行
@@ -474,3 +464,6 @@ mod mock_repository;
 
 #[cfg(test)]
 mod test_transaction_runner;
+
+#[cfg(test)]
+mod test_data;

@@ -1,4 +1,4 @@
-use std::env;
+use std::{env, sync::Arc};
 
 use axum::Router;
 use crypto_note::{
@@ -14,6 +14,7 @@ use crypto_note::{
 use dotenvy::dotenv;
 use tower_http::trace::TraceLayer;
 use tracing::info;
+use webauthn_rs::prelude::Url;
 
 #[tokio::main]
 async fn main() {
@@ -41,10 +42,19 @@ async fn main() {
     // mail
     let mail_service = ResendMailService::new().expect("failed to initialize resend mail service");
 
+    // webauthn
+    let rp_id = env::var("RP_ID").expect("PR_ID not set");
+    let url = env::var("URL").expect("URL not set");
+    let url = Url::parse(&url).expect("failed to parse URL");
+    let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
+        .expect("failed to build webauthn_rs::WebauthnBuilder")
+        .build()
+        .expect("failed to build webauthn_rs::Webauthn");
+    let webauthn = Arc::new(webauthn);
+
     // authentication service
     let authentication_service =
-        AuthenticationService::new(repository, mail_service, transaction_runner)
-            .expect("failed to initialize authentication service");
+        AuthenticationService::new(repository, mail_service, transaction_runner, webauthn);
 
     // run server
     let app = Router::new().nest(

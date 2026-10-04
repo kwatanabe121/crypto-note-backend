@@ -20,7 +20,7 @@ pub struct SignupWaitingAuthenticationState {
 }
 
 /// サインアップリクエスト完了時の状態
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct SignupCompleteState {
     pub user_id: Uuid,
     pub passkey_id: Uuid,
