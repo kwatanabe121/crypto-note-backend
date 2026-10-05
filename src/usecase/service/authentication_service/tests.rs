@@ -354,7 +354,7 @@ fn normal_verify_email() {
 }
 
 #[test]
-fn abnormal_verify_email() {
+fn verify_email_request_search_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
@@ -381,6 +381,18 @@ fn abnormal_verify_email() {
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::ConnectionFailed));
         assert!(is_connection_failed);
+    })
+}
+
+#[test]
+fn verify_email_request_status_inconsistent() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // リクエストのステータス不整合
         auth_service
@@ -410,6 +422,18 @@ fn abnormal_verify_email() {
             .await
             .is_err_and(|err| err == UsecaseError::Application(ApplicationError::InconsistentData));
         assert!(is_inconsistent_data_error);
+    })
+}
+
+#[test]
+fn verify_email_extraction_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // メールアドレス抽出エラー
         auth_service
@@ -441,6 +465,18 @@ fn abnormal_verify_email() {
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
+    })
+}
+
+#[test]
+fn verify_email_inconsistent_email_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // メールアドレス不整合エラー
         auth_service
