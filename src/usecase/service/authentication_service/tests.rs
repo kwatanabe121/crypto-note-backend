@@ -551,26 +551,27 @@ fn normal_finish_signup() {
             .passkey
             .expect_create_passkey()
             .once()
-            .returning(move |user_id, _, user_master_key_id, _| {
-                let passkey_id = Uuid::now_v7();
+            .returning(
+                move |user_id, encrypted_name, user_master_key_id, cred_data| {
+                    let passkey_id = Uuid::now_v7();
 
-                user_id_to_passkeys.lock().unwrap().1 = Some(user_id);
-                user_master_key_id_to_passkeys.lock().unwrap().0 = Some(user_master_key_id);
-                passkey_id_to_passkeys.lock().unwrap().0 = Some(passkey_id);
+                    user_id_to_passkeys.lock().unwrap().1 = Some(user_id);
+                    user_master_key_id_to_passkeys.lock().unwrap().0 = Some(user_master_key_id);
+                    passkey_id_to_passkeys.lock().unwrap().0 = Some(passkey_id);
 
-                Ok(Passkey {
-                    id: passkey_id,
-                    user_id: user_id,
-                    encrypted_name: b"name".to_vec(),
-                    name_encryption_user_master_key_id: user_master_key_id,
-                    credential_id: b"cred_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
-                    created_at: Utc::now(),
-                    last_used_at: None,
-                    revoked_at: None,
-                })
-            });
+                    Ok(Passkey {
+                        id: passkey_id,
+                        user_id: user_id,
+                        encrypted_name,
+                        name_encryption_user_master_key_id: user_master_key_id,
+                        credential_id: cred_data.cred_id().to_vec(),
+                        cred_data,
+                        created_at: Utc::now(),
+                        last_used_at: None,
+                        revoked_at: None,
+                    })
+                },
+            );
 
         let user_id_to_user_master_keys = user_id.clone();
         let user_master_key_id_to_user_master_keys = user_master_key_id.clone();
@@ -581,7 +582,7 @@ fn normal_finish_signup() {
             .trn_user_master_key
             .expect_create_user_master_key()
             .once()
-            .returning(move |user_master_key_id, user_id, passkey_id, _| {
+            .returning(move |user_master_key_id, user_id, passkey_id, key_wrap| {
                 user_id_to_user_master_keys.lock().unwrap().2 = Some(user_id);
                 user_master_key_id_to_user_master_keys.lock().unwrap().1 = Some(user_master_key_id);
                 passkey_id_to_user_master_keys.lock().unwrap().1 = Some(passkey_id);
@@ -594,9 +595,9 @@ fn normal_finish_signup() {
                     },
                     UserMasterKeyWrap {
                         id: Uuid::new_v4(),
-                        user_master_key_id: Uuid::new_v4(),
-                        source_passkey_id: Uuid::new_v4(),
-                        key_wrap: b"key_wrap".to_vec(),
+                        user_master_key_id,
+                        source_passkey_id: passkey_id,
+                        key_wrap,
                         created_at: Utc::now(),
                         revoked_at: None,
                     },
