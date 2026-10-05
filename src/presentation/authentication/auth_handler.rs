@@ -1,19 +1,27 @@
 use axum::{
     Json, Router,
     extract::{Query, State},
+    http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
 };
+use axum_extra::extract::{CookieJar, cookie::Cookie};
 
 use crate::{
     presentation::authentication::request::{
-        GetSignupEmailRequestParameter, SignupCompleteRequestParameter,
-        SignupEmailVerifyRequestParameter, SignupRequestParameter,
+        FinishLoginRequestParameter, GetSignupEmailRequestParameter,
+        SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter, SignupRequestParameter,
+        StartLoginRequestParameter,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
-        port::service::authentication_service::AuthenticationServiceInterface,
-        service::dto::webauthn_request::{FinishSignupRequest, VerifyEmailRequest},
+        port::{
+            persistence::authentication::user_repository::UserIdentifierOption,
+            service::authentication_service::AuthenticationServiceInterface,
+        },
+        service::dto::webauthn_request::{
+            FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
+        },
     },
     utility::base64::{base64decode, base64encode},
 };
@@ -32,6 +40,8 @@ where
         .route("/signup/get_email", get(get_signup_email::<A>))
         .route("/signup/verify_email", post(verify_email::<A>))
         .route("/signup/complete", post(complete_signup::<A>))
+        .route("/login/start", get(start_login::<A>))
+        .route("/login/finish", post(finish_login::<A>))
         .with_state(AuthHandlerState {
             authentication_service,
         })
@@ -78,8 +88,9 @@ async fn verify_email<A: AuthenticationServiceInterface>(
 
 async fn complete_signup<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
+    jar: CookieJar,
     Json(req): Json<SignupCompleteRequestParameter>,
-) -> impl IntoResponse {
+) -> Result<(CookieJar, StatusCode), UsecaseError> {
     let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
@@ -91,7 +102,7 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
     let encrypted_passkey_name = base64decode(req.encrypted_passkey_name)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
-    state
+    let session_token = state
         .authentication_service
         .finish_signup(FinishSignupRequest {
             token,
@@ -99,6 +110,58 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
             key_wrap,
             encrypted_passkey_name,
         })
-        .await
-        .map(|token| base64encode(token))
+        .await?;
+
+    let cookie = Cookie::build(("session_token", base64encode(session_token)))
+        .path("/")
+        .http_only(true);
+
+    Ok((jar.add(cookie), StatusCode::NO_CONTENT))
+}
+
+async fn start_login<A: AuthenticationServiceInterface>(
+    State(mut state): State<AuthHandlerState<A>>,
+    Query(req): Query<StartLoginRequestParameter>,
+) -> impl IntoResponse {
+    let option = match (req.email, req.user_name) {
+        (Some(email), None) => UserIdentifierOption::Email(email),
+        (None, Some(user_name)) => UserIdentifierOption::UserName(user_name),
+        (None, None) | (Some(_), Some(_)) => {
+            return Err(UsecaseError::Validation(
+                ValidationError::InvalidRequestParameter,
+            ));
+        }
+    };
+
+    let (token, request_challenge_response) = state
+        .authentication_service
+        .start_authentication(option)
+        .await?;
+
+    let response = Json(serde_json::json!({
+        "token": base64encode(token),
+        "request_challenge_response": request_challenge_response
+    }));
+
+    Ok(response)
+}
+
+async fn finish_login<A: AuthenticationServiceInterface>(
+    State(mut state): State<AuthHandlerState<A>>,
+    jar: CookieJar,
+    Json(req): Json<FinishLoginRequestParameter>,
+) -> Result<(CookieJar, StatusCode), UsecaseError> {
+    let FinishLoginRequestParameter { token, reg } = req;
+    let token = base64decode(token).map_err(|_| UsecaseError::InternalServerError)?;
+
+    let session_token = state
+        .authentication_service
+        .finish_authentication(FinishAuthenticationRequest { token, reg })
+        .await?;
+
+    let cookie = Cookie::build(("session_token", base64encode(session_token)))
+        .path("/")
+        .http_only(true);
+
+    Ok((jar.add(cookie), StatusCode::NO_CONTENT))
 }

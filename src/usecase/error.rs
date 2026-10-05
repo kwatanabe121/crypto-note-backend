@@ -38,6 +38,7 @@ pub enum ValidationError {
     Bas64DecodeFailed,
     InvalidJsonFormat,
     UserAlreadyExists,
+    InvalidRequestParameter,
 }
 
 #[derive(Debug, PartialEq)]
@@ -106,6 +107,9 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::UserAlreadyExists => {
                     (StatusCode::BAD_REQUEST, "user already exists").into_response()
+                }
+                ValidationError::InvalidRequestParameter => {
+                    (StatusCode::BAD_REQUEST, "invalid request parameter").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use webauthn_rs::prelude::RegisterPublicKeyCredential;
+use webauthn_rs::prelude::{PublicKeyCredential, RegisterPublicKeyCredential};
 
 /// サインアップ要求リクエストのjson
 #[derive(Deserialize)]
@@ -11,6 +11,20 @@ pub struct SignupRequestParameter {
 #[derive(Deserialize)]
 pub struct GetSignupEmailRequestParameter {
     pub token: String,
+}
+
+/// ログイン開始リクエスト
+#[derive(Deserialize)]
+pub struct StartLoginRequestParameter {
+    pub email: Option<String>,
+    pub user_name: Option<String>,
+}
+
+/// ログイン完了リクエスト
+#[derive(Deserialize)]
+pub struct FinishLoginRequestParameter {
+    pub token: String,
+    pub reg: PublicKeyCredential,
 }
 
 /// メール認証時のjson
