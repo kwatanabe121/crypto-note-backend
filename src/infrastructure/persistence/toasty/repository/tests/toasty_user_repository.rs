@@ -312,3 +312,41 @@ fn not_modified_validation() {
         assert!(is_not_modified);
     });
 }
+
+#[test]
+fn user_already_exists_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+
+        // メールアドレス重複
+        let is_email_available = ToastyUserRepository::new(test_db.toasty_db().await)
+            .is_user_identifier_available(UserIdentifierOption::Email("test0@test.com".to_string()))
+            .await
+            .unwrap();
+        assert!(!is_email_available);
+
+        // 新規メールアドレス
+        let is_email_available = ToastyUserRepository::new(test_db.toasty_db().await)
+            .is_user_identifier_available(UserIdentifierOption::Email(
+                "new_test0@test.com".to_string(),
+            ))
+            .await
+            .unwrap();
+        assert!(is_email_available);
+
+        // ユーザ名重複
+        let is_username_available = ToastyUserRepository::new(test_db.toasty_db().await)
+            .is_user_identifier_available(UserIdentifierOption::UserName("test0".to_string()))
+            .await
+            .unwrap();
+        assert!(!is_username_available);
+
+        // 新規ユーザ名
+        let is_username_available = ToastyUserRepository::new(test_db.toasty_db().await)
+            .is_user_identifier_available(UserIdentifierOption::UserName("new_test0".to_string()))
+            .await
+            .unwrap();
+        assert!(is_username_available);
+    });
+}

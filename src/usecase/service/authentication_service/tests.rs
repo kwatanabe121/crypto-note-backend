@@ -12,6 +12,7 @@ use crate::{
         port::{
             persistence::{
                 authentication::{
+                    user_repository::UserIdentifierOption,
                     user_session_repository::USER_SESSION_TOKEN_SIZE_IN_BYTE,
                     webauthn_request_repository::WEBAUTHN_TOKEN_SIZE_IN_BYTE,
                 },
@@ -51,6 +52,81 @@ use crate::{
 };
 
 #[test]
+fn normal_is_user_identifier_available() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(true));
+
+        let is_email_available = auth_service
+            .is_user_identifier_available(UserIdentifierOption::Email("test@test.com".to_string()))
+            .await
+            .unwrap();
+        assert!(is_email_available);
+    });
+}
+
+#[test]
+fn is_user_identifier_available_query_failed_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        let is_query_failed = auth_service
+            .is_user_identifier_available(UserIdentifierOption::Email("test@test.com".to_string()))
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn is_user_identifier_available_duplicate_email_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(false));
+
+        let is_email_available = auth_service
+            .is_user_identifier_available(UserIdentifierOption::Email("test@test.com".to_string()))
+            .await
+            .unwrap();
+        assert!(!is_email_available);
+    });
+}
+
+#[test]
 fn normal_start_signup() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
@@ -65,6 +141,14 @@ fn normal_start_signup() {
         let email = Arc::new(Mutex::new((None::<String>, None::<String>)));
         let repository_token = token.clone();
         let repository_email = email.clone();
+
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(true));
+
         auth_service
             .repository
             .webauthn_request
@@ -117,7 +201,7 @@ fn normal_start_signup() {
 }
 
 #[test]
-fn abnormal_start_signup() {
+fn start_signup_query_failed() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
@@ -125,6 +209,67 @@ fn abnormal_start_signup() {
         let repository = MockRepository::new();
         let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
         let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        // メールアドレス重複チェックのクエリ失敗ケース
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // 実行
+        let is_query_failed = auth_service
+            .start_signup("test@test.com".to_string())
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn start_signup_duplicate_user_email() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        // メールアドレス重複ケース
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(false));
+
+        // 実行
+        let is_email_duplicate = auth_service
+            .start_signup("test@test.com".to_string())
+            .await
+            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
+        assert!(is_email_duplicate);
+    });
+}
+
+#[test]
+fn start_signup_request_creation_failed() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(true));
 
         // リポジトリ側のエラーケース
         auth_service
@@ -139,8 +284,27 @@ fn abnormal_start_signup() {
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::ConnectionFailed));
         assert!(is_connection_failed_error);
+    });
+}
+
+#[test]
+fn start_signup_mail_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // メール側のエラーケース
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(true));
+
         auth_service
             .repository
             .webauthn_request
@@ -195,7 +359,7 @@ fn normal_get_signup_email() {
 }
 
 #[test]
-fn abnormal_get_signup_email() {
+fn get_signup_email_query_failed() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
@@ -217,6 +381,18 @@ fn abnormal_get_signup_email() {
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::ConnectionFailed));
         assert!(is_connection_failed_error);
+    });
+}
+
+#[test]
+fn get_signup_email_inconsistent_status_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // ステータス不整合
         auth_service
@@ -243,6 +419,18 @@ fn abnormal_get_signup_email() {
             .await
             .is_err_and(|err| err == UsecaseError::Application(ApplicationError::InconsistentData));
         assert!(is_inconsistent_error);
+    });
+}
+
+#[test]
+fn get_signup_inconsistent_state_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // ステート不整合
         auth_service
@@ -294,6 +482,13 @@ fn normal_verify_email() {
             });
         let mut auth_service =
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
 
         auth_service
             .transaction
@@ -354,6 +549,149 @@ fn normal_verify_email() {
 }
 
 #[test]
+fn verify_email_query_failed() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // クエリ失敗ケース
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
+            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        let is_query_failed = auth_service
+            .verify_email(VerifyEmailRequest {
+                token: Vec::new(),
+                email: "test@test.com".to_string(),
+                user_name: "user_name".to_string(),
+                display_name: "display name".to_string(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+
+        // クエリ失敗ケース2
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
+            .returning(|_| Ok(true));
+
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
+            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        let is_query_failed = auth_service
+            .verify_email(VerifyEmailRequest {
+                token: Vec::new(),
+                email: "test@test.com".to_string(),
+                user_name: "user_name".to_string(),
+                display_name: "display name".to_string(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn verify_email_user_email_duplicate() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // メールアドレス重複ケース
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
+            .returning(|_| Ok(false));
+
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
+            .returning(|_| Ok(true));
+
+        let is_email_duplicate = auth_service
+            .verify_email(VerifyEmailRequest {
+                token: Vec::new(),
+                email: "test@test.com".to_string(),
+                user_name: "user_name".to_string(),
+                display_name: "display name".to_string(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
+        assert!(is_email_duplicate);
+    });
+}
+
+#[test]
+fn verify_email_user_name_duplicate() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // メールアドレスは既存ユーザと重複無し、ユーザ名重複あり
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
+            .returning(|_| Ok(true));
+
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
+            .returning(|_| Ok(false));
+
+        let is_username_duplicate = auth_service
+            .verify_email(VerifyEmailRequest {
+                token: Vec::new(),
+                email: "test@test.com".to_string(),
+                user_name: "user_name".to_string(),
+                display_name: "display name".to_string(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
+        assert!(is_username_duplicate);
+    });
+}
+
+#[test]
 fn verify_email_request_search_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
@@ -364,6 +702,13 @@ fn verify_email_request_search_error() {
         let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // リクエスト検索エラー
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -395,6 +740,13 @@ fn verify_email_request_status_inconsistent() {
         let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // リクエストのステータス不整合
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -439,6 +791,13 @@ fn verify_email_extraction_error() {
         auth_service
             .transaction
             .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
+        auth_service
+            .transaction
+            .repository
             .webauthn_request
             .expect_get_valid_request_by_token()
             .once()
@@ -479,6 +838,13 @@ fn verify_email_inconsistent_email_error() {
         let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
 
         // メールアドレス不整合エラー
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -773,6 +1139,13 @@ fn finish_signup_request_search_error() {
         auth_service
             .transaction
             .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
+        auth_service
+            .transaction
+            .repository
             .webauthn_request
             .expect_get_valid_request_by_token()
             .once()
@@ -807,6 +1180,13 @@ fn finish_signup_kind_and_status_inconsistent() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -854,6 +1234,13 @@ fn finish_signup_deserialize_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -907,6 +1294,13 @@ fn finish_signup_verification_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -964,6 +1358,13 @@ fn finish_signup_passkey_registration_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -1027,6 +1428,13 @@ fn finish_signup_user_master_key_registration_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -1114,6 +1522,13 @@ fn finish_signup_user_registration_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -1225,6 +1640,13 @@ fn finish_signup_user_session_issuance_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository
@@ -1356,6 +1778,13 @@ fn finish_signup_request_update_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .returning(|_| Ok(true));
+
         auth_service
             .transaction
             .repository

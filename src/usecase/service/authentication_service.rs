@@ -74,7 +74,27 @@ where
     M: MailServiceInterface + Send + Sync,
     W: WebAuthnServiceInterface + Send + Sync + 'static,
 {
+    async fn is_user_identifier_available(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<bool> {
+        self.repository
+            .user()
+            .is_user_identifier_available(user_info)
+            .await
+    }
+
     async fn start_signup(&mut self, email: String) -> Result<()> {
+        // 既存ユーザのメールアドレスと重複していないか確認
+        let is_email_available = self
+            .repository
+            .user()
+            .is_user_identifier_available(UserIdentifierOption::Email(email.clone()))
+            .await?;
+        if !is_email_available {
+            return Err(UsecaseError::Validation(ValidationError::UserAlreadyExists));
+        }
+
         // トークン発行
         let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
             .map_err(|_| UsecaseError::InternalServerError)?;
@@ -140,6 +160,21 @@ where
             .transaction
             .run(|repository| {
                 Box::pin(async move {
+                    // メール、ユーザ名重複チェック
+                    let is_email_available = repository
+                        .user()
+                        .is_user_identifier_available(UserIdentifierOption::Email(email.clone()))
+                        .await?;
+                    let is_username_available = repository
+                        .user()
+                        .is_user_identifier_available(UserIdentifierOption::UserName(
+                            user_name.clone(),
+                        ))
+                        .await?;
+                    if !is_email_available || !is_username_available {
+                        return Err(UsecaseError::Validation(ValidationError::UserAlreadyExists));
+                    }
+
                     // リクエストの検索、メールアドレス抽出、チェック
                     let WebAuthnRequest {
                         id: _id,

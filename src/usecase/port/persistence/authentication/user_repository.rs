@@ -22,6 +22,11 @@ pub trait UserRepository {
         current_user_master_key_id: Option<Uuid>,
     ) -> Result<User>;
 
+    async fn is_user_identifier_available(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<bool>;
+
     async fn get_user_auth_data(&mut self, user_info: UserIdentifierOption)
     -> Result<UserAuthData>;
 }
@@ -43,6 +48,13 @@ impl<T: UserRepository + Send> UserRepository for &mut T {
             current_user_master_key_id,
         )
         .await
+    }
+
+    async fn is_user_identifier_available(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<bool> {
+        <T as UserRepository>::is_user_identifier_available(&mut **self, user_info).await
     }
 
     async fn get_user_auth_data(

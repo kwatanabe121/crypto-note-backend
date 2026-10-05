@@ -14,6 +14,11 @@ use crate::usecase::{
 
 #[async_trait]
 pub trait AuthenticationServiceInterface {
+    async fn is_user_identifier_available(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<bool>;
+
     async fn start_signup(&mut self, email: String) -> Result<()>;
 
     async fn get_signup_email(&mut self, token: WebAuthnRequestToken) -> Result<String>;

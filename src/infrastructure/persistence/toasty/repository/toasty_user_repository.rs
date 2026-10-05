@@ -92,6 +92,24 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
         Ok(user.into())
     }
 
+    async fn is_user_identifier_available(
+        &mut self,
+        user_info: UserIdentifierOption,
+    ) -> Result<bool> {
+        let query = match user_info {
+            UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
+            UserIdentifierOption::UserName(username) => UsersRecord::filter_by_name(username),
+        };
+
+        let count = query
+            .count()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(count == 0)
+    }
+
     async fn get_user_auth_data(
         &mut self,
         user_info: UserIdentifierOption,

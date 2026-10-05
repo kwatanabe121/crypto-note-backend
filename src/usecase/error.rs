@@ -37,6 +37,7 @@ pub enum ValidationError {
     EmailUnmatched,
     Bas64DecodeFailed,
     InvalidJsonFormat,
+    UserAlreadyExists,
 }
 
 #[derive(Debug, PartialEq)]
@@ -102,6 +103,9 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::InvalidJsonFormat => {
                     (StatusCode::BAD_REQUEST, "invalid json format").into_response()
+                }
+                ValidationError::UserAlreadyExists => {
+                    (StatusCode::BAD_REQUEST, "user already exists").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {
