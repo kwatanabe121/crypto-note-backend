@@ -425,7 +425,7 @@ where
                     // リクエスト情報取得
                     let webauthn_request = repository
                         .webauthn_request()
-                        .get_valid_request_by_token(token)
+                        .get_valid_request_by_token(token.clone())
                         .await?;
 
                     if webauthn_request.kind_and_status
@@ -480,6 +480,18 @@ where
                     let session_token = repository
                         .user_session()
                         .issue_session(passkey.id, TimeDelta::hours(24))
+                        .await?;
+
+                    // リクエスト更新
+                    repository
+                        .webauthn_request()
+                        .update_request(
+                            token,
+                            Some(WebAuthnRequestKindAndStatus::Authentication(
+                                AuthenticationStatus::Completed,
+                            )),
+                            None,
+                        )
                         .await?;
 
                     Ok(session_token)
