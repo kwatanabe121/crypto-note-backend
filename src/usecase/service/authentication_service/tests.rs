@@ -8,7 +8,7 @@ use webauthn_rs::prelude::{
 
 use crate::{
     usecase::{
-        error::{ApplicationError, DbError, UsecaseError, ValidationError},
+        error::{ApplicationError, DbError, UsecaseError, ValidationError, VerificationError},
         port::{
             persistence::{
                 authentication::{
@@ -648,19 +648,21 @@ fn normal_finish_signup() {
             .trn_user
             .expect_create_user()
             .once()
-            .returning(move |user_id, _, _, _, user_master_key_id| {
-                user_id_to_users.lock().unwrap().3 = Some(user_id);
-                user_master_key_id_to_users.lock().unwrap().2 = Some(user_master_key_id);
-                Ok(User {
-                    id: user_id,
-                    email: "test@test.com".to_string(),
-                    name: "user_name".to_string(),
-                    display_name: "display name".to_string(),
-                    current_user_master_key_id: Uuid::new_v4(),
-                    created_at: Utc::now(),
-                    updated_at: Utc::now(),
-                })
-            });
+            .returning(
+                move |user_id, email, user_name, display_name, user_master_key_id| {
+                    user_id_to_users.lock().unwrap().3 = Some(user_id);
+                    user_master_key_id_to_users.lock().unwrap().2 = Some(user_master_key_id);
+                    Ok(User {
+                        id: user_id,
+                        email,
+                        name: user_name,
+                        display_name,
+                        current_user_master_key_id: user_master_key_id,
+                        created_at: Utc::now(),
+                        updated_at: Utc::now(),
+                    })
+                },
+            );
 
         let passkey_id_to_user_sessions = passkey_id.clone();
         auth_service
@@ -753,5 +755,728 @@ fn normal_finish_signup() {
             *passkey_id.0.as_ref().unwrap(),
             *passkey_id.3.as_ref().unwrap()
         );
+    });
+}
+
+#[test]
+fn finish_signup_request_search_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_query_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn finish_signup_kind_and_status_inconsistent() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(move |token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(SignupStatus::Completed), // 不整合
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        // サインアップ完了処理
+        let is_inconsistent_data_error = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Application(ApplicationError::InconsistentData));
+        assert!(is_inconsistent_data_error);
+    })
+}
+
+#[test]
+fn finish_signup_deserialize_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = MockWebAuthnServiceInterface::new();
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: b"inconsistent state".to_vec(), // 不整合
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        // サインアップ完了処理
+        let is_inconsistent_data_error = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Application(ApplicationError::InconsistentData));
+        assert!(is_inconsistent_data_error);
+    });
+}
+
+#[test]
+fn finish_signup_verification_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| Err(webauthn_rs::prelude::WebauthnError::InvalidExtensions));
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        // サインアップ完了処理
+        let is_challenge_verification_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| {
+                err == UsecaseError::Verification(VerificationError::ChallengeVerificationFailed)
+            });
+        assert!(is_challenge_verification_failed);
+    });
+}
+
+#[test]
+fn finish_signup_passkey_registration_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| {
+                Ok(serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap())
+            });
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .passkey
+            .expect_create_passkey()
+            .once()
+            .returning(|_, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_query_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn finish_signup_user_master_key_registration_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| {
+                Ok(serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap())
+            });
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .passkey
+            .expect_create_passkey()
+            .once()
+            .returning(
+                move |user_id, encrypted_name, user_master_key_id, cred_data| {
+                    let passkey_id = Uuid::now_v7();
+
+                    Ok(Passkey {
+                        id: passkey_id,
+                        user_id: user_id,
+                        encrypted_name,
+                        name_encryption_user_master_key_id: user_master_key_id,
+                        credential_id: cred_data.cred_id().to_vec(),
+                        cred_data,
+                        created_at: Utc::now(),
+                        last_used_at: None,
+                        revoked_at: None,
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user_master_key
+            .expect_create_user_master_key()
+            .once()
+            .returning(|_, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_qurey_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_qurey_failed);
+    });
+}
+
+#[test]
+fn finish_signup_user_registration_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| {
+                Ok(serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap())
+            });
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(|token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .passkey
+            .expect_create_passkey()
+            .once()
+            .returning(
+                move |user_id, encrypted_name, user_master_key_id, cred_data| {
+                    let passkey_id = Uuid::now_v7();
+
+                    Ok(Passkey {
+                        id: passkey_id,
+                        user_id: user_id,
+                        encrypted_name,
+                        name_encryption_user_master_key_id: user_master_key_id,
+                        credential_id: cred_data.cred_id().to_vec(),
+                        cred_data,
+                        created_at: Utc::now(),
+                        last_used_at: None,
+                        revoked_at: None,
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user_master_key
+            .expect_create_user_master_key()
+            .once()
+            .returning(move |user_master_key_id, user_id, passkey_id, key_wrap| {
+                Ok((
+                    UserMasterKey {
+                        id: user_master_key_id,
+                        user_id: user_id,
+                        created_at: Utc::now(),
+                    },
+                    UserMasterKeyWrap {
+                        id: Uuid::new_v4(),
+                        user_master_key_id,
+                        source_passkey_id: passkey_id,
+                        key_wrap,
+                        created_at: Utc::now(),
+                        revoked_at: None,
+                    },
+                ))
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user
+            .expect_create_user()
+            .once()
+            .returning(|_, _, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_query_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn finish_signup_user_session_issuance_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| {
+                Ok(serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap())
+            });
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(move |token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .passkey
+            .expect_create_passkey()
+            .once()
+            .returning(
+                move |user_id, encrypted_name, user_master_key_id, cred_data| {
+                    let passkey_id = Uuid::now_v7();
+
+                    Ok(Passkey {
+                        id: passkey_id,
+                        user_id: user_id,
+                        encrypted_name,
+                        name_encryption_user_master_key_id: user_master_key_id,
+                        credential_id: cred_data.cred_id().to_vec(),
+                        cred_data,
+                        created_at: Utc::now(),
+                        last_used_at: None,
+                        revoked_at: None,
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user_master_key
+            .expect_create_user_master_key()
+            .once()
+            .returning(move |user_master_key_id, user_id, passkey_id, key_wrap| {
+                Ok((
+                    UserMasterKey {
+                        id: user_master_key_id,
+                        user_id: user_id,
+                        created_at: Utc::now(),
+                    },
+                    UserMasterKeyWrap {
+                        id: Uuid::new_v4(),
+                        user_master_key_id,
+                        source_passkey_id: passkey_id,
+                        key_wrap,
+                        created_at: Utc::now(),
+                        revoked_at: None,
+                    },
+                ))
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user
+            .expect_create_user()
+            .once()
+            .returning(
+                move |user_id, email, user_name, display_name, user_master_key_id| {
+                    Ok(User {
+                        id: user_id,
+                        email,
+                        name: user_name,
+                        display_name,
+                        current_user_master_key_id: user_master_key_id,
+                        created_at: Utc::now(),
+                        updated_at: Utc::now(),
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .user_session
+            .expect_issue_session()
+            .once()
+            .returning(|_, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_query_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn finish_signup_request_update_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let mut webauthn = MockWebAuthnServiceInterface::new();
+        webauthn
+            .expect_finish_passkey_registration()
+            .once()
+            .returning(|_, _| {
+                Ok(serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap())
+            });
+        let mut auth_service =
+            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
+
+        // リポジトリ、サービス等の返り値設定
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_get_valid_request_by_token()
+            .once()
+            .returning(move |token| {
+                Ok(WebAuthnRequest {
+                    id: Uuid::now_v7(),
+                    token,
+                    kind_and_status: WebAuthnRequestKindAndStatus::Singup(
+                        SignupStatus::WaitingAuthentication,
+                    ),
+                    state: TEST_SIGNUP_WAITING_AUTHENTICATION_STATE.as_bytes().to_vec(),
+                    expires_at: Utc::now(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .passkey
+            .expect_create_passkey()
+            .once()
+            .returning(
+                move |user_id, encrypted_name, user_master_key_id, cred_data| {
+                    let passkey_id = Uuid::now_v7();
+
+                    Ok(Passkey {
+                        id: passkey_id,
+                        user_id: user_id,
+                        encrypted_name,
+                        name_encryption_user_master_key_id: user_master_key_id,
+                        credential_id: cred_data.cred_id().to_vec(),
+                        cred_data,
+                        created_at: Utc::now(),
+                        last_used_at: None,
+                        revoked_at: None,
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user_master_key
+            .expect_create_user_master_key()
+            .once()
+            .returning(move |user_master_key_id, user_id, passkey_id, key_wrap| {
+                Ok((
+                    UserMasterKey {
+                        id: user_master_key_id,
+                        user_id: user_id,
+                        created_at: Utc::now(),
+                    },
+                    UserMasterKeyWrap {
+                        id: Uuid::new_v4(),
+                        user_master_key_id,
+                        source_passkey_id: passkey_id,
+                        key_wrap,
+                        created_at: Utc::now(),
+                        revoked_at: None,
+                    },
+                ))
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .trn_user
+            .expect_create_user()
+            .once()
+            .returning(
+                move |user_id, email, user_name, display_name, user_master_key_id| {
+                    Ok(User {
+                        id: user_id,
+                        email,
+                        name: user_name,
+                        display_name,
+                        current_user_master_key_id: user_master_key_id,
+                        created_at: Utc::now(),
+                        updated_at: Utc::now(),
+                    })
+                },
+            );
+
+        auth_service
+            .transaction
+            .repository
+            .user_session
+            .expect_issue_session()
+            .once()
+            .returning(move |_, valid_duration| {
+                assert!(valid_duration > chrono::Duration::zero());
+
+                Ok(generate_random_bytes(USER_SESSION_TOKEN_SIZE_IN_BYTE).unwrap())
+            });
+
+        auth_service
+            .transaction
+            .repository
+            .webauthn_request
+            .expect_update_request()
+            .once()
+            .returning(|_, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+
+        // サインアップ完了処理
+        let is_query_failed = auth_service
+            .finish_signup(FinishSignupRequest {
+                token: Vec::new(),
+                reg: serde_json::from_str::<RegisterPublicKeyCredential>(
+                    TEST_PUBLIC_KEY_CREDENTIAL,
+                )
+                .unwrap(),
+                key_wrap: b"key_wrap".to_vec(),
+                encrypted_passkey_name: b"encrypted passkey name".to_vec(),
+            })
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+        assert!(is_query_failed);
     });
 }
