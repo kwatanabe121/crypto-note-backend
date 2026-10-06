@@ -5,7 +5,10 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use axum_extra::extract::{CookieJar, cookie::Cookie};
+use axum_extra::extract::{
+    CookieJar,
+    cookie::{Cookie, SameSite},
+};
 use webauthn_rs::prelude::CreationChallengeResponse;
 
 use crate::{
@@ -111,9 +114,12 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
         })
         .await?;
 
-    let cookie = Cookie::build(("session_token", base64encode(session_token)))
+    let mut cookie = Cookie::build(("session_token", base64encode(session_token)))
         .path("/")
         .http_only(true);
+    if !cfg!(debug_assertions) {
+        cookie = cookie.secure(true).same_site(SameSite::Lax);
+    }
 
     Ok((jar.add(cookie), StatusCode::NO_CONTENT))
 }
@@ -151,16 +157,20 @@ async fn finish_login<A: AuthenticationServiceInterface>(
     Json(req): Json<FinishLoginRequestParameter>,
 ) -> Result<(CookieJar, StatusCode), UsecaseError> {
     let FinishLoginRequestParameter { token, reg } = req;
-    let token = base64decode(token).map_err(|_| UsecaseError::InternalServerError)?;
+    let token = base64decode(token)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
     let session_token = state
         .authentication_service
         .finish_authentication(FinishAuthenticationRequest { token, reg })
         .await?;
 
-    let cookie = Cookie::build(("session_token", base64encode(session_token)))
+    let mut cookie = Cookie::build(("session_token", base64encode(session_token)))
         .path("/")
         .http_only(true);
+    if !cfg!(debug_assertions) {
+        cookie = cookie.secure(true).same_site(SameSite::Lax);
+    }
 
     Ok((jar.add(cookie), StatusCode::NO_CONTENT))
 }
