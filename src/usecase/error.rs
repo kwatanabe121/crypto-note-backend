@@ -79,7 +79,7 @@ impl IntoResponse for UsecaseError {
                 DbError::QueryFailed => {
                     (StatusCode::INTERNAL_SERVER_ERROR, "query failed").into_response()
                 }
-                DbError::NotModified => (StatusCode::NOT_MODIFIED, "not modified").into_response(),
+                DbError::NotModified => (StatusCode::BAD_REQUEST, "not modified").into_response(),
             },
             UsecaseError::Notes(e) => match e {
                 NotesServiceError::NoteNotFound => {
