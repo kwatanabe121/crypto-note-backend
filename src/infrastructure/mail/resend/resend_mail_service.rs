@@ -45,8 +45,6 @@ impl MailServiceInterface for ResendMailService {
         let signup_url = format!("{}/auth/signup/form?token={}", self.base_url, token_str);
         let html = format!("<a href=\"{}\">サインアップ</a>", signup_url);
 
-        tracing::debug!("send signup mail (token = {token_str})");
-
         let email = CreateEmailBaseOptions::new(
             self.mail_address.clone(),
             vec![to],
