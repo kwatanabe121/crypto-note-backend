@@ -6,6 +6,7 @@ use axum::{
     routing::{get, post},
 };
 use axum_extra::extract::{CookieJar, cookie::Cookie};
+use webauthn_rs::prelude::CreationChallengeResponse;
 
 use crate::{
     presentation::authentication::request::{
@@ -67,7 +68,7 @@ async fn request_signup<A: AuthenticationServiceInterface>(
 async fn verify_email<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
     Json(req): Json<SignupEmailVerifyRequestParameter>,
-) -> impl IntoResponse {
+) -> Result<Json<CreationChallengeResponse>, UsecaseError> {
     let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
@@ -81,9 +82,7 @@ async fn verify_email<A: AuthenticationServiceInterface>(
         })
         .await?;
 
-    let response = serde_json::to_string(&response).map_err(|_| UsecaseError::InternalServerError);
-
-    response
+    Ok(Json(response))
 }
 
 async fn complete_signup<A: AuthenticationServiceInterface>(
