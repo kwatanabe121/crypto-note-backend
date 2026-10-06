@@ -40,7 +40,7 @@ where
         .route("/signup/get_email", get(get_signup_email::<A>))
         .route("/signup/verify_email", post(verify_email::<A>))
         .route("/signup/complete", post(complete_signup::<A>))
-        .route("/login/start", get(start_login::<A>))
+        .route("/login/start", post(start_login::<A>))
         .route("/login/finish", post(finish_login::<A>))
         .with_state(AuthHandlerState {
             authentication_service,
@@ -121,7 +121,7 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
 
 async fn start_login<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
-    Query(req): Query<StartLoginRequestParameter>,
+    Json(req): Json<StartLoginRequestParameter>,
 ) -> impl IntoResponse {
     let option = match (req.email, req.user_name) {
         (Some(email), None) => UserIdentifierOption::Email(email),
