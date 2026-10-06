@@ -69,12 +69,6 @@ impl TestDb {
             .await
             .expect("failed to create tables");
 
-        let add_fk = include_str!("../../../../../../toasty/custom_sql/add_fk.sql");
-        client
-            .batch_execute(&add_fk)
-            .await
-            .expect("failed to add foreign key constraints");
-
         // toasty
         let url = format!("postgres://developer:developer@db:5432/{}", dbname);
         let db = Db::builder()
