@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::repository::{
-        tests::{SEED_TEST_USER_SQL, TestDb},
+        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb},
         toasty_passkey_repository::ToastyPasskeyRepository,
     },
     usecase::{
@@ -40,8 +40,11 @@ fn create_and_get_passkey() {
                 )
                 .await.expect("failed to create passkey record");
 
+            eprintln!("{:?}", _passkey.credential_id);
+            eprintln!("{:?}", test_cred_data.cred_id().to_vec());
+
             // パスキーの取得
-            let passkey = passkey_repository.get_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+            let passkey = passkey_repository.get_active_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
             passkey
         };
         let end = Utc::now();
@@ -114,6 +117,21 @@ fn check_passkeys_forign_key_constraint() {
             )
             .await;
         assert!(result.is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed)) );
+    });
+}
+
+#[test]
+fn get_active_by_credential_id_filtered_by_revoked_at() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
+
+        let is_error = ToastyPasskeyRepository::new(test_db.toasty_db().await)
+            .get_active_by_credential_id([0, 0, 0x22].to_vec())
+            .await
+            .is_err();
+        assert!(is_error);
     });
 }
 

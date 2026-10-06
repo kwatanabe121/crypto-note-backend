@@ -56,8 +56,10 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
         Ok(passkey)
     }
 
-    async fn get_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
-        let passkey = PasskeysRecord::get_by_credential_id(self.executor, credential_id)
+    async fn get_active_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
+        let passkey = PasskeysRecord::filter_by_credential_id(credential_id)
+            .filter(PasskeysRecord::fields().revoked_at().is_none())
+            .get(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
             .map(Passkey::try_from)??;

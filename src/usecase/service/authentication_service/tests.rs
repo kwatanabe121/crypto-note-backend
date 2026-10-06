@@ -2160,7 +2160,7 @@ fn normal_finish_authentication() {
 
         repository
             .passkey
-            .expect_get_by_credential_id()
+            .expect_get_active_by_credential_id()
             .once()
             .returning(|_| {
                 Ok(Passkey {
@@ -2476,7 +2476,7 @@ fn finish_authentication_get_passkey_error() {
 
         repository
             .passkey
-            .expect_get_by_credential_id()
+            .expect_get_active_by_credential_id()
             .once()
             .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
 
@@ -2624,7 +2624,7 @@ fn finish_authentication_passkey_update_error() {
 
         repository
             .passkey
-            .expect_get_by_credential_id()
+            .expect_get_active_by_credential_id()
             .once()
             .returning(|_| {
                 Ok(Passkey {
@@ -2719,7 +2719,7 @@ fn finish_authentication_session_issuance_error() {
 
         repository
             .passkey
-            .expect_get_by_credential_id()
+            .expect_get_active_by_credential_id()
             .once()
             .returning(|_| {
                 Ok(Passkey {
@@ -2820,7 +2820,7 @@ fn finish_authentication_update_request_error() {
 
         repository
             .passkey
-            .expect_get_by_credential_id()
+            .expect_get_active_by_credential_id()
             .once()
             .returning(|_| {
                 Ok(Passkey {

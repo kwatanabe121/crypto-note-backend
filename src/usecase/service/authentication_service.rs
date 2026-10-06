@@ -461,7 +461,7 @@ where
                     // パスキー取得、更新
                     let passkey = repository
                         .passkey()
-                        .get_by_credential_id(result.cred_id().to_vec())
+                        .get_active_by_credential_id(result.cred_id().to_vec())
                         .await?;
                     let mut cred_data = passkey.cred_data;
                     match cred_data.update_credential(&result) {
