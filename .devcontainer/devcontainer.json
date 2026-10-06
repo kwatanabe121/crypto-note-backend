@@ -9,7 +9,7 @@
 	"mounts": [
 		"source=crypto-note-codex,target=/home/developer/.codex,type=volume"
 	],
-	"postCreateCommand": "git config --global --add safe.directory /workspace && sudo chown -R \"$(id -u):$(id -g)\" /home/developer/.codex && curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+	"postCreateCommand": "git config --global --add safe.directory /workspace && sudo chown -R \"$(id -u):$(id -g)\" /home/developer/.codex",
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.

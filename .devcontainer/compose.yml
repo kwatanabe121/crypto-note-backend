@@ -1,6 +1,9 @@
 services:
   crypto-note-backend:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        devcontainer_tmp: /tmp
     container_name: crypto-note-backend
     volumes:
       - ..:/workspace:cached
