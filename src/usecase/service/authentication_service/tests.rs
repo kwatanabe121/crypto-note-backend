@@ -2193,7 +2193,13 @@ fn normal_finish_authentication() {
             .webauthn_request
             .expect_update_request()
             .once()
-            .returning(|_, _, _| Ok(()));
+            .returning(|_, status, _| {
+                assert_eq!(
+                    status.unwrap(),
+                    WebAuthnRequestKindAndStatus::Authentication(AuthenticationStatus::Completed)
+                );
+                Ok(())
+            });
 
         let mut webauthn = MockWebAuthnServiceInterface::new();
         let passkey = serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
