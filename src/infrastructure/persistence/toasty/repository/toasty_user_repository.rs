@@ -130,7 +130,12 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
             .get()
             .iter()
             .map(Passkey::try_from)
-            .filter_map(|item| item.ok())
+            .filter_map(|item| {
+                if item.is_err() {
+                    tracing::error!("PasskeysRecord to Passkeys conversion error occurred. exclude erroneous passkey data and resume process.");
+                }
+                item.ok()
+            })
             .collect::<Vec<Passkey>>();
 
         let user_auth_data = UserAuthData {

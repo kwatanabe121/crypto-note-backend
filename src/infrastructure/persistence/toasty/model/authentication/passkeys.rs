@@ -77,8 +77,10 @@ impl TryFrom<PasskeysRecord> for Passkey {
             ..
         } = value;
 
-        let cred_data = serde_json::from_str::<PasskeyCredData>(&cred_data)
-            .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+        let cred_data = serde_json::from_str::<PasskeyCredData>(&cred_data).map_err(|err| {
+            tracing::error!(passkey_id = %id, error = ?err, "failed to convert PasskeysRecord to Passkey");
+            UsecaseError::Application(ApplicationError::InconsistentData)
+        })?;
 
         Ok(Self {
             id,
@@ -98,8 +100,11 @@ impl TryFrom<&PasskeysRecord> for Passkey {
     type Error = UsecaseError;
 
     fn try_from(value: &PasskeysRecord) -> Result<Self> {
-        let cred_data = serde_json::from_str::<PasskeyCredData>(&value.cred_data)
-            .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+        let cred_data =
+            serde_json::from_str::<PasskeyCredData>(&value.cred_data).map_err(|err| {
+                tracing::error!(passkey_id = %value.id, error = ?err, "failed to convert PasskeysRecord to Passkey");
+                UsecaseError::Application(ApplicationError::InconsistentData)
+            })?;
 
         Ok(Self {
             id: value.id,
