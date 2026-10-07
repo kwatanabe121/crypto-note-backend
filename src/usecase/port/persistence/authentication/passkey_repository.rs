@@ -21,7 +21,10 @@ pub trait PasskeyRepository {
 
     async fn get_active_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey>;
 
-    async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()>;
+    async fn update_credential(
+        &mut self,
+        result: &webauthn_rs::prelude::AuthenticationResult,
+    ) -> Result<Passkey>;
 }
 
 #[async_trait]
@@ -47,7 +50,10 @@ impl<T: PasskeyRepository + Send> PasskeyRepository for &mut T {
         <T as PasskeyRepository>::get_active_by_credential_id(&mut **self, credential_id).await
     }
 
-    async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()> {
-        <T as PasskeyRepository>::update_credential(&mut **self, cred_data).await
+    async fn update_credential(
+        &mut self,
+        result: &webauthn_rs::prelude::AuthenticationResult,
+    ) -> Result<Passkey> {
+        <T as PasskeyRepository>::update_credential(&mut **self, result).await
     }
 }

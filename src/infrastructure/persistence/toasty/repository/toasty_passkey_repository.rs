@@ -8,7 +8,7 @@ use crate::{
         chrono_to_jiff, passkeys::PasskeysRecord,
     },
     usecase::{
-        error::{DbError, Result, UsecaseError},
+        error::{ApplicationError, DbError, Result, UsecaseError},
         port::persistence::{
             authentication::passkey_repository::{PasskeyCredData, PasskeyRepository},
             dto::{ByteArray, passkey_dto::Passkey},
@@ -67,23 +67,47 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
         Ok(passkey)
     }
 
-    async fn update_credential(&mut self, cred_data: PasskeyCredData) -> Result<()> {
+    async fn update_credential(
+        &mut self,
+        result: &webauthn_rs::prelude::AuthenticationResult,
+    ) -> Result<Passkey> {
+        // パスキー検索、認証情報抽出
         let mut passkey_record =
-            PasskeysRecord::get_by_credential_id(self.executor, cred_data.cred_id().to_vec())
+            PasskeysRecord::get_by_credential_id(self.executor, result.cred_id().to_vec())
                 .await
                 .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let mut cred_data = serde_json::from_str::<PasskeyCredData>(&passkey_record.cred_data)
+            .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
 
-        let cred_data =
-            serde_json::to_string(&cred_data).map_err(|_| UsecaseError::InternalServerError)?;
         let now = chrono_to_jiff(&Utc::now());
-        passkey_record
-            .update()
-            .cred_data(cred_data)
-            .last_used_at(now)
-            .exec(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        Ok(())
+        match cred_data.update_credential(&result) {
+            Some(true) => {
+                let cred_data = serde_json::to_string(&cred_data)
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                passkey_record
+                    .update()
+                    .cred_data(cred_data)
+                    .last_used_at(now)
+                    .exec(self.executor)
+                    .await
+                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+            }
+            Some(false) => {
+                passkey_record
+                    .update()
+                    .last_used_at(now)
+                    .exec(self.executor)
+                    .await
+                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+            }
+            None => {
+                return Err(UsecaseError::Application(
+                    ApplicationError::InconsistentData,
+                ));
+            }
+        }
+
+        Passkey::try_from(passkey_record)
     }
 }

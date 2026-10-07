@@ -465,23 +465,8 @@ where
                         ));
                     }
 
-                    // パスキー取得、更新
-                    let passkey = repository
-                        .passkey()
-                        .get_active_by_credential_id(result.cred_id().to_vec())
-                        .await?;
-                    let mut cred_data = passkey.cred_data;
-                    match cred_data.update_credential(&result) {
-                        Some(true) => {
-                            repository.passkey().update_credential(cred_data).await?;
-                        }
-                        Some(false) => {}
-                        None => {
-                            return Err(UsecaseError::Application(
-                                ApplicationError::InconsistentData,
-                            ));
-                        }
-                    }
+                    // パスキー更新
+                    let passkey = repository.passkey().update_credential(&result).await?;
 
                     // セッション発行
                     let session_token = repository

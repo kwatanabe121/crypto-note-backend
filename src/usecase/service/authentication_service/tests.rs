@@ -2196,30 +2196,25 @@ fn normal_finish_authentication() {
                 })
             });
 
+        let passkey = serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        let cred_data = passkey.clone();
         repository
             .passkey
-            .expect_get_active_by_credential_id()
+            .expect_update_credential()
             .once()
-            .returning(|_| {
+            .returning(move |_| {
                 Ok(Passkey {
                     id: Uuid::now_v7(),
                     user_id: Uuid::now_v7(),
                     encrypted_name: b"encrypted_name".to_vec(),
                     name_encryption_user_master_key_id: Uuid::now_v7(),
                     credential_id: b"cred_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
+                    cred_data: cred_data.clone(),
                     created_at: Utc::now(),
                     last_used_at: None,
                     revoked_at: None,
                 })
             });
-
-        repository
-            .passkey
-            .expect_update_credential()
-            .once()
-            .returning(|_| Ok(()));
 
         repository
             .user_session
@@ -2240,7 +2235,6 @@ fn normal_finish_authentication() {
             });
 
         let mut webauthn = MockWebAuthnServiceInterface::new();
-        let passkey = serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
         let test_authentication_result =
             serde_json::from_value::<AuthenticationResult>(serde_json::json!({
                 "cred_id": passkey.cred_id(),
@@ -2497,82 +2491,6 @@ fn finish_authentication_verification_error() {
 }
 
 #[test]
-fn finish_authentication_get_passkey_error() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut repository = MockRepository::new();
-        repository
-            .webauthn_request
-            .expect_get_valid_request_by_token()
-            .once()
-            .returning(|token| {
-                Ok(WebAuthnRequest {
-                    id: Uuid::now_v7(),
-                    token,
-                    kind_and_status: WebAuthnRequestKindAndStatus::Authentication(
-                        AuthenticationStatus::Waiting,
-                    ),
-                    state: TEST_PASSKEY_AUTHENTICATION.as_bytes().to_vec(),
-                    expires_at: Utc::now(),
-                    created_at: Utc::now(),
-                    updated_at: Utc::now(),
-                })
-            });
-
-        repository
-            .passkey
-            .expect_get_active_by_credential_id()
-            .once()
-            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
-
-        let mut webauthn = MockWebAuthnServiceInterface::new();
-        let passkey = serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
-        let test_authentication_result =
-            serde_json::from_value::<AuthenticationResult>(serde_json::json!({
-                "cred_id": passkey.cred_id(),
-                "needs_update": true,
-                "user_verified": true,
-                "backup_state": false,
-                "backup_eligible": false,
-                "counter": 1,
-                "extensions": {}
-            }))
-            .unwrap();
-        webauthn
-            .expect_finish_passkey_authentication()
-            .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
-
-        let transaction = TestTransactionRunner::new(repository);
-        let repository = MockRepository::new();
-        let mail = MockMailServiceInterface::new();
-        let mut auth_service =
-            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
-
-        let public_key_credential =
-            serde_json::from_value::<PublicKeyCredential>(serde_json::json!({
-                "id": "AQID",
-                "rawId": "AQID",
-                "type": "public-key",
-                "response": {
-                    "authenticatorData": "AQID",
-                    "clientDataJSON": "AQID",
-                    "signature": "AQID",
-                    "userHandle": null
-                }
-            }))
-            .unwrap();
-        let is_query_failed = auth_service
-            .finish_authentication(FinishAuthenticationRequest {
-                token: Vec::new(),
-                reg: public_key_credential,
-            })
-            .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
-        assert!(is_query_failed);
-    });
-}
-
-#[test]
 fn finish_authentication_user_unverified() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut repository = MockRepository::new();
@@ -2668,25 +2586,6 @@ fn finish_authentication_passkey_update_error() {
 
         repository
             .passkey
-            .expect_get_active_by_credential_id()
-            .once()
-            .returning(|_| {
-                Ok(Passkey {
-                    id: Uuid::now_v7(),
-                    user_id: Uuid::now_v7(),
-                    encrypted_name: b"encrypted_name".to_vec(),
-                    name_encryption_user_master_key_id: Uuid::now_v7(),
-                    credential_id: b"cred_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
-                    created_at: Utc::now(),
-                    last_used_at: None,
-                    revoked_at: None,
-                })
-            });
-
-        repository
-            .passkey
             .expect_update_credential()
             .once()
             .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
@@ -2763,7 +2662,7 @@ fn finish_authentication_session_issuance_error() {
 
         repository
             .passkey
-            .expect_get_active_by_credential_id()
+            .expect_update_credential()
             .once()
             .returning(|_| {
                 Ok(Passkey {
@@ -2779,12 +2678,6 @@ fn finish_authentication_session_issuance_error() {
                     revoked_at: None,
                 })
             });
-
-        repository
-            .passkey
-            .expect_update_credential()
-            .once()
-            .returning(|_| Ok(()));
 
         repository
             .user_session
@@ -2864,7 +2757,7 @@ fn finish_authentication_update_request_error() {
 
         repository
             .passkey
-            .expect_get_active_by_credential_id()
+            .expect_update_credential()
             .once()
             .returning(|_| {
                 Ok(Passkey {
@@ -2880,12 +2773,6 @@ fn finish_authentication_update_request_error() {
                     revoked_at: None,
                 })
             });
-
-        repository
-            .passkey
-            .expect_update_credential()
-            .once()
-            .returning(|_| Ok(()));
 
         repository
             .user_session

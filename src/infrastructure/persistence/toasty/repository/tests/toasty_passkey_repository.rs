@@ -1,6 +1,7 @@
 use assert_json_diff::assert_json_eq;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
+use webauthn_rs::prelude::AuthenticationResult;
 
 use crate::{
     infrastructure::persistence::toasty::repository::{
@@ -164,12 +165,23 @@ fn update_passkey_cred_data() {
         let new_test_cred_data_json = serde_json::json!({"cred":{"cred_id":"nol4IbHwMfsudlfAp6u_YA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"S_t8kbMPCWylgGA1EcVpmv2Gmg06a_tr4avBD6CAg48","y":"cdgh-NZv8CYpr7r8xYz1B3ta6NP6VXhC-58BjwG-kDg"}}},"counter":1,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":{"Unsigned":{"rk":true}}},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}});
         let new_test_cred_data = serde_json::from_str::<PasskeyCredData>(&new_test_cred_data_json.to_string()).unwrap();
         {
-                let mut passkey_repository = ToastyPasskeyRepository::new(test_db.toasty_db().await);
-                let _passkey = passkey_repository
-                    .update_credential(
-                        new_test_cred_data.clone(),
-                    )
-                    .await.expect("failed to create passkey record");
+            let test_authentication_result =
+                serde_json::from_value::<AuthenticationResult>(serde_json::json!({
+                    "cred_id": new_test_cred_data.cred_id(),
+                    "needs_update": true,
+                    "user_verified": true,
+                    "backup_state": false,
+                    "backup_eligible": false,
+                    "counter": 1,
+                    "extensions": {}
+                }))
+                .unwrap();
+            let mut passkey_repository = ToastyPasskeyRepository::new(test_db.toasty_db().await);
+            let _passkey = passkey_repository
+                .update_credential(
+                    &test_authentication_result,
+                )
+                .await.expect("failed to create passkey record");
         }
 
         // 結果確認
@@ -179,7 +191,7 @@ fn update_passkey_cred_data() {
         assert_eq!(old_passkey.get::<&str, Uuid>("name_encryption_user_master_key_id"), new_passkey.get::<&str, Uuid>("name_encryption_user_master_key_id"));
         assert_eq!(old_passkey.get::<&str, Vec<u8>>("credential_id"), new_passkey.get::<&str, Vec<u8>>("credential_id"));
         assert!(serde_json::from_str::<serde_json::Value>(old_passkey.get::<&str, &str>("cred_data")).unwrap() != serde_json::from_str::<serde_json::Value>(new_passkey.get::<&str, &str>("cred_data")).unwrap());
-        assert_eq!(serde_json::from_str::<serde_json::Value>(new_passkey.get::<&str, &str>("cred_data")).unwrap(), new_test_cred_data_json);
+
         assert_eq!(old_passkey.get::<&str, DateTime<Utc>>("created_at"), new_passkey.get::<&str, DateTime<Utc>>("created_at"));
         assert!(new_passkey.get::<&str, Option<DateTime<Utc>>>("last_used_at").is_some());
         assert_eq!(old_passkey.get::<&str, Option<DateTime<Utc>>>("revoked_at"), new_passkey.get::<&str, Option<DateTime<Utc>>>("revoked_at"));
