@@ -12,10 +12,13 @@ use axum_extra::extract::{
 use webauthn_rs::prelude::CreationChallengeResponse;
 
 use crate::{
-    presentation::authentication::request::{
-        FinishLoginRequestParameter, GetSignupEmailRequestParameter,
-        SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter, SignupRequestParameter,
-        StartLoginRequestParameter,
+    presentation::authentication::{
+        request::{
+            FinishLoginRequestParameter, GetSignupEmailRequestParameter,
+            SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter,
+            SignupRequestParameter, StartLoginRequestParameter,
+        },
+        response::GetSignupEmailResponse,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -54,11 +57,14 @@ where
 async fn get_signup_email<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
     Query(req): Query<GetSignupEmailRequestParameter>,
-) -> impl IntoResponse {
+) -> Result<Json<GetSignupEmailResponse>, UsecaseError> {
     let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
-    state.authentication_service.get_signup_email(token).await
+    let email = state.authentication_service.get_signup_email(token).await?;
+
+    let response = GetSignupEmailResponse { email };
+    Ok(Json(response))
 }
 
 async fn request_signup<A: AuthenticationServiceInterface>(
@@ -174,3 +180,6 @@ async fn finish_login<A: AuthenticationServiceInterface>(
 
     Ok((jar.add(cookie), StatusCode::NO_CONTENT))
 }
+
+#[cfg(test)]
+mod tests;

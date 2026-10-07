@@ -12,6 +12,7 @@ use crate::usecase::{
     },
 };
 
+#[mockall::automock]
 #[async_trait]
 pub trait AuthenticationServiceInterface {
     async fn is_user_identifier_available(
