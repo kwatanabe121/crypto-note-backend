@@ -12,6 +12,7 @@ use crypto_note::{
     usecase::service::authentication_service::AuthenticationService,
 };
 use dotenvy::dotenv;
+use resend_rs::Resend;
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use webauthn_rs::prelude::Url;
@@ -40,7 +41,22 @@ async fn main() {
     let transaction_runner = ToastyTransactionRunner::new(db.clone());
 
     // mail
-    let mail_service = ResendMailService::new().expect("failed to initialize resend mail service");
+    let base_url = env::var("URL").expect("URL not set");
+    let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
+    let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
+    let resend = Resend::new(&resend_api_key);
+    let mail_service = ResendMailService::new(base_url, mail_address, resend)
+        .expect("failed to initialize resend mail service");
+
+    // メール送信チェック
+    #[cfg(not(debug_assertions))]
+    {
+        let test_mail_to = env::var("TEST_MAIL_TO").expect("TEST_MAIL_TO not set");
+        mail_service
+            .send_test_mail(test_mail_to)
+            .await
+            .expect("failed to send test mail. check Resend's api key");
+    }
 
     // webauthn
     let rp_id = env::var("RP_ID").expect("RP_ID not set");

@@ -1,5 +1,3 @@
-use std::env;
-
 use async_trait::async_trait;
 use resend_rs::{Resend, types::CreateEmailBaseOptions};
 
@@ -22,19 +20,32 @@ pub struct ResendMailService {
 }
 
 impl ResendMailService {
-    pub fn new() -> Result<Self> {
-        let base_url = env::var("URL").map_err(|_| UsecaseError::InternalServerError)?;
-        let mail_address =
-            env::var("MAIL_ADDRESS").map_err(|_| UsecaseError::InternalServerError)?;
-        let resend_api_key =
-            env::var("RESEND_API_KEY").map_err(|_| UsecaseError::InternalServerError)?;
-        let resend = Resend::new(&resend_api_key);
-
+    pub fn new(base_url: String, mail_address: String, resend: Resend) -> Result<Self> {
         Ok(Self {
             base_url,
             mail_address,
             resend,
         })
+    }
+
+    pub async fn send_test_mail(&self, to: String) -> Result<()> {
+        let html = String::from("<p>minobox server restarted</p>");
+
+        let email = CreateEmailBaseOptions::new(
+            self.mail_address.clone(),
+            vec![to],
+            "minobox server restarted",
+        )
+        .with_html(&html);
+
+        let _email = self
+            .resend
+            .emails
+            .send(email)
+            .await
+            .map_err(|_| UsecaseError::InternalServerError)?;
+
+        Ok(())
     }
 }
 
