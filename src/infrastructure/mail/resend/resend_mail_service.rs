@@ -61,4 +61,22 @@ impl MailServiceInterface for ResendMailService {
 
         Ok(())
     }
+
+    async fn send_login_guide(&self, to: String) -> Result<()> {
+        let login_url = format!("{}/login", self.base_url);
+        let html = format!("<a href={}>ログイン</a>", login_url);
+
+        let email =
+            CreateEmailBaseOptions::new(self.mail_address.clone(), vec![to], "minoboxにログイン")
+                .with_html(&html);
+
+        let _email = self
+            .resend
+            .emails
+            .send(email)
+            .await
+            .map_err(|_| UsecaseError::InternalServerError)?;
+
+        Ok(())
+    }
 }

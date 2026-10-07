@@ -247,12 +247,17 @@ fn start_signup_duplicate_user_email() {
             .once()
             .returning(|_| Ok(false));
 
+        auth_service
+            .mail
+            .expect_send_login_guide()
+            .once()
+            .returning(|_| Ok(()));
+
         // 実行
-        let is_email_duplicate = auth_service
+        auth_service
             .start_signup("test@test.com".to_string())
             .await
-            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
-        assert!(is_email_duplicate);
+            .unwrap();
     });
 }
 
@@ -318,6 +323,37 @@ fn start_signup_mail_error() {
             .mail
             .expect_send_signup_mail()
             .returning(|_, _| Err(UsecaseError::InternalServerError));
+
+        let is_internal_server_error = auth_service
+            .start_signup("test@test.com".to_string())
+            .await
+            .is_err_and(|err| err == UsecaseError::InternalServerError);
+        assert!(is_internal_server_error);
+    });
+}
+
+#[test]
+fn start_signup_login_mail_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let mail = MockMailServiceInterface::new();
+        let repository = MockRepository::new();
+        let webauthn = Arc::new(MockWebAuthnServiceInterface::new());
+        let mut auth_service = AuthenticationService::new(repository, mail, transaction, webauthn);
+
+        // メール側のエラーケース
+        auth_service
+            .repository
+            .user
+            .expect_is_user_identifier_available()
+            .once()
+            .returning(|_| Ok(false));
+
+        auth_service
+            .mail
+            .expect_send_login_guide()
+            .returning(|_| Err(UsecaseError::InternalServerError));
 
         let is_internal_server_error = auth_service
             .start_signup("test@test.com".to_string())

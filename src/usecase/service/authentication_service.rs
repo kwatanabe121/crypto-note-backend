@@ -92,7 +92,8 @@ where
             .is_user_identifier_available(UserIdentifierOption::Email(email.clone()))
             .await?;
         if !is_email_available {
-            return Err(UsecaseError::Validation(ValidationError::UserAlreadyExists));
+            self.mail.send_login_guide(email.clone()).await?;
+            return Ok(());
         }
 
         // トークン発行
