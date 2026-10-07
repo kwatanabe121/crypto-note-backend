@@ -43,7 +43,7 @@ async fn main() {
     let mail_service = ResendMailService::new().expect("failed to initialize resend mail service");
 
     // webauthn
-    let rp_id = env::var("RP_ID").expect("PR_ID not set");
+    let rp_id = env::var("RP_ID").expect("RP_ID not set");
     let url = env::var("URL").expect("URL not set");
     let url = Url::parse(&url).expect("failed to parse URL");
     let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
