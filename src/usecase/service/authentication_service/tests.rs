@@ -2026,11 +2026,13 @@ fn start_authentication_query_failed_error() {
         let mut auth_service =
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
-        let is_query_failed = auth_service
+        let is_passkey_not_found_error = auth_service
             .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
             .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
-        assert!(is_query_failed);
+            .is_err_and(|err| {
+                err == UsecaseError::Verification(VerificationError::PasskeyNotFound)
+            });
+        assert!(is_passkey_not_found_error);
     });
 }
 

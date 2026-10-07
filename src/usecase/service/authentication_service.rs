@@ -368,7 +368,13 @@ where
             .run(|repository| {
                 Box::pin(async move {
                     // ユーザの認証情報取得
-                    let user_auth_data = repository.user().get_user_auth_data(user_info).await?;
+                    let user_auth_data = repository
+                        .user()
+                        .get_user_auth_data(user_info)
+                        .await
+                        .map_err(|_| {
+                            UsecaseError::Verification(VerificationError::PasskeyNotFound)
+                        })?;
                     let creds = user_auth_data
                         .passkeys
                         .iter()
