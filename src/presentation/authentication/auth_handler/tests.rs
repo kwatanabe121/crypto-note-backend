@@ -6,18 +6,32 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
 };
+use axum_extra::extract::cookie::Cookie;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
-use webauthn_rs::prelude::RequestChallengeResponse;
+use webauthn_rs::prelude::{
+    CreationChallengeResponse, PublicKeyCredential, RegisterPublicKeyCredential,
+    RequestChallengeResponse,
+};
 
 use crate::{
-    presentation::authentication::auth_handler::create_auth_handler,
+    presentation::authentication::{
+        auth_handler::{
+            create_auth_handler,
+            test_data::{
+                TEST_CREATION_CHALLENGE_RESPONSE, TEST_PUBLIC_KEY_CREDENTIAL,
+                TEST_REQUEST_CHALLENGE_RESPONSE,
+            },
+        },
+        response::PostLoginStartResponse,
+    },
     usecase::{
         error::Result,
         port::{
             persistence::authentication::{
-                user_repository::UserIdentifierOption, user_session_repository::UserSessionToken,
-                webauthn_request_repository::WebAuthnRequestToken,
+                user_repository::UserIdentifierOption,
+                user_session_repository::{USER_SESSION_TOKEN_SIZE_IN_BYTE, UserSessionToken},
+                webauthn_request_repository::{WEBAUTHN_TOKEN_SIZE_IN_BYTE, WebAuthnRequestToken},
             },
             service::authentication_service::{
                 AuthenticationServiceInterface, MockAuthenticationServiceInterface,
@@ -28,6 +42,7 @@ use crate::{
             VerifyEmailResponse,
         },
     },
+    utility::{base64::base64encode, rand::generate_random_bytes},
 };
 
 #[async_trait]
@@ -131,6 +146,7 @@ fn get_signup_email_validation() {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     });
 }
+
 #[test]
 fn post_signup_request() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
@@ -220,6 +236,597 @@ fn post_signup_request_validation_error() {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 serde_json::json!({"email_address": "test@test.com"}).to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    });
+}
+
+#[test]
+fn post_verify_email() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_verify_email().once().returning(|_| {
+            Ok(
+                serde_json::from_str::<CreationChallengeResponse>(TEST_CREATION_CHALLENGE_RESPONSE)
+                    .unwrap(),
+            )
+        });
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/signup/verify_email")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "email": "test@test.com",
+                    "user_name": "user_name",
+                    "display_name": "display name"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let _response = router.clone().oneshot(request).await.unwrap();
+    });
+}
+
+#[test]
+fn post_verify_email_validation() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_verify_email().never();
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        // メソッド不正
+        let request = Request::builder()
+            .method("GET")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/signup/verify_email")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "email": "test@test.com",
+                    "user_name": "user_name",
+                    "display_name": "display name"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+        // URLタイポ
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/signups/verify_emails")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "email": "test@test.com",
+                    "user_name": "user_name",
+                    "display_name": "display name"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // content-type不正
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "plain/text")
+            .uri("/signup/verify_email")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "email": "test@test.com",
+                    "user_name": "user_name",
+                    "display_name": "display name"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        // base64デコード不可なtoken
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/signup/verify_email")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "aaa",
+                    "email": "test@test.com",
+                    "user_name": "user_name",
+                    "display_name": "display name"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    });
+}
+
+#[test]
+fn post_signup_complete() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        let session_token = generate_random_bytes(USER_SESSION_TOKEN_SIZE_IN_BYTE).unwrap();
+        let session_token_ret = session_token.clone();
+        auth_service
+            .expect_finish_signup()
+            .once()
+            .returning( move |_| Ok(session_token_ret.clone()));
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(
+                Body::from(serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                }).to_string())
+            ).unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+        let session_token_cookie = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|cookie| {
+                let cookie = Cookie::parse(cookie.to_str().unwrap()).unwrap();
+                if cookie.name() == "session_token" {
+                    Some(cookie)
+                }else{
+                    None
+                }
+            })
+            .collect::<Vec<Cookie>>();
+        assert_eq!(session_token_cookie.len(), 1);
+        assert_eq!(session_token_cookie[0].value(), base64encode(session_token));
+        assert_eq!(session_token_cookie[0].http_only(), Some(true));
+    });
+}
+
+#[test]
+fn post_signup_complete_validation() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_finish_signup().never();
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        // メソッド不正
+        let request = Request::builder()
+            .method("GET")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+        // URLタイポ
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signups/completes")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // content-type不正
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "plain/text")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        // token不正
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "aaa",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+        // reg不正
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::json!({"test": "test"}),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        // key_wrap base64デコードエラー
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": b"key_wrap".to_vec(),
+                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        // encrypted_passkey_name base64デコードエラー
+        let request = Request::builder()
+            .method("POST")
+            .uri("/signup/complete")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({
+                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                "key_wrap": base64encode(b"key_wrap".to_vec()),
+                "encrypted_passkey_name": b"encrypted_passkey_name".to_vec()
+            }).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    });
+}
+
+#[test]
+fn post_login_start_by_email() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        let request_token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap();
+        let request_token_ret = request_token.clone();
+        auth_service
+            .expect_start_authentication()
+            .once()
+            .returning(move |_| {
+                Ok((
+                    request_token_ret.clone(),
+                    serde_json::from_str::<RequestChallengeResponse>(
+                        TEST_REQUEST_CHALLENGE_RESPONSE,
+                    )
+                    .unwrap(),
+                ))
+            });
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({
+                    "email": "test@test.com"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        let response = serde_json::from_slice::<PostLoginStartResponse>(&body.to_vec()).unwrap();
+        assert_eq!(response.token, base64encode(request_token));
+    });
+}
+
+#[test]
+fn post_login_start_by_username() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        let request_token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap();
+        let request_token_ret = request_token.clone();
+        auth_service
+            .expect_start_authentication()
+            .once()
+            .returning(move |_| {
+                Ok((
+                    request_token_ret.clone(),
+                    serde_json::from_str::<RequestChallengeResponse>(
+                        TEST_REQUEST_CHALLENGE_RESPONSE,
+                    )
+                    .unwrap(),
+                ))
+            });
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({
+                    "user_name": "test00"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        let response = serde_json::from_slice::<PostLoginStartResponse>(&body.to_vec()).unwrap();
+        assert_eq!(response.token, base64encode(request_token));
+    });
+}
+
+#[test]
+fn post_login_start_validation() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_finish_authentication().never();
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        // メソッド不正
+        let request = Request::builder()
+            .method("GET")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({
+                    "email": "test@test.com"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+        // URLタイポ
+        let request = Request::builder()
+            .method("POST")
+            .uri("/logins/starts")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({
+                    "email": "test@test.com"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // content-type不正
+        let request = Request::builder()
+            .method("POST")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "plain/text")
+            .body(Body::from(
+                serde_json::json!({
+                    "email": "test@test.com"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        // ユーザ識別子無し
+        let request = Request::builder()
+            .method("POST")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({}).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+        // ユーザ識別子重複
+        let request = Request::builder()
+            .method("POST")
+            .uri("/login/start")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({
+                    "email": "test@test.com",
+                    "user_name": "test00"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    });
+}
+
+#[test]
+fn post_finish_login() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        let session_token = generate_random_bytes(USER_SESSION_TOKEN_SIZE_IN_BYTE).unwrap();
+        let session_token_ret = session_token.clone();
+        auth_service
+            .expect_finish_authentication()
+            .once()
+            .returning(move |_| Ok(session_token_ret.clone()));
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let public_key_credential =
+            serde_json::from_value::<PublicKeyCredential>(serde_json::json!({
+                "id": "AQID",
+                "rawId": "AQID",
+                "type": "public-key",
+                "response": {
+                    "authenticatorData": "AQID",
+                    "clientDataJSON": "AQID",
+                    "signature": "AQID",
+                    "userHandle": null
+                }
+            }))
+            .unwrap();
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/login/finish")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": base64encode(generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap()),
+                    "reg": public_key_credential
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+        let session_token_cookie = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|cookie| {
+                let cookie = Cookie::parse(cookie.to_str().unwrap()).unwrap();
+                if cookie.name() == "session_token" {
+                    Some(cookie)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<Cookie>>();
+        assert_eq!(session_token_cookie.len(), 1);
+        assert_eq!(session_token_cookie[0].value(), base64encode(session_token));
+        assert_eq!(session_token_cookie[0].http_only(), Some(true));
+    });
+}
+
+#[test]
+fn post_finish_login_validation() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_finish_authentication().never();
+        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+        let public_key_credential =
+            serde_json::from_value::<PublicKeyCredential>(serde_json::json!({
+                "id": "AQID",
+                "rawId": "AQID",
+                "type": "public-key",
+                "response": {
+                    "authenticatorData": "AQID",
+                    "clientDataJSON": "AQID",
+                    "signature": "AQID",
+                    "userHandle": null
+                }
+            }))
+            .unwrap();
+
+        // メソッド不正
+        let request = Request::builder()
+            .method("GET")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/login/finish")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": base64encode(generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap()),
+                    "reg": public_key_credential.clone()
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+        // content-type不正
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "plain/text")
+            .uri("/login/finish")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": base64encode(generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap()),
+                    "reg": public_key_credential.clone()
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        // URLタイポ
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/logins/finishs")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": base64encode(generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap()),
+                    "reg": public_key_credential.clone()
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // token base64デコードエラー
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/login/finish")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "aaa",
+                    "reg": public_key_credential.clone()
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+        // reg形式不正
+        let request = Request::builder()
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/login/finish")
+            .body(Body::from(
+                serde_json::json!({
+                    "token": base64encode(generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE).unwrap()),
+                    "reg": serde_json::json!({"test": "test"})
+                })
+                .to_string(),
             ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();

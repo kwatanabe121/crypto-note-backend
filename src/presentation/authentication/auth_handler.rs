@@ -18,7 +18,7 @@ use crate::{
             SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter,
             SignupRequestParameter, StartLoginRequestParameter,
         },
-        response::GetSignupEmailResponse,
+        response::{GetSignupEmailResponse, PostLoginStartResponse},
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -149,10 +149,10 @@ async fn start_login<A: AuthenticationServiceInterface>(
         .start_authentication(option)
         .await?;
 
-    let response = Json(serde_json::json!({
-        "token": base64encode(token),
-        "request_challenge_response": request_challenge_response
-    }));
+    let response = Json(PostLoginStartResponse {
+        token: base64encode(token),
+        request_challenge_response,
+    });
 
     Ok(response)
 }
@@ -183,3 +183,6 @@ async fn finish_login<A: AuthenticationServiceInterface>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod test_data;
