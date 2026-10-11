@@ -1,2 +1,1 @@
-mod notes_repository;
-mod transaction_runner;
+mod toasty_transaction_runner;

@@ -9,6 +9,10 @@ pub enum UsecaseError {
     Db(DbError),
     Notes(NotesServiceError),
     Validation(ValidationError),
+    Application(ApplicationError),
+    Verification(VerificationError),
+    Session(SessionError),
+    RequestSession(RequestSessionError),
     InternalServerError,
 }
 
@@ -17,6 +21,7 @@ pub enum DbError {
     ConnectionFailed,
     RecordNotFound,
     QueryFailed,
+    NotModified,
 }
 
 #[derive(Debug, PartialEq)]
@@ -29,6 +34,33 @@ pub enum NotesServiceError {
 pub enum ValidationError {
     MultipartParseFailed,
     NothingToUpdate,
+    EmailUnmatched,
+    Bas64DecodeFailed,
+    InvalidJsonFormat,
+    UserAlreadyExists,
+    InvalidRequestParameter,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ApplicationError {
+    InconsistentData,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum VerificationError {
+    ChallengeVerificationFailed,
+    PasskeyNotFound,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum SessionError {
+    Expired,
+    Revoked,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum RequestSessionError {
+    Expired,
 }
 
 // conversion to http error response
@@ -47,6 +79,7 @@ impl IntoResponse for UsecaseError {
                 DbError::QueryFailed => {
                     (StatusCode::INTERNAL_SERVER_ERROR, "query failed").into_response()
                 }
+                DbError::NotModified => (StatusCode::BAD_REQUEST, "not modified").into_response(),
             },
             UsecaseError::Notes(e) => match e {
                 NotesServiceError::NoteNotFound => {
@@ -62,6 +95,47 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::NothingToUpdate => {
                     (StatusCode::BAD_REQUEST, "nothing to update").into_response()
+                }
+                ValidationError::EmailUnmatched => {
+                    (StatusCode::BAD_REQUEST, "email unmatched").into_response()
+                }
+                ValidationError::Bas64DecodeFailed => {
+                    (StatusCode::BAD_REQUEST, "base64 decode failed").into_response()
+                }
+                ValidationError::InvalidJsonFormat => {
+                    (StatusCode::BAD_REQUEST, "invalid json format").into_response()
+                }
+                ValidationError::UserAlreadyExists => {
+                    (StatusCode::BAD_REQUEST, "user already exists").into_response()
+                }
+                ValidationError::InvalidRequestParameter => {
+                    (StatusCode::BAD_REQUEST, "invalid request parameter").into_response()
+                }
+            },
+            UsecaseError::Application(e) => match e {
+                ApplicationError::InconsistentData => {
+                    (StatusCode::INTERNAL_SERVER_ERROR, "inconsistent data").into_response()
+                }
+            },
+            UsecaseError::Verification(e) => match e {
+                VerificationError::ChallengeVerificationFailed => {
+                    (StatusCode::UNAUTHORIZED, "failed to verify challenge").into_response()
+                }
+                VerificationError::PasskeyNotFound => {
+                    (StatusCode::UNAUTHORIZED, "passkey not found").into_response()
+                }
+            },
+            UsecaseError::Session(e) => match e {
+                SessionError::Expired => {
+                    (StatusCode::UNAUTHORIZED, "session expired").into_response()
+                }
+                SessionError::Revoked => {
+                    (StatusCode::UNAUTHORIZED, "session revoked").into_response()
+                }
+            },
+            UsecaseError::RequestSession(e) => match e {
+                RequestSessionError::Expired => {
+                    (StatusCode::UNAUTHORIZED, "request session expired").into_response()
                 }
             },
             UsecaseError::InternalServerError => {

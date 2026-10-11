@@ -8,6 +8,7 @@ ARG USER_GID=${USER_UID}
 
 # packages
 RUN apt-get update && apt-get install -y \
+    vim \
     sudo \
     curl \
     git

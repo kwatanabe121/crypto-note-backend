@@ -6,7 +6,10 @@
 	"overrideCommand": false,
 	"dockerComposeFile": "compose.yml",
 	"service": "crypto-note-backend",
-	// "postCreateCommand": "git config --global --add safe.directory /workspace",
+	"mounts": [
+		"source=crypto-note-codex,target=/home/developer/.codex,type=volume"
+	],
+	"postCreateCommand": "git config --global --add safe.directory /workspace",
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
@@ -20,7 +23,8 @@
 			"extensions": [
 				"rust-lang.rust-analyzer",
 				"cweijan.vscode-postgresql-client2",
-				"openai.chatgpt"
+				"openai.chatgpt",
+				"mermaidchart.vscode-mermaid-chart"
 			]
 		}
 	},

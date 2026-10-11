@@ -1,11 +1,17 @@
 services:
   crypto-note-backend:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        devcontainer_tmp: /tmp
     container_name: crypto-note-backend
     volumes:
       - ..:/workspace:cached
     ports:
       - "8080:8080"
+    networks:
+      - backend_network
+      - frontend_network
     depends_on:
       - db
     command: sleep infinity
@@ -16,6 +22,8 @@ services:
       - "54320:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+    networks:
+      - backend_network
     environment:
       POSTGRES_DB: crypto_note
       POSTGRES_USER: developer
@@ -25,3 +33,9 @@ services:
 
 volumes:
   postgres_data:
+
+networks:
+  frontend_network:
+    name: crypto-note-frontend-network
+  backend_network:
+    name: crypto-note-backend-network

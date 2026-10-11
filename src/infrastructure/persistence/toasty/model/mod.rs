@@ -1,3 +1,2 @@
-pub mod devices;
-pub mod notes;
-pub mod users;
+pub mod authentication;
+pub mod vault;

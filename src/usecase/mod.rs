@@ -1,4 +1,4 @@
-pub mod dto;
 pub mod error;
-pub mod notes_service;
-pub mod ports;
+pub mod port;
+pub mod segments;
+pub mod service;

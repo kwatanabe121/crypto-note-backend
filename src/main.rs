@@ -1,16 +1,21 @@
-use std::env;
+use std::{env, sync::Arc};
 
 use axum::Router;
 use crypto_note::{
-    infrastructure::persistence::toasty::{
-        repositories::ToastyRepositories, transaction_runner::ToastyTransactionRunner,
+    infrastructure::{
+        mail::resend::resend_mail_service::ResendMailService,
+        persistence::toasty::{
+            toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
+        },
     },
     presentation::handler::create_handler,
-    usecase::notes_service::NotesService,
+    usecase::service::authentication_service::AuthenticationService,
 };
 use dotenvy::dotenv;
+use resend_rs::Resend;
 use tower_http::trace::TraceLayer;
 use tracing::info;
+use webauthn_rs::prelude::Url;
 
 #[tokio::main]
 async fn main() {
@@ -30,18 +35,47 @@ async fn main() {
         .expect("failed to establish connection to db");
 
     // repositories
-    let repositories = ToastyRepositories::new(db.clone());
+    let repository = ToastyRepository::new(db.clone());
 
     // transaction runner
     let transaction_runner = ToastyTransactionRunner::new(db.clone());
 
-    // notes service
-    let notes_service = NotesService::new(repositories.clone(), transaction_runner.clone());
+    // mail
+    let base_url = env::var("URL").expect("URL not set");
+    let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
+    let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
+    let resend = Resend::new(&resend_api_key);
+    let mail_service = ResendMailService::new(base_url, mail_address, resend)
+        .expect("failed to initialize resend mail service");
+
+    // メール送信チェック
+    #[cfg(not(debug_assertions))]
+    {
+        let test_mail_to = env::var("TEST_MAIL_TO").expect("TEST_MAIL_TO not set");
+        mail_service
+            .send_test_mail(test_mail_to)
+            .await
+            .expect("failed to send test mail. check Resend's api key");
+    }
+
+    // webauthn
+    let rp_id = env::var("RP_ID").expect("RP_ID not set");
+    let url = env::var("URL").expect("URL not set");
+    let url = Url::parse(&url).expect("failed to parse URL");
+    let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
+        .expect("failed to build webauthn_rs::WebauthnBuilder")
+        .build()
+        .expect("failed to build webauthn_rs::Webauthn");
+    let webauthn = Arc::new(webauthn);
+
+    // authentication service
+    let authentication_service =
+        AuthenticationService::new(repository, mail_service, transaction_runner, webauthn);
 
     // run server
     let app = Router::new().nest(
         "/api",
-        create_handler(notes_service.clone()).layer(TraceLayer::new_for_http()),
+        create_handler(authentication_service).layer(TraceLayer::new_for_http()),
     );
 
     let addr = "0.0.0.0:8080";
