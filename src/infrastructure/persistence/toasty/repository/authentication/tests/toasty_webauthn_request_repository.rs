@@ -3,8 +3,9 @@ use std::thread::sleep;
 use chrono::Utc;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::authentication::{
-        tests::TestDb, toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
+    infrastructure::persistence::toasty::{
+        repository::authentication::toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
+        test_db::TestDb,
     },
     usecase::{
         error::{RequestSessionError, UsecaseError},

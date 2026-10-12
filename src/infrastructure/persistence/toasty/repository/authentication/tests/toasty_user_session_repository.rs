@@ -2,9 +2,12 @@ use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::authentication::{
-        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb},
-        toasty_user_session_repository::ToastyUserSessionRepository,
+    infrastructure::persistence::toasty::{
+        repository::authentication::{
+            tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL},
+            toasty_user_session_repository::ToastyUserSessionRepository,
+        },
+        test_db::TestDb,
     },
     usecase::{
         error::{SessionError, UsecaseError},

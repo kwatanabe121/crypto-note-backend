@@ -3,9 +3,12 @@ use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::authentication::{
-        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb, pg_error_code_check},
-        toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
+    infrastructure::persistence::toasty::{
+        repository::authentication::{
+            tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL},
+            toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
+        },
+        test_db::{TestDb, pg_error_code_check},
     },
     usecase::port::persistence::authentication::user_master_key_repository::TransactionalUserMasterKeyRepository,
 };
