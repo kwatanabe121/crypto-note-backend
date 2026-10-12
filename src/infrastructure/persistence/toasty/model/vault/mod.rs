@@ -1,3 +1,7 @@
+pub mod content_payloads;
+pub mod contents;
+pub mod metadata;
+pub mod metadata_payloads;
 pub mod node_revisions;
 pub mod nodes;
 pub mod vault_key_wraps;

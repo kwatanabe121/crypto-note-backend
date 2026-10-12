@@ -16,12 +16,12 @@ pub struct VaultKeyWrapsRecord {
     vault_key_id: Uuid,
 
     #[index]
-    source_passkey_id: Option<Uuid>,
+    wrapper_passkey_id: Option<Uuid>,
 
     #[index]
-    source_user_master_key_id: Option<Uuid>,
+    wrapper_user_master_key_id: Option<Uuid>,
 
-    source_pbkdf_params: Option<String>,
+    wrapper_pbkdf_params: Option<String>,
 
     key_wrap: Vec<u8>,
 
@@ -32,9 +32,9 @@ pub struct VaultKeyWrapsRecord {
     #[belongs_to(key = vault_key_id, references = id)]
     vault_key: toasty::Deferred<VaultKeysRecord>,
 
-    #[belongs_to(key = source_passkey_id, references = id)]
-    source_passkey: toasty::Deferred<Option<PasskeysRecord>>,
+    #[belongs_to(key = wrapper_passkey_id, references = id)]
+    wrapper_passkey: toasty::Deferred<Option<PasskeysRecord>>,
 
-    #[belongs_to(key = source_user_master_key_id, references = id)]
-    source_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,
+    #[belongs_to(key = wrapper_user_master_key_id, references = id)]
+    wrapper_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,
 }

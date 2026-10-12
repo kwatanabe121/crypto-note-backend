@@ -30,7 +30,7 @@ pub struct UserMasterKeysRecord {
     #[has_many(pair = user_master_key)]
     user_master_key_wraps: toasty::Deferred<Vec<UserMasterKeyWrapsRecord>>,
 
-    #[has_many(pair = source_user_master_key)]
+    #[has_many(pair = wrapper_user_master_key)]
     vault_key_wraps: toasty::Deferred<Vec<VaultKeyWrapsRecord>>,
 }
 

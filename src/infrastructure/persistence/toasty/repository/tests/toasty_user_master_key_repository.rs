@@ -71,7 +71,7 @@ fn create_user_master_key() {
             user_master_key.get::<&str, Uuid>("id")
         );
         assert_eq!(
-            user_master_key_wrap.get::<&str, Uuid>("source_passkey_id"),
+            user_master_key_wrap.get::<&str, Uuid>("wrapper_passkey_id"),
             Uuid::try_from("00000000-0000-0000-0002-000000000020").unwrap()
         );
         assert_eq!(

@@ -1036,7 +1036,7 @@ fn normal_finish_signup() {
                     UserMasterKeyWrap {
                         id: Uuid::new_v4(),
                         user_master_key_id,
-                        source_passkey_id: passkey_id,
+                        wrapper_passkey_id: passkey_id,
                         key_wrap,
                         created_at: Utc::now(),
                         revoked_at: None,
@@ -1627,7 +1627,7 @@ fn finish_signup_user_registration_error() {
                     UserMasterKeyWrap {
                         id: Uuid::new_v4(),
                         user_master_key_id,
-                        source_passkey_id: passkey_id,
+                        wrapper_passkey_id: passkey_id,
                         key_wrap,
                         created_at: Utc::now(),
                         revoked_at: None,
@@ -1745,7 +1745,7 @@ fn finish_signup_user_session_issuance_error() {
                     UserMasterKeyWrap {
                         id: Uuid::new_v4(),
                         user_master_key_id,
-                        source_passkey_id: passkey_id,
+                        wrapper_passkey_id: passkey_id,
                         key_wrap,
                         created_at: Utc::now(),
                         revoked_at: None,
@@ -1883,7 +1883,7 @@ fn finish_signup_request_update_error() {
                     UserMasterKeyWrap {
                         id: Uuid::new_v4(),
                         user_master_key_id,
-                        source_passkey_id: passkey_id,
+                        wrapper_passkey_id: passkey_id,
                         key_wrap,
                         created_at: Utc::now(),
                         revoked_at: None,

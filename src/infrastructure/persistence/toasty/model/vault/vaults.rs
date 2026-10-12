@@ -12,11 +12,6 @@ pub struct VaultsRecord {
     #[auto]
     id: Uuid,
 
-    encrypted_name: Vec<u8>,
-
-    #[index]
-    name_encryption_vault_key_id: Uuid,
-
     #[index]
     owner_user_id: Uuid,
 

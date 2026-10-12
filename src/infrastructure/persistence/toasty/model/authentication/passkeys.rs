@@ -53,7 +53,7 @@ pub struct PasskeysRecord {
     #[has_many(pair = passkey)]
     user_master_key_wraps: toasty::Deferred<Vec<UserMasterKeyWrapsRecord>>,
 
-    #[has_many(pair = source_passkey)]
+    #[has_many(pair = wrapper_passkey)]
     vault_key_wraps: toasty::Deferred<Vec<VaultKeyWrapsRecord>>,
 
     #[has_many(pair = passkey)]

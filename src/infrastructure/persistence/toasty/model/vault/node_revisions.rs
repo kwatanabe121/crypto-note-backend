@@ -1,18 +1,17 @@
 use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::vault::{
-    nodes::NodesRecord, vault_keys::VaultKeysRecord,
+    contents::ContentsRecord, metadata::MetadataRecord, nodes::NodesRecord,
 };
 
 #[derive(Debug, toasty::Model)]
 #[table = "node_revisions"]
+#[unique(node_id, serial_number)]
+#[unique(metadata_id, content_id)]
 pub struct NodeRevisionsRecord {
     #[key]
     #[auto]
     id: Uuid,
-
-    #[unique]
-    content_hash: Vec<u8>,
 
     #[index]
     node_id: Uuid,
@@ -20,7 +19,10 @@ pub struct NodeRevisionsRecord {
     serial_number: u64,
 
     #[index]
-    content_encryption_vault_key_id: Uuid,
+    metadata_id: Uuid,
+
+    #[index]
+    content_id: Uuid,
 
     #[auto]
     created_at: jiff::Timestamp,
@@ -29,6 +31,9 @@ pub struct NodeRevisionsRecord {
     #[belongs_to(key = node_id, references = id)]
     node: toasty::Deferred<NodesRecord>,
 
-    #[belongs_to(key = content_encryption_vault_key_id, references = id)]
-    content_encryption_vault_key: toasty::Deferred<VaultKeysRecord>,
+    #[belongs_to(key = metadata_id, references = id)]
+    metadata: toasty::Deferred<MetadataRecord>,
+
+    #[belongs_to(key = content_id, references = id)]
+    content: toasty::Deferred<ContentsRecord>,
 }

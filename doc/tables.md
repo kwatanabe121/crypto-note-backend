@@ -28,7 +28,7 @@
 - user_master_key_wraps
     - id: uuid
     - user_master_key_id: uuid
-    - passkey_id: uuid
+    - wrapper_passkey_id: uuid
     - key_wrap: bytea
     - created_at: timestamptz
     - revoked_at: timestamptz nullable
@@ -60,8 +60,6 @@
 
 - vaults
     - id: uuid
-    - encrypted_name: bytea
-    - name_encryption_vault_key_id: uuid
     - owner_user_id: uuid
     - current_vault_key_id: uuid
     - created_at: timestamptz
@@ -70,31 +68,51 @@
 - vault_keys
     - id: uuid
     - vault_id: uuid
+    - vault_name: bytea
     - created_at: timestamptz
 
 - vault_key_wraps
     - id: uuid
     - vault_key_id: uuid
-    - source_passkey_id: uuid nullable
-    - source_user_master_key_id: uuid nullable
-    - source_vault_key_id: uuid nullable
-    - source_pbkdf_params: text nullable
+    - wrapper_passkey_id: uuid nullable
+    - wrapper_user_master_key_id: uuid nullable
+    - wrapper_pbkdf_params: text nullable
     - key_wrap: bytea
     - created_at: timestamptz
 
 - nodes
     - id: uuid
     - vault_id: uuid
-    - encrypted_metadata: bytea (filename, etc.)
-    - metadata_encryption_vault_key_id: uuid
     - current_revision_id: uuid
+    - parent_id: uuid nullable
+    - kind: varchar
     - created_at: timestamptz
     - updated_at: timestamptz
 
 - node_revisions
     - id: uuid
-    - content_hash: bytea (hash of the content data)
     - node_id: uuid
     - serial_number: int
-    - content_encryption_vault_key_id: uuid
+    - metadata_id: uuid
+    - content_id: uuid nullable
+    - created_at: timestamptz
+
+- metadata
+    - id: uuid
+    - created_at: timestamptz
+
+- metadata_payloads
+    - id: uuid
+    - metadata_id: uuid
+    - vault_key_id: uuid
+    - created_at: timestamptz
+
+- contents
+    - id: uuid
+    - created_at: timestamptz
+
+- content_payloads
+    - id: uuid
+    - content_id: uuid
+    - vault_key_id: uuid
     - created_at: timestamptz
