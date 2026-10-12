@@ -3,7 +3,7 @@ use std::thread::sleep;
 use chrono::Utc;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::{
+    infrastructure::persistence::toasty::repository::authentication::{
         tests::TestDb, toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
     },
     usecase::{

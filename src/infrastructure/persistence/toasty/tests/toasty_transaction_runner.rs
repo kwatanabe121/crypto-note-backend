@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::{
-        repository::tests::{SEED_TEST_USER_SQL, TestDb},
+        repository::authentication::tests::{SEED_TEST_USER_SQL, TestDb},
         toasty_transaction_runner::ToastyTransactionRunner,
     },
     usecase::{

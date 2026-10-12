@@ -3,7 +3,7 @@ use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::{
+    infrastructure::persistence::toasty::repository::authentication::{
         tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb, pg_error_code_check},
         toasty_passkey_repository::ToastyPasskeyRepository,
         toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
