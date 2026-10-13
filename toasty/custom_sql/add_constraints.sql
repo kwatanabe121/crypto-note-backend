@@ -20,7 +20,9 @@ ADD CONSTRAINT fk_user_session_to_passkey FOREIGN KEY ("passkey_id") REFERENCES 
 
 ALTER TABLE "nodes"
 ADD CONSTRAINT fk_node_to_vault FOREIGN KEY ("vault_id") REFERENCES "vaults" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_node_to_parent FOREIGN KEY ("parent_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE;
+ADD CONSTRAINT composite_unique_id_and_vault_id UNIQUE ("vault_id", "id"),
+ADD CONSTRAINT fk_node_to_parent FOREIGN KEY ("vault_id", "parent_id") REFERENCES "nodes" ("vault_id", "id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT check_parent_is_not_self CHECK ("parent_id" <> "id");
 
 ALTER TABLE "node_revisions"
 ADD CONSTRAINT fk_node_revision_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
@@ -54,3 +56,43 @@ ADD CONSTRAINT wrapper_option CHECK (
         "wrapper_pbkdf_params"
     ) = 1
 );
+
+--  prevent cycle reference of node
+CREATE OR REPLACE FUNCTION check_cycle_reference_on_nodes_detected()
+RETURNS TRIGGER AS $$
+    DECLARE
+        "cycle_reference_exists" BOOLEAN;
+    BEGIN
+        WITH RECURSIVE
+            "ancestors" ("id") AS (
+                VALUES (NEW."parent_id")
+
+                UNION ALL
+
+                SELECT "nodes"."parent_id"
+                FROM "nodes"
+                JOIN "ancestors" ON "nodes"."id" = "ancestors"."id"
+                WHERE
+                    "nodes"."id" <> NEW."id"
+            )
+            CYCLE "id" SET "is_cycle" USING path
+            SELECT EXISTS (
+                SELECT 1
+                FROM "ancestors"
+                WHERE "id" = NEW."id" OR "is_cycle"
+            )
+            INTO cycle_reference_exists;
+        
+        IF "cycle_reference_exists" THEN
+            RAISE EXCEPTION 'cycle reference on nodes detected';
+        END IF;
+
+        RETURN NEW;
+    END;
+
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER check_no_cycle_reference_on_nodes BEFORE INSERT
+OR
+UPDATE OF "parent_id" ON "nodes" FOR EACH ROW
+EXECUTE FUNCTION check_cycle_reference_on_nodes_detected();
