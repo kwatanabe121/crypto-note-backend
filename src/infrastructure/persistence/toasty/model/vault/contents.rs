@@ -7,12 +7,12 @@ use crate::infrastructure::persistence::toasty::model::vault::content_payloads::
 pub struct ContentsRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[has_many(pair = content)]
-    paylods: toasty::Deferred<Vec<ContentPayloadsRecord>>,
+    pub paylods: toasty::Deferred<Vec<ContentPayloadsRecord>>,
 }

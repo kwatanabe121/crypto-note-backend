@@ -12,7 +12,7 @@ pub struct Vault {
 }
 
 pub struct VaultStructure {
-    pub id: Uuid,
+    pub vault_id: Uuid,
     pub nodes: Vec<NodeStructure>,
     pub created_at: AppDateTime,
     pub updated_at: AppDateTime,
@@ -20,18 +20,18 @@ pub struct VaultStructure {
 
 #[derive(Serialize)]
 pub struct MetadataPayload {
-    pub id: Uuid,
     pub vault_key_id: Uuid,
     #[serde(with = "crate::presentation::serde::bytearray_base64")]
     pub payload: ByteArray,
-    pub created_at: AppDateTime,
 }
 
 #[derive(Serialize)]
 pub struct NodeStructure {
-    pub id: Uuid,
+    pub node_id: Uuid,
     pub current_revision_id: Uuid,
+    pub current_revision_serial_number: u64,
     pub metadata: Vec<MetadataPayload>,
+    pub content_encryption_vault_key_ids: Vec<Uuid>,
     pub children: Vec<NodeStructure>,
     pub created_at: AppDateTime,
     pub updated_at: AppDateTime,

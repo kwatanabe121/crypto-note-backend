@@ -45,13 +45,26 @@ impl<'tx, E: Executor> VaultRepository for ToastyVaultRepository<'tx, E> {
 
     async fn get_vault_structure(&mut self, id: Uuid) -> Result<VaultStructure> {
         let vault_record = VaultsRecord::all()
-            .include(VaultsRecord::fields().nodes().current_revision().metadata())
+            .include(
+                VaultsRecord::fields()
+                    .nodes()
+                    .current_revision()
+                    .metadata()
+                    .payloads(),
+            )
+            .include(
+                VaultsRecord::fields()
+                    .nodes()
+                    .current_revision()
+                    .content()
+                    .paylods(),
+            )
             .get_by_id(self.executor, id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         let vault_structure = VaultStructure {
-            id: vault_record.id,
+            vault_id: vault_record.id,
             nodes: vault_record.get_top_nodes()?,
             created_at: jiff_to_chrono(&vault_record.created_at),
             updated_at: jiff_to_chrono(&vault_record.updated_at),

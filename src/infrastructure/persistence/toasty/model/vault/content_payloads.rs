@@ -9,24 +9,24 @@ use crate::infrastructure::persistence::toasty::model::vault::{
 pub struct ContentPayloadsRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
-    content_id: Uuid,
+    pub content_id: Uuid,
 
     #[index]
-    vault_key_id: Uuid,
+    pub vault_key_id: Uuid,
 
     #[default(1)]
-    num_of_chunks: u64,
+    pub num_of_chunks: u64,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = content_id, references = id)]
-    content: toasty::Deferred<ContentsRecord>,
+    pub content: toasty::Deferred<ContentsRecord>,
 
     #[belongs_to(key = vault_key_id, references = id)]
-    vault_key: toasty::Deferred<VaultKeysRecord>,
+    pub vault_key: toasty::Deferred<VaultKeysRecord>,
 }

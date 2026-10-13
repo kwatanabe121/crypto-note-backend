@@ -74,24 +74,34 @@ impl VaultsRecord {
             })
             .map(|node| {
                 let current_revision = node.current_revision.get();
+
                 let metadata = current_revision.metadata.get();
                 let metadata_payloads = metadata
                     .payloads
                     .get()
                     .iter()
                     .map(|payload| MetadataPayload {
-                        id: payload.id,
                         vault_key_id: payload.vault_key_id,
                         payload: payload.payload.clone(),
-                        created_at: jiff_to_chrono(&payload.created_at),
                     })
                     .collect::<Vec<MetadataPayload>>();
 
+                let content = current_revision.content.get();
+                let content_encryption_vault_key_ids = content
+                    .paylods
+                    .get()
+                    .iter()
+                    .map(|payload| payload.vault_key_id)
+                    .collect::<Vec<Uuid>>();
+
                 let children = self.get_children_nodes_of(Some(node.id));
+
                 NodeStructure {
-                    id: node.id,
-                    current_revision_id: node.current_revision_id,
+                    node_id: node.id,
+                    current_revision_id: current_revision.id,
+                    current_revision_serial_number: current_revision.serial_number,
                     metadata: metadata_payloads,
+                    content_encryption_vault_key_ids,
                     children,
                     created_at: jiff_to_chrono(&node.created_at),
                     updated_at: jiff_to_chrono(&node.updated_at),
@@ -101,7 +111,7 @@ impl VaultsRecord {
     }
 
     /// メタデータペイロードを読み込み不可な場合はfalseを返す
-    fn is_metadata_payload_unloaded(&self) -> bool {
+    fn is_metadata_and_contents_payload_unloaded(&self) -> bool {
         if self.nodes.is_unloaded() {
             return true;
         }
@@ -135,11 +145,31 @@ impl VaultsRecord {
             return true;
         }
 
+        if self
+            .nodes
+            .get()
+            .iter()
+            .any(|node| node.current_revision.get().content.is_unloaded())
+        {
+            return true;
+        }
+
+        if self.nodes.get().iter().any(|node| {
+            node.current_revision
+                .get()
+                .content
+                .get()
+                .paylods
+                .is_unloaded()
+        }) {
+            return true;
+        }
+
         false
     }
 
     pub fn get_top_nodes(&self) -> Result<Vec<NodeStructure>> {
-        if self.is_metadata_payload_unloaded() {
+        if self.is_metadata_and_contents_payload_unloaded() {
             return Err(UsecaseError::InternalServerError);
         }
 
