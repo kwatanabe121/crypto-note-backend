@@ -9,16 +9,10 @@ pub struct VaultKey {
     pub created_at: AppDateTime,
 }
 
-/// 保管庫鍵のラッパーの識別子
-pub enum VaultKeyWrapper {
-    UserMasterKey(Uuid),
-    Passkey(Uuid),
-}
-
 pub struct VaultKeyWrap {
     pub id: Uuid,
     pub vault_key_id: Uuid,
-    pub wrapper: VaultKeyWrapper,
+    pub wrapper_user_master_key_id: Uuid,
     pub key_wrap: ByteArray,
     pub created_at: AppDateTime,
 }

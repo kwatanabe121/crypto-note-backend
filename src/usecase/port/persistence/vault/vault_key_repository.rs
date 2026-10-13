@@ -5,7 +5,7 @@ use crate::usecase::{
     error::Result,
     port::persistence::{
         dto::ByteArray,
-        vault::dto::vault_key_dto::{VaultKey, VaultKeyWrap, VaultKeyWrapper},
+        vault::dto::vault_key_dto::{VaultKey, VaultKeyWrap},
     },
 };
 
@@ -15,7 +15,7 @@ pub trait VaultKeyRepository {
         &mut self,
         vault_id: Uuid,
         vault_name: ByteArray,
-        wrapper: VaultKeyWrapper,
+        wrapper_user_master_key_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(VaultKey, VaultKeyWrap)>;
 }

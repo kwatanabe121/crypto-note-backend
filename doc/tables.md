@@ -74,9 +74,7 @@
 - vault_key_wraps
     - id: uuid
     - vault_key_id: uuid
-    - wrapper_passkey_id: uuid nullable
     - wrapper_user_master_key_id: uuid nullable
-    - wrapper_pbkdf_params: text nullable
     - key_wrap: bytea
     - created_at: timestamptz
 

@@ -16,9 +16,7 @@ use crate::{
     },
     usecase::{
         error::{DbError, UsecaseError},
-        port::persistence::vault::{
-            dto::vault_key_dto::VaultKeyWrapper, vault_key_repository::VaultKeyRepository,
-        },
+        port::persistence::vault::vault_key_repository::VaultKeyRepository,
     },
 };
 
@@ -40,9 +38,7 @@ fn create_vault_key() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
                     b"vault_name".to_vec(),
-                    VaultKeyWrapper::UserMasterKey(
-                        Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
-                    ),
+                    Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
                     b"key_wrap".to_vec(),
                 )
                 .await
@@ -122,9 +118,7 @@ fn check_vault_key_foreign_key_constraint() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-0000000000aa").unwrap(),
                     b"vault_name".to_vec(),
-                    VaultKeyWrapper::UserMasterKey(
-                        Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
-                    ),
+                    Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
                     b"key_wrap".to_vec(),
                 )
                 .await
@@ -146,9 +140,7 @@ fn check_vault_key_foreign_key_constraint() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
                     b"vault_name".to_vec(),
-                    VaultKeyWrapper::UserMasterKey(
-                        Uuid::from_str("00000000-0000-0000-0001-0000000000aa").unwrap(),
-                    ),
+                    Uuid::from_str("00000000-0000-0000-0001-0000000000aa").unwrap(),
                     b"key_wrap".to_vec(),
                 )
                 .await

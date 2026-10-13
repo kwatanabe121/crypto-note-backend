@@ -11,7 +11,7 @@ use crate::{
         port::persistence::{
             dto::ByteArray,
             vault::{
-                dto::vault_key_dto::{VaultKey, VaultKeyWrap, VaultKeyWrapper},
+                dto::vault_key_dto::{VaultKey, VaultKeyWrap},
                 vault_key_repository::VaultKeyRepository,
             },
         },
@@ -40,7 +40,7 @@ impl<'tx, 'a> VaultKeyRepository for ToastyVaultKeyRepository<'tx, 'a> {
         &mut self,
         vault_id: Uuid,
         vault_name: ByteArray,
-        wrapper: VaultKeyWrapper,
+        wrapper_user_master_key_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(VaultKey, VaultKeyWrap)> {
         // vault_keyレコード作成
@@ -53,20 +53,14 @@ impl<'tx, 'a> VaultKeyRepository for ToastyVaultKeyRepository<'tx, 'a> {
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         // vault_key_wrapレコード作成
-        let create = toasty::create!(VaultKeyWrapsRecord {
+        let vault_key_wrap_record = toasty::create!(VaultKeyWrapsRecord {
             vault_key_id: vault_key_record.id,
+            wrapper_user_master_key_id,
             key_wrap
-        });
-        let create = match wrapper {
-            VaultKeyWrapper::Passkey(passkey_id) => create.wrapper_passkey_id(Some(passkey_id)),
-            VaultKeyWrapper::UserMasterKey(user_master_key_id) => {
-                create.wrapper_user_master_key_id(user_master_key_id)
-            }
-        };
-        let vault_key_wrap_record = create
-            .exec(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok((vault_key_record.into(), vault_key_wrap_record.try_into()?))
     }
