@@ -263,7 +263,7 @@ ADD CONSTRAINT wrapper_option CHECK (
 );
 
 --  prevent cycle reference of node
-CREATE OR REPLACE FUNCTION check_cycle_reference_on_nodes_detected()
+CREATE OR REPLACE FUNCTION check_cycle_reference_on_nodes()
 RETURNS TRIGGER AS $$
     DECLARE
         "cycle_reference_exists" BOOLEAN;
@@ -300,4 +300,4 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER check_no_cycle_reference_on_nodes BEFORE INSERT
 OR
 UPDATE OF "parent_id" ON "nodes" FOR EACH ROW
-EXECUTE FUNCTION check_cycle_reference_on_nodes_detected();
+EXECUTE FUNCTION check_cycle_reference_on_nodes();
