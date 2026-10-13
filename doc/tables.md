@@ -105,6 +105,7 @@
     - id: uuid
     - metadata_id: uuid
     - vault_key_id: uuid
+    - payload: bytea
     - created_at: timestamptz
 
 - contents
@@ -115,4 +116,5 @@
     - id: uuid
     - content_id: uuid
     - vault_key_id: uuid
+    - num_of_chunks: int
     - created_at: timestamptz

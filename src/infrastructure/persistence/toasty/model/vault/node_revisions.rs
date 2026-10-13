@@ -11,29 +11,29 @@ use crate::infrastructure::persistence::toasty::model::vault::{
 pub struct NodeRevisionsRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
-    node_id: Uuid,
+    pub node_id: Uuid,
 
-    serial_number: u64,
-
-    #[index]
-    metadata_id: Uuid,
+    pub serial_number: u64,
 
     #[index]
-    content_id: Uuid,
+    pub metadata_id: Uuid,
+
+    #[index]
+    pub content_id: Uuid,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = node_id, references = id)]
-    node: toasty::Deferred<NodesRecord>,
+    pub node: toasty::Deferred<NodesRecord>,
 
     #[belongs_to(key = metadata_id, references = id)]
-    metadata: toasty::Deferred<MetadataRecord>,
+    pub metadata: toasty::Deferred<MetadataRecord>,
 
     #[belongs_to(key = content_id, references = id)]
-    content: toasty::Deferred<ContentsRecord>,
+    pub content: toasty::Deferred<ContentsRecord>,
 }

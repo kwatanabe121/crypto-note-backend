@@ -52,6 +52,12 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 1, index = 3 }
+name = "num_of_chunks"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 1, index = 4 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -787,6 +793,12 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 13, index = 3 }
+name = "payload"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
+id = { table = 13, index = 4 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }

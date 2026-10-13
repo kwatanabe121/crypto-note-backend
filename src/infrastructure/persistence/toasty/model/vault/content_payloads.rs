@@ -17,6 +17,9 @@ pub struct ContentPayloadsRecord {
     #[index]
     vault_key_id: Uuid,
 
+    #[default(1)]
+    num_of_chunks: u64,
+
     #[auto]
     created_at: jiff::Timestamp,
 

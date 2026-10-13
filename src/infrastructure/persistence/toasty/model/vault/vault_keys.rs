@@ -15,16 +15,16 @@ pub struct VaultKeysRecord {
     pub id: Uuid,
 
     #[index]
-    vault_id: Uuid,
+    pub vault_id: Uuid,
 
-    vault_name: Vec<u8>,
+    pub vault_name: Vec<u8>,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = vault_id, references = id)]
-    vault: toasty::Deferred<VaultsRecord>,
+    pub vault: toasty::Deferred<VaultsRecord>,
 }
 
 impl From<VaultKeysRecord> for VaultKey {

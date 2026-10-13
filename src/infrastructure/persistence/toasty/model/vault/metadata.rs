@@ -7,12 +7,12 @@ use crate::infrastructure::persistence::toasty::model::vault::metadata_payloads:
 pub struct MetadataRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[has_many(pair = metadata)]
-    payloads: toasty::Deferred<Vec<MetadataPayloadsRecord>>,
+    pub payloads: toasty::Deferred<Vec<MetadataPayloadsRecord>>,
 }

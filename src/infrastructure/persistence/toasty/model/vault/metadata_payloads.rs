@@ -9,21 +9,23 @@ use crate::infrastructure::persistence::toasty::model::vault::{
 pub struct MetadataPayloadsRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
-    metadata_id: Uuid,
+    pub metadata_id: Uuid,
 
     #[index]
-    vault_key_id: Uuid,
+    pub vault_key_id: Uuid,
+
+    pub payload: Vec<u8>,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = metadata_id, references = id)]
-    metadata: toasty::Deferred<MetadataRecord>,
+    pub metadata: toasty::Deferred<MetadataRecord>,
 
     #[belongs_to(key = vault_key_id, references = id)]
-    vault_key: toasty::Deferred<VaultKeysRecord>,
+    pub vault_key: toasty::Deferred<VaultKeysRecord>,
 }

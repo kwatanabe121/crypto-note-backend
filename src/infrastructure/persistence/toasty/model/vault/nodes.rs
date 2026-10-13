@@ -9,36 +9,39 @@ use crate::infrastructure::persistence::toasty::model::vault::{
 pub struct NodesRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
-    vault_id: Uuid,
+    pub vault_id: Uuid,
 
     #[index]
-    current_revision_id: Uuid,
+    pub current_revision_id: Uuid,
 
     #[index]
-    parent_id: Option<Uuid>,
+    pub parent_id: Option<Uuid>,
 
     #[column(type = varchar(256))]
-    kind: String,
+    pub kind: String,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     #[auto]
-    updated_at: jiff::Timestamp,
+    pub updated_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = vault_id, references = id)]
-    vault: toasty::Deferred<VaultsRecord>,
+    pub vault: toasty::Deferred<VaultsRecord>,
+
+    #[belongs_to(key = current_revision_id, references = id)]
+    pub current_revision: toasty::Deferred<NodeRevisionsRecord>,
 
     #[has_many(pair = node)]
-    revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
+    pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
 
     #[belongs_to(key = parent_id, references = id)]
-    parent: toasty::Deferred<Option<NodesRecord>>,
+    pub parent: toasty::Deferred<Option<NodesRecord>>,
 
     #[has_many(pair = parent)]
-    childs: toasty::Deferred<Vec<NodesRecord>>,
+    pub children: toasty::Deferred<Vec<NodesRecord>>,
 }
