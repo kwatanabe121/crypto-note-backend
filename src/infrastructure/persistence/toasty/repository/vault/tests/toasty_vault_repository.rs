@@ -221,7 +221,27 @@ fn test_node_structure() -> TestNodeStructure {
 
 fn test_vault_structure() -> TestVaultStructure {
     TestVaultStructure {
-        nodes: vec![test_node_structure()].to_vec(),
+        nodes: vec![
+            test_node_structure(),
+            TestNodeStructure {
+                node_id: test_node_id(6),
+                kind: "file".to_string(),
+                current_revision_id: test_node_revision_id(6),
+                current_revision_serial_number: 0,
+                metadata: vec![TestMetadataPayload {
+                    metadata_id: test_metadata_id(6),
+                }]
+                .to_vec(),
+                content: vec![TestContent {
+                    content_id: test_content_id(6),
+                }]
+                .to_vec(),
+                created_at: TEST_DATE,
+                updated_at: TEST_DATE,
+                children: vec![].to_vec(),
+            },
+        ]
+        .to_vec(),
     }
 }
 
@@ -257,6 +277,12 @@ async fn seed_node_structure(
 
     for child in node.children {
         Box::pin(seed_node_structure(test_db, child, Some(node.node_id))).await;
+    }
+}
+
+async fn seed_vault_structure(test_db: &mut TestDb, vault: TestVaultStructure) {
+    for node in vault.nodes {
+        seed_node_structure(test_db, node, None).await;
     }
 }
 
@@ -632,7 +658,7 @@ fn get_vault_structure() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
         seed_test_content_and_metadata(&mut test_db, 0x100).await;
-        seed_node_structure(&mut test_db, test_node_structure(), None).await;
+        seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
         let mut repository = ToastyVaultRepository::new(test_db.toasty_db().await);
         let vault_structure = repository.get_vault_structure(TEST_VAULT_ID).await.unwrap();
