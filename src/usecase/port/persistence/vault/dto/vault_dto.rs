@@ -18,16 +18,17 @@ pub struct VaultStructure {
     pub updated_at: AppDateTime,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct MetadataPayload {
     pub vault_key_id: Uuid,
     #[serde(with = "crate::presentation::serde::bytearray_base64")]
     pub payload: ByteArray,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct NodeStructure {
     pub node_id: Uuid,
+    pub kind: String,
     pub current_revision_id: Uuid,
     pub current_revision_serial_number: u64,
     pub metadata: Vec<MetadataPayload>,

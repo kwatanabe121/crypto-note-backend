@@ -15,7 +15,10 @@ pub trait VaultRepository {
     ) -> Result<Vault>;
 
     async fn get_vault_structure(&mut self, id: Uuid) -> Result<VaultStructure>;
+}
 
+#[async_trait]
+pub trait TransactionalVaultRepository {
     async fn update_vault(
         &mut self,
         id: Uuid,

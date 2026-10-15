@@ -68,10 +68,7 @@ impl VaultsRecord {
         self.nodes
             .get()
             .iter()
-            .filter(|node| match id {
-                Some(id) => node.id == id,
-                None => true,
-            })
+            .filter(|node| node.parent_id == id)
             .map(|node| {
                 let current_revision = node.current_revision.get();
 
@@ -98,6 +95,7 @@ impl VaultsRecord {
 
                 NodeStructure {
                     node_id: node.id,
+                    kind: node.kind.clone(),
                     current_revision_id: current_revision.id,
                     current_revision_serial_number: current_revision.serial_number,
                     metadata: metadata_payloads,

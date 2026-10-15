@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use toasty::Executor;
+use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
@@ -10,23 +10,23 @@ use crate::{
         error::{DbError, Result, UsecaseError, ValidationError},
         port::persistence::vault::{
             dto::vault_dto::{Vault, VaultStructure},
-            vault_repository::VaultRepository,
+            vault_repository::{TransactionalVaultRepository, VaultRepository},
         },
     },
 };
 
-pub struct ToastyVaultRepository<'tx, E: Executor> {
-    executor: &'tx mut E,
+pub struct ToastyVaultRepository<'a, E: Executor> {
+    executor: &'a mut E,
 }
 
-impl<'tx, E: Executor> ToastyVaultRepository<'tx, E> {
-    pub fn new(executor: &'tx mut E) -> Self {
+impl<'a, E: Executor> ToastyVaultRepository<'a, E> {
+    pub fn new(executor: &'a mut E) -> Self {
         Self { executor }
     }
 }
 
 #[async_trait]
-impl<'tx, E: Executor> VaultRepository for ToastyVaultRepository<'tx, E> {
+impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
     async fn create_vault(
         &mut self,
         owner_user_id: Uuid,
@@ -71,18 +71,26 @@ impl<'tx, E: Executor> VaultRepository for ToastyVaultRepository<'tx, E> {
         };
         Ok(vault_structure)
     }
+}
 
+#[async_trait]
+impl<'a, 'tx> TransactionalVaultRepository for ToastyVaultRepository<'a, Transaction<'tx>> {
     async fn update_vault(
         &mut self,
         id: Uuid,
         owner_user_id: Option<Uuid>,
         current_vault_key_id: Option<Uuid>,
     ) -> Result<()> {
+        // validation check
         if owner_user_id.is_none() && current_vault_key_id.is_none() {
             return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
         }
 
-        let mut update = toasty::update!(VaultsRecord::filter_by_id(id) {});
+        let mut vault_record = VaultsRecord::get_by_id(self.executor, id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let mut update = vault_record.update();
         if let Some(owner_user_id) = owner_user_id {
             update.set_owner_user_id(owner_user_id);
         }
@@ -99,7 +107,13 @@ impl<'tx, E: Executor> VaultRepository for ToastyVaultRepository<'tx, E> {
     }
 
     async fn delete_vault(&mut self, id: Uuid) -> Result<()> {
-        VaultsRecord::delete_by_id(self.executor, id)
+        let vault_record = VaultsRecord::get_by_id(self.executor, id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        vault_record
+            .delete()
+            .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 

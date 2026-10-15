@@ -20,12 +20,13 @@ ADD CONSTRAINT fk_user_session_to_passkey FOREIGN KEY ("passkey_id") REFERENCES 
 
 ALTER TABLE "nodes"
 ADD CONSTRAINT fk_node_to_vault FOREIGN KEY ("vault_id") REFERENCES "vaults" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT fk_node_to_current_revision FOREIGN KEY ("current_revision_id") REFERENCES "node_revisions" ("id") ON UPDATE CASCADE ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED,
 ADD CONSTRAINT composite_unique_id_and_vault_id UNIQUE ("vault_id", "id"),
 ADD CONSTRAINT fk_node_to_parent FOREIGN KEY ("vault_id", "parent_id") REFERENCES "nodes" ("vault_id", "id") ON UPDATE CASCADE ON DELETE CASCADE,
 ADD CONSTRAINT check_parent_is_not_self CHECK ("parent_id" <> "id");
 
 ALTER TABLE "node_revisions"
-ADD CONSTRAINT fk_node_revision_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT fk_node_revision_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
 ADD CONSTRAINT unique_node_id_and_serial_number UNIQUE ("node_id", "serial_number"),
 ADD CONSTRAINT fk_node_revision_to_metadata FOREIGN KEY ("metadata_id") REFERENCES "metadata" ("id") ON UPDATE CASCADE ON DELETE RESTRICT,
 ADD CONSTRAINT fk_node_revision_to_content FOREIGN KEY ("content_id") REFERENCES "contents" ("id") ON UPDATE CASCADE ON DELETE RESTRICT;
