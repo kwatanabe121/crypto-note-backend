@@ -16,7 +16,7 @@ use crate::{
     },
     usecase::{
         error::{DbError, UsecaseError},
-        port::persistence::vault::vault_key_repository::VaultKeyRepository,
+        port::persistence::vault::vault_key_repository::TransactionalVaultKeyRepository,
     },
 };
 

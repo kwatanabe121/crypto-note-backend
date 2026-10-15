@@ -10,7 +10,7 @@ use crate::usecase::{
 };
 
 #[async_trait]
-pub trait VaultKeyRepository {
+pub trait TransactionalVaultKeyRepository {
     async fn create_vault_key(
         &mut self,
         vault_id: Uuid,

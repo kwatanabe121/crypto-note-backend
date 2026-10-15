@@ -12,7 +12,7 @@ use crate::{
             dto::ByteArray,
             vault::{
                 dto::vault_key_dto::{VaultKey, VaultKeyWrap},
-                vault_key_repository::VaultKeyRepository,
+                vault_key_repository::TransactionalVaultKeyRepository,
             },
         },
     },
@@ -35,7 +35,7 @@ where
 }
 
 #[async_trait]
-impl<'tx, 'a> VaultKeyRepository for ToastyVaultKeyRepository<'tx, 'a> {
+impl<'tx, 'a> TransactionalVaultKeyRepository for ToastyVaultKeyRepository<'tx, 'a> {
     async fn create_vault_key(
         &mut self,
         vault_id: Uuid,
