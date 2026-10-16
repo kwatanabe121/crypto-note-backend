@@ -1,7 +1,11 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::vault::{
-    node_revisions::NodeRevisionsRecord, vaults::VaultsRecord,
+use crate::{
+    infrastructure::persistence::toasty::model::{
+        authentication::jiff_to_chrono,
+        vault::{node_revisions::NodeRevisionsRecord, vaults::VaultsRecord},
+    },
+    usecase::port::persistence::vault::dto::node_dto::Node,
 };
 
 #[derive(Debug, toasty::Model)]
@@ -38,4 +42,17 @@ pub struct NodesRecord {
 
     #[has_many(pair = parent)]
     pub children: toasty::Deferred<Vec<NodesRecord>>,
+}
+
+impl From<NodesRecord> for Node {
+    fn from(value: NodesRecord) -> Self {
+        Node {
+            id: value.id,
+            vault_id: value.vault_id,
+            parent_id: value.parent_id,
+            kind: value.kind,
+            created_at: jiff_to_chrono(&value.created_at),
+            updated_at: jiff_to_chrono(&value.updated_at),
+        }
+    }
 }

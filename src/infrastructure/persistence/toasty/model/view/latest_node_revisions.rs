@@ -2,7 +2,13 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::model::authentication::jiff_to_chrono,
-    usecase::port::persistence::vault::dto::vault_dto::NodeStructure,
+    usecase::{
+        error::UsecaseError,
+        port::persistence::vault::dto::{
+            node_dto::{LatestNodeRevision, NodeKind},
+            vault_dto::NodeStructure,
+        },
+    },
 };
 
 #[derive(Debug, toasty::Model)]
@@ -57,5 +63,28 @@ impl LatestNodeRevisionsRecordCollection {
                 children: self.get_children_of(Some(node.node_id)),
             })
             .collect()
+    }
+}
+
+impl TryFrom<LatestNodeRevisionsRecord> for LatestNodeRevision {
+    type Error = UsecaseError;
+    fn try_from(value: LatestNodeRevisionsRecord) -> Result<Self, Self::Error> {
+        let kind = NodeKind::try_from(value.kind)?;
+        Ok(Self {
+            node_id: value.node_id,
+            vault_id: value.vault_id,
+            vault_key_id: value.vault_key_id,
+            parent_id: value.parent_id,
+            kind,
+            created_at: jiff_to_chrono(&value.created_at),
+            updated_at: jiff_to_chrono(&value.updated_at),
+            revision_id: value.revision_id,
+            serial_number: value.serial_number,
+            metadata_id: value.metadata_id,
+            content_id: value.content_id,
+            metadata_payload_id: value.metadata_payload_id,
+            metadata_payload: value.metadata_payload,
+            content_payload_id: value.content_payload_id,
+        })
     }
 }
