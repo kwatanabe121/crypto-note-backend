@@ -15,9 +15,6 @@ pub struct NodesRecord {
     pub vault_id: Uuid,
 
     #[index]
-    pub current_revision_id: Uuid,
-
-    #[index]
     pub parent_id: Option<Uuid>,
 
     #[column(type = varchar(256))]
@@ -32,9 +29,6 @@ pub struct NodesRecord {
     // relations
     #[belongs_to(key = vault_id, references = id)]
     pub vault: toasty::Deferred<VaultsRecord>,
-
-    #[belongs_to(key = current_revision_id, references = id)]
-    pub current_revision: toasty::Deferred<NodeRevisionsRecord>,
 
     #[has_many(pair = node)]
     pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,

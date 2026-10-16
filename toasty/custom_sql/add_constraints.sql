@@ -20,24 +20,33 @@ ADD CONSTRAINT fk_user_session_to_passkey FOREIGN KEY ("passkey_id") REFERENCES 
 
 ALTER TABLE "nodes"
 ADD CONSTRAINT fk_node_to_vault FOREIGN KEY ("vault_id") REFERENCES "vaults" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_node_to_current_revision FOREIGN KEY ("current_revision_id") REFERENCES "node_revisions" ("id") ON UPDATE CASCADE ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED,
 ADD CONSTRAINT composite_unique_id_and_vault_id UNIQUE ("vault_id", "id"),
 ADD CONSTRAINT fk_node_to_parent FOREIGN KEY ("vault_id", "parent_id") REFERENCES "nodes" ("vault_id", "id") ON UPDATE CASCADE ON DELETE CASCADE,
 ADD CONSTRAINT check_parent_is_not_self CHECK ("parent_id" <> "id");
 
-ALTER TABLE "node_revisions"
-ADD CONSTRAINT fk_node_revision_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
-ADD CONSTRAINT unique_node_id_and_serial_number UNIQUE ("node_id", "serial_number"),
-ADD CONSTRAINT fk_node_revision_to_metadata FOREIGN KEY ("metadata_id") REFERENCES "metadata" ("id") ON UPDATE CASCADE ON DELETE RESTRICT,
-ADD CONSTRAINT fk_node_revision_to_content FOREIGN KEY ("content_id") REFERENCES "contents" ("id") ON UPDATE CASCADE ON DELETE RESTRICT;
+ALTER TABLE "metadata"
+ADD CONSTRAINT fk_metadata_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT unique_metadata_id_and_node_id UNIQUE ("id", "node_id");
 
 ALTER TABLE "metadata_payloads"
 ADD CONSTRAINT fk_metadata_payload_to_metadata FOREIGN KEY ("metadata_id") REFERENCES "metadata" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_metadata_payload_to_vault_key FOREIGN KEY ("vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE RESTRICT;
+ADD CONSTRAINT fk_metadata_payload_to_vault_key FOREIGN KEY ("vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+ADD CONSTRAINT unique_metadata_id_and_vault_key_id UNIQUE ("metadata_id", "vault_key_id");
+
+ALTER TABLE "contents"
+ADD CONSTRAINT fk_content_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT unique_content_id_and_node_id UNIQUE ("id", "node_id");
 
 ALTER TABLE "content_payloads"
 ADD CONSTRAINT fk_content_payload_to_content FOREIGN KEY ("content_id") REFERENCES "contents" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_content_payload_to_vault_key FOREIGN KEY ("vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE RESTRICT;
+ADD CONSTRAINT fk_content_payload_to_vault_key FOREIGN KEY ("vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+ADD CONSTRAINT unique_content_id_and_vault_key_id UNIQUE ("content_id", "vault_key_id");
+
+ALTER TABLE "node_revisions"
+ADD CONSTRAINT fk_node_revision_to_node FOREIGN KEY ("node_id") REFERENCES "nodes" ("id") ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+ADD CONSTRAINT unique_node_id_and_serial_number UNIQUE ("node_id", "serial_number"),
+ADD CONSTRAINT fk_node_revision_to_metadata FOREIGN KEY ("metadata_id", "node_id") REFERENCES "metadata" ("id", "node_id") ON UPDATE CASCADE ON DELETE RESTRICT,
+ADD CONSTRAINT fk_node_revision_to_content FOREIGN KEY ("content_id", "node_id") REFERENCES "contents" ("id", "node_id") ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ALTER TABLE "vaults"
 ADD CONSTRAINT fk_vault_to_current_vault_key FOREIGN KEY ("current_vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED,
@@ -48,15 +57,7 @@ ADD CONSTRAINT fk_vault_key_to_vault FOREIGN KEY ("vault_id") REFERENCES "vaults
 
 ALTER TABLE "vault_key_wraps"
 ADD CONSTRAINT fk_vault_key_wrap_to_vault_key FOREIGN KEY ("vault_key_id") REFERENCES "vault_keys" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_vault_key_wrap_to_wrapper_passkey FOREIGN KEY ("wrapper_passkey_id") REFERENCES "passkeys" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT fk_vault_key_wrap_to_wrapper_user_master_key FOREIGN KEY ("wrapper_user_master_key_id") REFERENCES "user_master_keys" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT wrapper_option CHECK (
-    num_nonnulls (
-        "wrapper_passkey_id",
-        "wrapper_user_master_key_id",
-        "wrapper_pbkdf_params"
-    ) = 1
-);
+ADD CONSTRAINT fk_vault_key_wrap_to_wrapper_user_master_key FOREIGN KEY ("wrapper_user_master_key_id") REFERENCES "user_master_keys" ("id") ON UPDATE CASCADE ON DELETE CASCADE;
 
 --  prevent cycle reference of node
 CREATE OR REPLACE FUNCTION check_cycle_reference_on_nodes()

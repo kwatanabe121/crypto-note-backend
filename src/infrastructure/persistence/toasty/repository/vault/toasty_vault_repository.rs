@@ -4,7 +4,10 @@ use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::model::{
-        authentication::jiff_to_chrono, vault::vaults::VaultsRecord,
+        vault::vaults::VaultsRecord,
+        view::latest_node_revisions::{
+            LatestNodeRevisionsRecord, LatestNodeRevisionsRecordCollection,
+        },
     },
     usecase::{
         error::{DbError, Result, UsecaseError, ValidationError},
@@ -44,30 +47,18 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
     }
 
     async fn get_vault_structure(&mut self, id: Uuid) -> Result<VaultStructure> {
-        let vault_record = VaultsRecord::all()
-            .include(
-                VaultsRecord::fields()
-                    .nodes()
-                    .current_revision()
-                    .metadata()
-                    .payloads(),
-            )
-            .include(
-                VaultsRecord::fields()
-                    .nodes()
-                    .current_revision()
-                    .content()
-                    .paylods(),
-            )
-            .get_by_id(self.executor, id)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let latest_revisions_record = LatestNodeRevisionsRecord::filter(
+            LatestNodeRevisionsRecord::fields().parent_id().eq(id),
+        )
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let latest_revisions_collection =
+            LatestNodeRevisionsRecordCollection(latest_revisions_record);
 
         let vault_structure = VaultStructure {
-            vault_id: vault_record.id,
-            nodes: vault_record.get_top_nodes()?,
-            created_at: jiff_to_chrono(&vault_record.created_at),
-            updated_at: jiff_to_chrono(&vault_record.updated_at),
+            vault_id: id,
+            nodes: latest_revisions_collection.get_children_of(None),
         };
         Ok(vault_structure)
     }

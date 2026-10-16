@@ -9,6 +9,9 @@ pub struct ContentsRecord {
     #[auto]
     pub id: Uuid,
 
+    #[index]
+    pub node_id: Uuid,
+
     #[auto]
     pub created_at: jiff::Timestamp,
 

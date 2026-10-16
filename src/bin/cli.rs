@@ -14,7 +14,7 @@ async fn main() -> anyhow::Result<()> {
 
     let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
     let db = toasty::Db::builder()
-        .models(crypto_note::models())
+        .models(crypto_note::migration_models())
         .connect(&url)
         .await?;
 
