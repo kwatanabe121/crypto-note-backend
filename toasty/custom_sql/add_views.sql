@@ -13,7 +13,7 @@ SELECT
     "metadata"."id" AS "metadata_id",
     "contents"."id" AS "content_id",
     "metadata_payloads"."id" AS "metadata_payload_id",
-    "metadata_payloads"."payload" AS "metadata?payload",
+    "metadata_payloads"."payload" AS "metadata_payload",
     "content_payloads"."id" AS "content_payload_id"
 FROM
     "nodes"

@@ -14,7 +14,7 @@ pub trait VaultRepository {
         current_vault_key_id: Uuid,
     ) -> Result<Vault>;
 
-    async fn get_vault_structure(&mut self, id: Uuid) -> Result<VaultStructure>;
+    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure>;
 }
 
 #[async_trait]

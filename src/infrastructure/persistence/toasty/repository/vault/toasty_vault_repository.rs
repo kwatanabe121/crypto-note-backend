@@ -46,9 +46,9 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
         Ok(vault_record.into())
     }
 
-    async fn get_vault_structure(&mut self, id: Uuid) -> Result<VaultStructure> {
+    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure> {
         let latest_revisions_record = LatestNodeRevisionsRecord::filter(
-            LatestNodeRevisionsRecord::fields().parent_id().eq(id),
+            LatestNodeRevisionsRecord::fields().vault_id().eq(vault_id),
         )
         .exec(self.executor)
         .await
@@ -57,7 +57,7 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
             LatestNodeRevisionsRecordCollection(latest_revisions_record);
 
         let vault_structure = VaultStructure {
-            vault_id: id,
+            vault_id,
             nodes: latest_revisions_collection.get_children_of(None),
         };
         Ok(vault_structure)

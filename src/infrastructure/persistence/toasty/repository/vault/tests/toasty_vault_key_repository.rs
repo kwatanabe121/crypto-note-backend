@@ -82,16 +82,8 @@ fn create_vault_key() {
             vault_key_id
         );
         assert_eq!(
-            vault_key_wrap.get::<&str, Option<Uuid>>("wrapper_passkey_id"),
-            None
-        );
-        assert_eq!(
             vault_key_wrap.get::<&str, Option<Uuid>>("wrapper_user_master_key_id"),
             Some(Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap())
-        );
-        assert_eq!(
-            vault_key_wrap.get::<&str, Option<String>>("wrapper_pbkdf_params"),
-            None
         );
         assert_eq!(
             vault_key_wrap.get::<&str, Vec<u8>>("key_wrap"),

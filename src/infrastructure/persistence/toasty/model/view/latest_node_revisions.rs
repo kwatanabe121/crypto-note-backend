@@ -6,6 +6,7 @@ use crate::{
 };
 
 #[derive(Debug, toasty::Model)]
+#[table = "latest_node_revisions"]
 pub struct LatestNodeRevisionsRecord {
     // from nodes table
     #[key]

@@ -43,33 +43,6 @@ fn test_metadata_payload_id(i: u128) -> Uuid {
 
 const TEST_VAULT_KEY_ID: Uuid = Uuid::from_u128(0x11111111_0000_0000_0001_000000000000);
 
-async fn seed_test_content_and_metadata(test_db: &mut TestDb, num: u128) {
-    assert!(num < 0x1_000000000000);
-    for i in 0..12 {
-        let content_id = test_content_id(i);
-        let content_payload_id = test_content_payload_id(i);
-        let metadata_id = test_metadata_id(i);
-        let metadata_payload_id = test_metadata_payload_id(i);
-
-        let insert_content_sql = format!(
-            "INSERT INTO \"contents\" (\"id\", \"created_at\") VALUES ('{content_id}', '2026-01-01T00:00:00.000000Z');"
-        );
-        let insert_content_payload_sql = format!(
-            "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"num_of_chunks\", \"created_at\") VALUES ('{content_payload_id}', '{content_id}', '{TEST_VAULT_KEY_ID}', 1, '2026-01-01T00:00:00.000000Z');"
-        );
-        let insert_metadata_sql = format!(
-            "INSERT INTO \"metadata\" (\"id\", \"created_at\") VALUES ('{metadata_id}', '2026-01-01T00:00:00.000000Z');"
-        );
-        let insert_metadata_payload_sql = format!(
-            "INSERT INTO \"metadata_payloads\" (\"id\", \"metadata_id\", \"vault_key_id\", \"payload\", \"created_at\") VALUES ('{metadata_payload_id}', '{metadata_id}', '{TEST_VAULT_KEY_ID}', '\\x000000', '2026-01-01T00:00:00.000000Z');"
-        );
-        test_db.execute_sql(&insert_content_sql).await;
-        test_db.execute_sql(&insert_content_payload_sql).await;
-        test_db.execute_sql(&insert_metadata_sql).await;
-        test_db.execute_sql(&insert_metadata_payload_sql).await;
-    }
-}
-
 const fn test_node_id(i: u128) -> Uuid {
     Uuid::from_u128(0x11111111_0001_0000_0000_000000000000 + i)
 }
@@ -79,23 +52,15 @@ const fn test_node_revision_id(i: u128) -> Uuid {
 }
 
 #[derive(Clone)]
-struct TestMetadataPayload {
-    pub metadata_id: Uuid,
-}
-
-#[derive(Clone)]
-struct TestContent {
-    pub content_id: Uuid,
-}
-
-#[derive(Clone)]
 struct TestNodeStructure {
     pub node_id: Uuid,
     pub kind: String,
     pub current_revision_id: Uuid,
     pub current_revision_serial_number: u64,
-    pub metadata: Vec<TestMetadataPayload>,
-    pub content: Vec<TestContent>,
+    pub metadata_id: Uuid,
+    pub metadata_payload_id: Uuid,
+    pub content_id: Uuid,
+    pub content_payload_id: Uuid,
     pub created_at: AppDateTime,
     pub updated_at: AppDateTime,
     pub children: Vec<TestNodeStructure>,
@@ -116,14 +81,10 @@ fn test_node_structure() -> TestNodeStructure {
         kind: "directory".to_string(),
         current_revision_id: test_node_revision_id(0),
         current_revision_serial_number: 0,
-        metadata: vec![TestMetadataPayload {
-            metadata_id: test_metadata_id(0),
-        }]
-        .to_vec(),
-        content: vec![TestContent {
-            content_id: test_content_id(0),
-        }]
-        .to_vec(),
+        metadata_id: test_metadata_id(0),
+        metadata_payload_id: test_metadata_payload_id(0),
+        content_id: test_content_id(0),
+        content_payload_id: test_content_payload_id(0),
         created_at: TEST_DATE,
         updated_at: TEST_DATE,
         children: vec![
@@ -132,14 +93,10 @@ fn test_node_structure() -> TestNodeStructure {
                 kind: "directory".to_string(),
                 current_revision_id: test_node_revision_id(1),
                 current_revision_serial_number: 0,
-                metadata: vec![TestMetadataPayload {
-                    metadata_id: test_metadata_id(1),
-                }]
-                .to_vec(),
-                content: vec![TestContent {
-                    content_id: test_content_id(1),
-                }]
-                .to_vec(),
+                metadata_id: test_metadata_id(1),
+                metadata_payload_id: test_metadata_payload_id(1),
+                content_id: test_content_id(1),
+                content_payload_id: test_content_payload_id(1),
                 created_at: TEST_DATE,
                 updated_at: TEST_DATE,
                 children: vec![
@@ -148,14 +105,10 @@ fn test_node_structure() -> TestNodeStructure {
                         kind: "file".to_string(),
                         current_revision_id: test_node_revision_id(3),
                         current_revision_serial_number: 0,
-                        metadata: vec![TestMetadataPayload {
-                            metadata_id: test_metadata_id(3),
-                        }]
-                        .to_vec(),
-                        content: vec![TestContent {
-                            content_id: test_content_id(3),
-                        }]
-                        .to_vec(),
+                        metadata_id: test_metadata_id(3),
+                        metadata_payload_id: test_metadata_payload_id(3),
+                        content_id: test_content_id(3),
+                        content_payload_id: test_content_payload_id(3),
                         created_at: TEST_DATE,
                         updated_at: TEST_DATE,
                         children: vec![].to_vec(),
@@ -165,14 +118,10 @@ fn test_node_structure() -> TestNodeStructure {
                         kind: "file".to_string(),
                         current_revision_id: test_node_revision_id(4),
                         current_revision_serial_number: 0,
-                        metadata: vec![TestMetadataPayload {
-                            metadata_id: test_metadata_id(4),
-                        }]
-                        .to_vec(),
-                        content: vec![TestContent {
-                            content_id: test_content_id(4),
-                        }]
-                        .to_vec(),
+                        metadata_id: test_metadata_id(4),
+                        content_id: test_content_id(4),
+                        metadata_payload_id: test_metadata_payload_id(4),
+                        content_payload_id: test_content_payload_id(4),
                         created_at: TEST_DATE,
                         updated_at: TEST_DATE,
                         children: vec![].to_vec(),
@@ -182,14 +131,10 @@ fn test_node_structure() -> TestNodeStructure {
                         kind: "directory".to_string(),
                         current_revision_id: test_node_revision_id(5),
                         current_revision_serial_number: 0,
-                        metadata: vec![TestMetadataPayload {
-                            metadata_id: test_metadata_id(5),
-                        }]
-                        .to_vec(),
-                        content: vec![TestContent {
-                            content_id: test_content_id(5),
-                        }]
-                        .to_vec(),
+                        metadata_id: test_metadata_id(5),
+                        content_id: test_content_id(5),
+                        metadata_payload_id: test_metadata_payload_id(5),
+                        content_payload_id: test_content_payload_id(5),
                         created_at: TEST_DATE,
                         updated_at: TEST_DATE,
                         children: vec![].to_vec(),
@@ -202,14 +147,10 @@ fn test_node_structure() -> TestNodeStructure {
                 kind: "file".to_string(),
                 current_revision_id: test_node_revision_id(2),
                 current_revision_serial_number: 0,
-                metadata: vec![TestMetadataPayload {
-                    metadata_id: test_metadata_id(2),
-                }]
-                .to_vec(),
-                content: vec![TestContent {
-                    content_id: test_content_id(2),
-                }]
-                .to_vec(),
+                metadata_id: test_metadata_id(2),
+                content_id: test_content_id(2),
+                metadata_payload_id: test_metadata_payload_id(2),
+                content_payload_id: test_content_payload_id(2),
                 created_at: TEST_DATE,
                 updated_at: TEST_DATE,
                 children: vec![].to_vec(),
@@ -228,14 +169,10 @@ fn test_vault_structure() -> TestVaultStructure {
                 kind: "file".to_string(),
                 current_revision_id: test_node_revision_id(6),
                 current_revision_serial_number: 0,
-                metadata: vec![TestMetadataPayload {
-                    metadata_id: test_metadata_id(6),
-                }]
-                .to_vec(),
-                content: vec![TestContent {
-                    content_id: test_content_id(6),
-                }]
-                .to_vec(),
+                metadata_id: test_metadata_id(6),
+                content_id: test_content_id(6),
+                metadata_payload_id: test_metadata_payload_id(6),
+                content_payload_id: test_content_payload_id(6),
                 created_at: TEST_DATE,
                 updated_at: TEST_DATE,
                 children: vec![].to_vec(),
@@ -255,15 +192,14 @@ async fn seed_node_structure(
         node.current_revision_id,
         node.node_id,
         node.current_revision_serial_number,
-        node.metadata[0].metadata_id,
-        node.content[0].content_id,
+        node.metadata_id,
+        node.content_id,
         TEST_DATE
     );
     let insert_node_sql = format!(
-        "INSERT INTO \"nodes\" (\"id\", \"vault_id\", \"current_revision_id\", \"parent_id\", \"kind\", \"created_at\", \"updated_at\") VALUES ('{}', '{}', '{}', {}, '{}', '{}', '{}')",
+        "INSERT INTO \"nodes\" (\"id\", \"vault_id\", \"parent_id\", \"kind\", \"created_at\", \"updated_at\") VALUES ('{}', '{}', {}, '{}', '{}', '{}')",
         node.node_id,
         TEST_VAULT_ID,
-        node.current_revision_id,
         match parent_id {
             Some(parent_id) => format!("'{parent_id}'"),
             None => "null".to_string(),
@@ -272,7 +208,27 @@ async fn seed_node_structure(
         node.created_at,
         node.updated_at
     );
-    let insert_sql = format!("BEGIN;{insert_revision_sql};{insert_node_sql};END;");
+
+    let insert_content_sql = format!(
+        "INSERT INTO \"contents\" (\"id\", \"node_id\", \"created_at\") VALUES ('{}', '{}', '2026-01-01T00:00:00.000000Z');",
+        node.content_id, node.node_id
+    );
+    let insert_content_payload_sql = format!(
+        "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"num_of_chunks\", \"created_at\") VALUES ('{}', '{}', '{}', 1, '2026-01-01T00:00:00.000000Z');",
+        node.content_payload_id, node.content_id, TEST_VAULT_KEY_ID
+    );
+    let insert_metadata_sql = format!(
+        "INSERT INTO \"metadata\" (\"id\", \"node_id\", \"created_at\") VALUES ('{}', '{}', '2026-01-01T00:00:00.000000Z');",
+        node.metadata_id, node.node_id
+    );
+    let insert_metadata_payload_sql = format!(
+        "INSERT INTO \"metadata_payloads\" (\"id\", \"metadata_id\", \"vault_key_id\", \"payload\", \"created_at\") VALUES ('{}', '{}', '{}', '\\x000000', '2026-01-01T00:00:00.000000Z');",
+        node.metadata_payload_id, node.metadata_id, TEST_VAULT_KEY_ID
+    );
+
+    let insert_sql = format!(
+        "BEGIN;{insert_node_sql};{insert_content_sql};{insert_content_payload_sql};{insert_metadata_sql};{insert_metadata_payload_sql};{insert_revision_sql};END;"
+    );
     test_db.execute_sql(&insert_sql).await;
 
     for child in node.children {
@@ -637,6 +593,13 @@ fn assert_eq_node_structure(lhs: &NodeStructure, rhs: &TestNodeStructure) {
             .unwrap();
         assert_eq_node_structure(lchild, rchild);
     }
+    assert_eq!(lhs.node_id, rhs.node_id);
+    assert_eq!(lhs.kind, rhs.kind);
+    assert_eq!(lhs.current_revision_id, rhs.current_revision_id);
+    assert_eq!(
+        lhs.current_revision_serial_number,
+        rhs.current_revision_serial_number
+    );
 }
 
 fn assert_eq_vault_structure(lhs: &VaultStructure, rhs: &TestVaultStructure) {
@@ -657,7 +620,6 @@ fn get_vault_structure() {
         let mut test_db = TestDb::new().await;
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
-        seed_test_content_and_metadata(&mut test_db, 0x100).await;
         seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
         let mut repository = ToastyVaultRepository::new(test_db.toasty_db().await);
