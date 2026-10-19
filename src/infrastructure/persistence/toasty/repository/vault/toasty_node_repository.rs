@@ -7,7 +7,7 @@ use crate::{
         vault::nodes::NodesRecord, view::latest_node_revisions::LatestNodeRevisionsRecord,
     },
     usecase::{
-        error::{DbError, Result, UsecaseError},
+        error::{DbError, Result, UsecaseError, ValidationError},
         port::persistence::vault::{
             dto::node_dto::{LatestNodeRevision, Node, NodeKind},
             node_repository::{NodeRepository, TransactionalNodeRepository},
@@ -17,6 +17,12 @@ use crate::{
 
 pub struct ToastyNodeRepository<'a, E: Executor> {
     executor: &'a mut E,
+}
+
+impl<'a, E: Executor> ToastyNodeRepository<'a, E> {
+    pub fn new(executor: &'a mut E) -> Self {
+        Self { executor }
+    }
 }
 
 #[async_trait]
@@ -50,14 +56,15 @@ impl<'a, E: Executor> NodeRepository for ToastyNodeRepository<'a, E> {
 }
 
 #[async_trait]
-impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transaction<'tx>>
-where
-    'a: 'tx,
-{
-    async fn update_node(&mut self, node_id: Uuid, parent_id: Uuid) -> Result<()> {
+impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transaction<'tx>> {
+    async fn update_node(&mut self, node_id: Uuid, parent_id: Option<Uuid>) -> Result<()> {
         let mut node_record = NodesRecord::get_by_id(self.executor, node_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if node_record.parent_id == parent_id {
+            return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
+        }
 
         node_record
             .update()
@@ -73,6 +80,25 @@ where
         let node_record = NodesRecord::get_by_id(self.executor, node_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        self.delete_node_record_rec(node_record).await?;
+
+        Ok(())
+    }
+}
+
+impl<'a, 'tx> ToastyNodeRepository<'a, Transaction<'tx>> {
+    // nodesレコード削除時にtoastyが勝手に子ノードのparent_idにNoneを入れて
+    // 外部キー制約を守ろうとするので、明示的に子ノードも削除する必要がある
+    async fn delete_node_record_rec(&mut self, node_record: NodesRecord) -> Result<()> {
+        let children = node_record
+            .children()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        for child in children {
+            Box::pin(self.delete_node_record_rec(child)).await?;
+        }
 
         node_record
             .delete()

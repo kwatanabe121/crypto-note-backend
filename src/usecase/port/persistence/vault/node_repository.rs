@@ -20,7 +20,7 @@ pub trait NodeRepository {
 
 #[async_trait]
 pub trait TransactionalNodeRepository {
-    async fn update_node(&mut self, node_id: Uuid, parent_id: Uuid) -> Result<()>;
+    async fn update_node(&mut self, node_id: Uuid, parent_id: Option<Uuid>) -> Result<()>;
 
     async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
 }

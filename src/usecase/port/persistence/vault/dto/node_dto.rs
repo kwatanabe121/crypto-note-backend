@@ -5,6 +5,7 @@ use crate::usecase::{
     port::persistence::dto::{AppDateTime, ByteArray},
 };
 
+#[derive(Debug, PartialEq)]
 pub enum NodeKind {
     Directory,
     File,
