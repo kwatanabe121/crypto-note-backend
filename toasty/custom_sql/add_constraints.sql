@@ -19,9 +19,17 @@ ALTER TABLE "user_sessions"
 ADD CONSTRAINT fk_user_session_to_passkey FOREIGN KEY ("passkey_id") REFERENCES "passkeys" ("id") ON UPDATE CASCADE ON DELETE CASCADE;
 
 ALTER TABLE "nodes"
+ADD COLUMN "const_directory" varchar(256) NOT NULL DEFAULT 'directory',
+ADD CONSTRAINT check_const_directory_is_directory CHECK (
+    "const_directory" = 'directory'
+),
 ADD CONSTRAINT fk_node_to_vault FOREIGN KEY ("vault_id") REFERENCES "vaults" ("id") ON UPDATE CASCADE ON DELETE CASCADE,
-ADD CONSTRAINT composite_unique_id_and_vault_id UNIQUE ("vault_id", "id"),
-ADD CONSTRAINT fk_node_to_parent FOREIGN KEY ("vault_id", "parent_id") REFERENCES "nodes" ("vault_id", "id") ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT composite_unique_id_and_vault_id UNIQUE ("vault_id", "id", "kind"),
+ADD CONSTRAINT fk_node_to_parent FOREIGN KEY (
+    "vault_id",
+    "parent_id",
+    "const_directory"
+) REFERENCES "nodes" ("vault_id", "id", "kind") ON UPDATE RESTRICT ON DELETE CASCADE,
 ADD CONSTRAINT check_parent_is_not_self CHECK ("parent_id" <> "id");
 
 ALTER TABLE "metadata"
