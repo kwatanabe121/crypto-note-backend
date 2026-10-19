@@ -312,7 +312,7 @@ SELECT
     "nodes"."parent_id" AS "parent_id",
     "nodes"."kind" AS "kind",
     "nodes"."created_at" AS "created_at",
-    "node_revisions"."created_at" AS "updated_at",
+    "contents"."created_at" AS "updated_at",
     "node_revisions"."id" AS "revision_id",
     "node_revisions"."serial_number" AS "serial_number",
     "metadata"."id" AS "metadata_id",

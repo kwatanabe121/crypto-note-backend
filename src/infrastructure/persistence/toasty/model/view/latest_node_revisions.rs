@@ -26,7 +26,6 @@ pub struct LatestNodeRevisionsRecord {
     vault_id: Uuid,
 
     // from node_revisions table
-    updated_at: jiff::Timestamp, // node_revisions.created_at
     revision_id: Uuid,
     serial_number: u64,
 
@@ -34,6 +33,7 @@ pub struct LatestNodeRevisionsRecord {
     metadata_id: Uuid,
 
     // from contents table
+    updated_at: jiff::Timestamp, // contents.created_at
     content_id: Uuid,
 
     // from metadata payloads table
