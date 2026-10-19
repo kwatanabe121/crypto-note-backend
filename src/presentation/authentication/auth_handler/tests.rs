@@ -10,8 +10,7 @@ use axum_extra::extract::cookie::Cookie;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
 use webauthn_rs::prelude::{
-    CreationChallengeResponse, PublicKeyCredential, RegisterPublicKeyCredential,
-    RequestChallengeResponse,
+    CreationChallengeResponse, PublicKeyCredential, RequestChallengeResponse,
 };
 
 use crate::{
@@ -363,21 +362,23 @@ fn post_signup_complete() {
         auth_service
             .expect_finish_signup()
             .once()
-            .returning( move |_| Ok(session_token_ret.clone()));
+            .returning(move |_| Ok(session_token_ret.clone()));
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
         let request = Request::builder()
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(
-                Body::from(serde_json::json!({
+            .body(Body::from(
+                serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
                     "key_wrap": base64encode(b"key_wrap".to_vec()),
                     "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-                }).to_string())
-            ).unwrap();
+                })
+                .to_string(),
+            ))
+            .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
@@ -389,7 +390,7 @@ fn post_signup_complete() {
                 let cookie = Cookie::parse(cookie.to_str().unwrap()).unwrap();
                 if cookie.name() == "session_token" {
                     Some(cookie)
-                }else{
+                } else {
                     None
                 }
             })
@@ -412,12 +413,15 @@ fn post_signup_complete_validation() {
             .method("GET")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
@@ -427,12 +431,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signups/completes")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
@@ -442,12 +449,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "plain/text")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
@@ -457,12 +467,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "aaa",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "aaa",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -472,12 +485,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::json!({"test": "test"}),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": serde_json::json!({"test": "test"}),
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -487,12 +503,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": b"key_wrap".to_vec(),
-                "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": b"key_wrap".to_vec(),
+                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -502,12 +521,15 @@ fn post_signup_complete_validation() {
             .method("POST")
             .uri("/signup/complete")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({
-                "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                "reg": serde_json::from_str::<RegisterPublicKeyCredential>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap(),
-                "key_wrap": base64encode(b"key_wrap".to_vec()),
-                "encrypted_passkey_name": b"encrypted_passkey_name".to_vec()
-            }).to_string()))
+            .body(Body::from(
+                serde_json::json!({
+                    "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
+                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
+                    "key_wrap": base64encode(b"key_wrap".to_vec()),
+                    "encrypted_passkey_name": b"encrypted_passkey_name".to_vec()
+                })
+                .to_string(),
+            ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
