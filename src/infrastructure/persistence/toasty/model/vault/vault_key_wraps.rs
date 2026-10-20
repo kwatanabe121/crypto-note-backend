@@ -8,7 +8,7 @@ use crate::{
     usecase::{error::UsecaseError, port::persistence::vault::dto::vault_key_dto::VaultKeyWrap},
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "vault_key_wraps"]
 pub struct VaultKeyWrapsRecord {
     #[key]

@@ -4,7 +4,7 @@ use crate::infrastructure::persistence::toasty::model::vault::{
     contents::ContentsRecord, vault_keys::VaultKeysRecord,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "content_payloads"]
 pub struct ContentPayloadsRecord {
     #[key]

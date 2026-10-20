@@ -7,7 +7,7 @@ use crate::{
     usecase::port::persistence::vault::dto::vault_key_dto::VaultKey,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "vault_keys"]
 pub struct VaultKeysRecord {
     #[key]

@@ -13,7 +13,7 @@ use crate::{
     },
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "passkeys"]
 pub struct PasskeysRecord {
     #[key]

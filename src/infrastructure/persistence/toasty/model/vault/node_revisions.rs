@@ -4,7 +4,7 @@ use crate::infrastructure::persistence::toasty::model::vault::{
     contents::ContentsRecord, metadata::MetadataRecord, nodes::NodesRecord,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "node_revisions"]
 #[unique(node_id, serial_number)]
 #[unique(metadata_id, content_id)]
@@ -22,7 +22,8 @@ pub struct NodeRevisionsRecord {
     pub metadata_id: Uuid,
 
     #[index]
-    pub content_id: Uuid,
+    #[default(None)]
+    pub content_id: Option<Uuid>,
 
     #[auto]
     pub created_at: jiff::Timestamp,
@@ -35,5 +36,5 @@ pub struct NodeRevisionsRecord {
     pub metadata: toasty::Deferred<MetadataRecord>,
 
     #[belongs_to(key = content_id, references = id)]
-    pub content: toasty::Deferred<ContentsRecord>,
+    pub content: toasty::Deferred<Option<ContentsRecord>>,
 }

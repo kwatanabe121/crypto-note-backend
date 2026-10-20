@@ -183,7 +183,7 @@ fn get_latest_node_revision() {
         assert_eq!(node_revision.parent_id, Some(test_node_id(1)));
         assert_eq!(node_revision.kind, NodeKind::File);
         assert_eq!(node_revision.created_at, TEST_DATE);
-        assert_eq!(node_revision.updated_at, TEST_DATE);
+        assert_eq!(node_revision.updated_at, Some(TEST_DATE));
         assert_eq!(node_revision.revision_id, test_node_revision_id(3));
         assert_eq!(node_revision.serial_number, 0);
         assert_eq!(node_revision.metadata_id, test_metadata_id(3));
@@ -191,7 +191,7 @@ fn get_latest_node_revision() {
             node_revision.metadata_payload_id,
             Some(test_metadata_payload_id(3))
         );
-        assert_eq!(node_revision.content_id, test_content_id(3));
+        assert_eq!(node_revision.content_id, Some(test_content_id(3)));
         assert_eq!(node_revision.metadata_payload, Some(vec![0, 0, 0].to_vec()));
     });
 }

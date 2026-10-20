@@ -359,6 +359,7 @@ id = { table = 5, index = 4 }
 name = "content_id"
 ty = "Uuid"
 storage_ty = "Uuid"
+nullable = true
 
 [[schema.tables.columns]]
 id = { table = 5, index = 5 }

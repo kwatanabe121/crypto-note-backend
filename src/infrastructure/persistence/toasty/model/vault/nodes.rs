@@ -8,7 +8,7 @@ use crate::{
     usecase::port::persistence::vault::dto::node_dto::Node,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "nodes"]
 pub struct NodesRecord {
     #[key]

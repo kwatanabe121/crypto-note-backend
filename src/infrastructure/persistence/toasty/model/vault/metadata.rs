@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::vault::metadata_payloads::MetadataPayloadsRecord;
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "metadata"]
 pub struct MetadataRecord {
     #[key]

@@ -4,7 +4,7 @@ use crate::infrastructure::persistence::toasty::model::vault::{
     metadata::MetadataRecord, vault_keys::VaultKeysRecord,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "metadata_payloads"]
 pub struct MetadataPayloadsRecord {
     #[key]

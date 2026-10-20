@@ -10,7 +10,7 @@ use crate::{
     usecase::port::persistence::dto::user_dto::User,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "users"]
 pub struct UsersRecord {
     #[key]

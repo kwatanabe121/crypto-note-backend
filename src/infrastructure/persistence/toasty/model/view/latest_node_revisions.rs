@@ -16,32 +16,32 @@ use crate::{
 pub struct LatestNodeRevisionsRecord {
     // from nodes table
     #[key]
-    node_id: Uuid,
-    vault_key_id: Uuid,
-    parent_id: Option<Uuid>,
-    kind: String,
-    created_at: jiff::Timestamp, // nodes.created_at
+    pub node_id: Uuid,
+    pub vault_key_id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub kind: String,
+    pub created_at: jiff::Timestamp, // nodes.created_at
 
     // from vaults table
-    vault_id: Uuid,
+    pub vault_id: Uuid,
 
     // from node_revisions table
-    revision_id: Uuid,
-    serial_number: u64,
+    pub revision_id: Uuid,
+    pub serial_number: u64,
 
     // from metadata table
-    metadata_id: Uuid,
+    pub metadata_id: Uuid,
 
     // from contents table
-    updated_at: jiff::Timestamp, // contents.created_at
-    content_id: Uuid,
+    pub updated_at: Option<jiff::Timestamp>, // contents.created_at
+    pub content_id: Option<Uuid>,
 
     // from metadata payloads table
-    metadata_payload_id: Option<Uuid>,
-    metadata_payload: Option<Vec<u8>>,
+    pub metadata_payload_id: Option<Uuid>,
+    pub metadata_payload: Option<Vec<u8>>,
 
     // from content_paylods table
-    content_payload_id: Option<Uuid>,
+    pub content_payload_id: Option<Uuid>,
 }
 
 pub struct LatestNodeRevisionsRecordCollection(pub Vec<LatestNodeRevisionsRecord>);
@@ -59,7 +59,9 @@ impl LatestNodeRevisionsRecordCollection {
                 metadata_payload: node.metadata_payload.clone(),
                 current_vault_key_id: node.vault_key_id,
                 created_at: jiff_to_chrono(&node.created_at),
-                updated_at: jiff_to_chrono(&node.updated_at),
+                updated_at: node
+                    .updated_at
+                    .map(|updated_at| jiff_to_chrono(&updated_at)),
                 children: self.get_children_of(Some(node.node_id)),
             })
             .collect()
@@ -77,7 +79,9 @@ impl TryFrom<LatestNodeRevisionsRecord> for LatestNodeRevision {
             parent_id: value.parent_id,
             kind,
             created_at: jiff_to_chrono(&value.created_at),
-            updated_at: jiff_to_chrono(&value.updated_at),
+            updated_at: value
+                .updated_at
+                .map(|updated_at| jiff_to_chrono(&updated_at)),
             revision_id: value.revision_id,
             serial_number: value.serial_number,
             metadata_id: value.metadata_id,

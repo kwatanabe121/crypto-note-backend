@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::vault::content_payloads::ContentPayloadsRecord;
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "contents"]
 pub struct ContentsRecord {
     #[key]

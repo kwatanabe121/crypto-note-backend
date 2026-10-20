@@ -27,5 +27,5 @@ pub struct NodeStructure {
     pub current_vault_key_id: Uuid,
     pub children: Vec<NodeStructure>,
     pub created_at: AppDateTime,
-    pub updated_at: AppDateTime,
+    pub updated_at: Option<AppDateTime>,
 }
