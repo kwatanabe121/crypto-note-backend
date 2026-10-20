@@ -39,6 +39,7 @@ pub enum ValidationError {
     InvalidJsonFormat,
     UserAlreadyExists,
     InvalidRequestParameter,
+    NoMetadata,
 }
 
 #[derive(Debug, PartialEq)]
@@ -110,6 +111,9 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::InvalidRequestParameter => {
                     (StatusCode::BAD_REQUEST, "invalid request parameter").into_response()
+                }
+                ValidationError::NoMetadata => {
+                    (StatusCode::BAD_REQUEST, "no metadata").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

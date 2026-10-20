@@ -118,7 +118,7 @@ impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transacti
             if let Some(latest_revision) = &latest_revision {
                 latest_revision.metadata_id
             } else {
-                return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
+                return Err(UsecaseError::Validation(ValidationError::NoMetadata));
             }
         };
 
