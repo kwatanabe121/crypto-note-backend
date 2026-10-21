@@ -2,20 +2,24 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::{
-        repository::{
-            authentication::tests::SEED_TEST_USER_SQL,
-            vault::{
-                tests::{
-                    SEED_TEST_VAULT_SQL, TEST_DATE, TEST_VAULT_ID, TEST_VAULT_KEY_ID,
-                    seed_vault_structure, test_content_id, test_metadata_id,
-                    test_metadata_payload_id, test_node_id, test_node_revision_id,
-                    test_vault_structure,
+    infrastructure::persistence::{
+        s3_client_service::MockS3ClientServiceInterface,
+        s3_constants::CONTENT_PAYLOAD_BUCKET,
+        toasty::{
+            repository::{
+                authentication::tests::SEED_TEST_USER_SQL,
+                vault::{
+                    tests::{
+                        SEED_TEST_VAULT_SQL, TEST_DATE, TEST_VAULT_ID, TEST_VAULT_KEY_ID,
+                        seed_vault_structure, test_content_id, test_metadata_id,
+                        test_metadata_payload_id, test_node_id, test_node_revision_id,
+                        test_vault_structure,
+                    },
+                    toasty_node_repository::ToastyNodeRepository,
                 },
-                toasty_node_repository::ToastyNodeRepository,
             },
+            test_db::TestDb,
         },
-        test_db::TestDb,
     },
     usecase::{
         error::{DbError, UsecaseError, ValidationError},
@@ -33,8 +37,10 @@ fn create_node() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
 
-        let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await);
         let start = Utc::now();
+        let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+        let mut repository =
+            ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
         let dir = repository
             .create_node(
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
@@ -51,6 +57,7 @@ fn create_node() {
             )
             .await
             .unwrap();
+        tx.commit().await.unwrap();
         let end = Utc::now();
 
         // check
@@ -98,7 +105,9 @@ fn check_nodes_constraints() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
 
-        let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await);
+        let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+        let mut repository =
+            ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
 
         // テスト用ノード
         let test_dir_in_vault1 = repository
@@ -172,7 +181,10 @@ fn get_latest_node_revision() {
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
         seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
-        let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await);
+        let mut repository = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        );
         let node_revision = repository
             .get_latest_node_revision(test_node_id(3))
             .await
@@ -204,7 +216,10 @@ fn get_latest_node_revision_not_found() {
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
         seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
-        let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await);
+        let mut repository = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        );
         let is_query_failed = repository
             .get_latest_node_revision(test_node_id(10000))
             .await
@@ -228,7 +243,8 @@ fn updated_node() {
             .unwrap();
         {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository = ToastyNodeRepository::new(&mut tx);
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
             repository.update_node(test_node_id(1), None).await.unwrap();
             tx.commit().await.unwrap();
         }
@@ -271,7 +287,8 @@ fn update_node_validation() {
 
         let is_nothing_to_update_error = {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository = ToastyNodeRepository::new(&mut tx);
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
             repository
                 .update_node(test_node_id(1), Some(test_node_id(0)))
                 .await
@@ -291,11 +308,12 @@ fn update_node_not_found() {
 
         let is_query_failed = {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository = ToastyNodeRepository::new(&mut tx);
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
             repository
                 .update_node(test_node_id(1000), None)
                 .await
-                .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed))
+                .is_err_and(|err| err == UsecaseError::Db(DbError::RecordNotFound))
         };
         assert!(is_query_failed);
     });
@@ -320,7 +338,8 @@ fn delete_node() {
 
         {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository = ToastyNodeRepository::new(&mut tx);
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
             repository.delete_node(test_node_id(1)).await.unwrap();
             tx.commit().await.unwrap();
         }
@@ -350,12 +369,123 @@ fn delete_node_not_found() {
 
         let is_query_failed = {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository = ToastyNodeRepository::new(&mut tx);
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
             repository
                 .delete_node(test_node_id(1000))
                 .await
                 .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed))
         };
         assert!(is_query_failed);
+    });
+}
+
+#[test]
+fn add_new_revision() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        let mut s3_client = MockS3ClientServiceInterface::new();
+        s3_client
+            .expect_put()
+            .once()
+            .returning(|bucket, key, payload| {
+                assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+                assert!(key.parse::<Uuid>().is_ok());
+                assert_eq!(payload.bytes().unwrap(), b"content".to_vec());
+                Ok(())
+            });
+
+        let start = Utc::now();
+        let content_payload_id = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        )
+        .issue_content_payload_id()
+        .await
+        .unwrap();
+        let node = {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+
+            let node = repository
+                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .await
+                .unwrap();
+
+            let _latest_revision = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    Some(b"metadata".to_vec()),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+
+            node
+        };
+        let end = Utc::now();
+
+        let revision = test_db
+            .query_one(
+                "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
+                &[&node.id, &0i64],
+            )
+            .await
+            .unwrap();
+        assert!(start <= revision.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(revision.get::<&str, DateTime<Utc>>("created_at") <= end);
+
+        let metadata_id = revision.get::<&str, Uuid>("metadata_id");
+        let metadata = test_db
+            .query_one("SELECT * FROM \"metadata\" WHERE id = $1", &[&metadata_id])
+            .await
+            .unwrap();
+        assert!(start <= metadata.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(metadata.get::<&str, DateTime<Utc>>("created_at") <= end);
+
+        let metadata_payload = test_db
+            .query_one(
+                "SELECT * FROM \"metadata_payloads\" WHERE metadata_id = $1",
+                &[&metadata_id],
+            )
+            .await
+            .unwrap();
+        assert!(start <= metadata_payload.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(metadata_payload.get::<&str, DateTime<Utc>>("created_at") <= end);
+        assert_eq!(
+            metadata_payload.get::<&str, Uuid>("vault_key_id"),
+            TEST_VAULT_KEY_ID
+        );
+        assert_eq!(
+            metadata_payload.get::<&str, Vec<u8>>("payload"),
+            b"metadata".to_vec()
+        );
+
+        let content_id = revision.get::<&str, Uuid>("content_id");
+        let content = test_db
+            .query_one("SELECT * FROM \"contents\" WHERE id = $1", &[&content_id])
+            .await
+            .unwrap();
+        assert!(start <= content.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(content.get::<&str, DateTime<Utc>>("created_at") <= end);
+
+        let content_payload = test_db
+            .query_one(
+                "SELECT * FROM \"content_payloads\" WHERE content_id = $1",
+                &[&content_id],
+            )
+            .await
+            .unwrap();
+        assert!(start <= content_payload.get::<&str, DateTime<Utc>>("created_at"));
+        assert!(content_payload.get::<&str, DateTime<Utc>>("created_at") <= end);
+        assert_eq!(
+            content_payload.get::<&str, Uuid>("vault_key_id"),
+            TEST_VAULT_KEY_ID
+        );
     });
 }

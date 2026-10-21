@@ -1,28 +1,3 @@
-CREATE TABLE "vault_key_wraps" (
-    "id" UUID NOT NULL,
-    "vault_key_id" UUID NOT NULL,
-    "wrapper_user_master_key_id" UUID NOT NULL,
-    "key_wrap" BYTEA NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_vault_key_wraps_by_vault_key_id" ON "vault_key_wraps" ("vault_key_id");
-
-CREATE INDEX "index_vault_key_wraps_by_wrapper_user_master_key_id" ON "vault_key_wraps" ("wrapper_user_master_key_id");
-
-CREATE TABLE "content_payloads" (
-    "id" UUID NOT NULL,
-    "content_id" UUID NOT NULL,
-    "vault_key_id" UUID NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_content_payloads_by_content_id" ON "content_payloads" ("content_id");
-
-CREATE INDEX "index_content_payloads_by_vault_key_id" ON "content_payloads" ("vault_key_id");
-
 CREATE TABLE "user_sessions" (
     "id" UUID NOT NULL,
     "passkey_id" UUID NOT NULL,
@@ -38,52 +13,6 @@ CREATE INDEX "index_user_sessions_by_passkey_id" ON "user_sessions" ("passkey_id
 
 CREATE UNIQUE INDEX "index_user_sessions_by_token_hash" ON "user_sessions" ("token_hash");
 
-CREATE TABLE "metadata_payloads" (
-    "id" UUID NOT NULL,
-    "metadata_id" UUID NOT NULL,
-    "vault_key_id" UUID NOT NULL,
-    "payload" BYTEA NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_metadata_payloads_by_metadata_id" ON "metadata_payloads" ("metadata_id");
-
-CREATE INDEX "index_metadata_payloads_by_vault_key_id" ON "metadata_payloads" ("vault_key_id");
-
-CREATE TABLE "vault_keys" (
-    "id" UUID NOT NULL,
-    "vault_id" UUID NOT NULL,
-    "vault_name" BYTEA NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_vault_keys_by_vault_id" ON "vault_keys" ("vault_id");
-
-CREATE TABLE "user_master_keys" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_user_master_keys_by_user_id" ON "user_master_keys" ("user_id");
-
-CREATE TABLE "user_master_key_wraps" (
-    "id" UUID NOT NULL,
-    "user_master_key_id" UUID NOT NULL,
-    "wrapper_passkey_id" UUID NOT NULL,
-    "key_wrap" BYTEA NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    "revoked_at" TIMESTAMPTZ (6),
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_user_master_key_wraps_by_user_master_key_id" ON "user_master_key_wraps" ("user_master_key_id");
-
-CREATE INDEX "index_user_master_key_wraps_by_wrapper_passkey_id" ON "user_master_key_wraps" ("wrapper_passkey_id");
-
 CREATE TABLE "webauthn_requests" (
     "id" UUID NOT NULL,
     "token_hash" BYTEA NOT NULL,
@@ -98,44 +27,68 @@ CREATE TABLE "webauthn_requests" (
 
 CREATE UNIQUE INDEX "index_webauthn_requests_by_token_hash" ON "webauthn_requests" ("token_hash");
 
-CREATE TABLE "vaults" (
+CREATE TABLE "user_master_keys" (
     "id" UUID NOT NULL,
-    "owner_user_id" UUID NOT NULL,
-    "current_vault_key_id" UUID NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    "updated_at" TIMESTAMPTZ (6) NOT NULL,
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_vaults_by_owner_user_id" ON "vaults" ("owner_user_id");
-
-CREATE INDEX "index_vaults_by_current_vault_key_id" ON "vaults" ("current_vault_key_id");
-
-CREATE TABLE "metadata" (
-    "id" UUID NOT NULL,
-    "node_id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
     "created_at" TIMESTAMPTZ (6) NOT NULL,
     PRIMARY KEY ("id")
 );
 
-CREATE INDEX "index_metadata_by_node_id" ON "metadata" ("node_id");
+CREATE INDEX "index_user_master_keys_by_user_id" ON "user_master_keys" ("user_id");
 
-CREATE TABLE "users" (
+CREATE TABLE "metadata_payloads" (
     "id" UUID NOT NULL,
-    "email" VARCHAR(256) NOT NULL,
-    "name" VARCHAR(256) NOT NULL,
-    "display_name" VARCHAR(256) NOT NULL,
-    "current_user_master_key_id" UUID NOT NULL,
+    "metadata_id" UUID NOT NULL,
+    "vault_key_id" UUID NOT NULL,
+    "payload" BYTEA NOT NULL,
     "created_at" TIMESTAMPTZ (6) NOT NULL,
-    "updated_at" TIMESTAMPTZ (6) NOT NULL,
     PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "index_users_by_email" ON "users" ("email");
+CREATE INDEX "index_metadata_payloads_by_metadata_id" ON "metadata_payloads" ("metadata_id");
 
-CREATE UNIQUE INDEX "index_users_by_name" ON "users" ("name");
+CREATE INDEX "index_metadata_payloads_by_vault_key_id" ON "metadata_payloads" ("vault_key_id");
 
-CREATE INDEX "index_users_by_current_user_master_key_id" ON "users" ("current_user_master_key_id");
+CREATE TABLE "s3_deletion_tasks" (
+    "id" UUID NOT NULL,
+    "bucket" TEXT NOT NULL,
+    "object_key" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "index_s3_deletion_tasks_by_bucket_and_object_key" ON "s3_deletion_tasks" ("bucket", "object_key");
+
+CREATE TABLE "passkeys" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "encrypted_name" BYTEA NOT NULL,
+    "name_encryption_user_master_key_id" UUID NOT NULL,
+    "credential_id" BYTEA NOT NULL,
+    "cred_data" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    "last_used_at" TIMESTAMPTZ (6),
+    "revoked_at" TIMESTAMPTZ (6),
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_passkeys_by_user_id" ON "passkeys" ("user_id");
+
+CREATE INDEX "index_passkeys_by_name_encryption_user_master_key_id" ON "passkeys" (
+    "name_encryption_user_master_key_id"
+);
+
+CREATE UNIQUE INDEX "index_passkeys_by_credential_id" ON "passkeys" ("credential_id");
+
+CREATE TABLE "s3_upload_tasks" (
+    "id" UUID NOT NULL,
+    "bucket" TEXT NOT NULL,
+    "object_key" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "index_s3_upload_tasks_by_bucket_and_object_key" ON "s3_upload_tasks" ("bucket", "object_key");
 
 CREATE TABLE "node_revisions" (
     "id" UUID NOT NULL,
@@ -166,6 +119,94 @@ CREATE TABLE "contents" (
 
 CREATE INDEX "index_contents_by_node_id" ON "contents" ("node_id");
 
+CREATE TABLE "vault_keys" (
+    "id" UUID NOT NULL,
+    "vault_id" UUID NOT NULL,
+    "vault_name" BYTEA NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_vault_keys_by_vault_id" ON "vault_keys" ("vault_id");
+
+CREATE TABLE "metadata" (
+    "id" UUID NOT NULL,
+    "node_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_metadata_by_node_id" ON "metadata" ("node_id");
+
+CREATE TABLE "vaults" (
+    "id" UUID NOT NULL,
+    "owner_user_id" UUID NOT NULL,
+    "current_vault_key_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    "updated_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_vaults_by_owner_user_id" ON "vaults" ("owner_user_id");
+
+CREATE INDEX "index_vaults_by_current_vault_key_id" ON "vaults" ("current_vault_key_id");
+
+CREATE TABLE "users" (
+    "id" UUID NOT NULL,
+    "email" VARCHAR(256) NOT NULL,
+    "name" VARCHAR(256) NOT NULL,
+    "display_name" VARCHAR(256) NOT NULL,
+    "current_user_master_key_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    "updated_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "index_users_by_email" ON "users" ("email");
+
+CREATE UNIQUE INDEX "index_users_by_name" ON "users" ("name");
+
+CREATE INDEX "index_users_by_current_user_master_key_id" ON "users" ("current_user_master_key_id");
+
+CREATE TABLE "content_payloads" (
+    "id" UUID NOT NULL,
+    "content_id" UUID NOT NULL,
+    "vault_key_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_content_payloads_by_content_id" ON "content_payloads" ("content_id");
+
+CREATE INDEX "index_content_payloads_by_vault_key_id" ON "content_payloads" ("vault_key_id");
+
+CREATE TABLE "vault_key_wraps" (
+    "id" UUID NOT NULL,
+    "vault_key_id" UUID NOT NULL,
+    "wrapper_user_master_key_id" UUID NOT NULL,
+    "key_wrap" BYTEA NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_vault_key_wraps_by_vault_key_id" ON "vault_key_wraps" ("vault_key_id");
+
+CREATE INDEX "index_vault_key_wraps_by_wrapper_user_master_key_id" ON "vault_key_wraps" ("wrapper_user_master_key_id");
+
+CREATE TABLE "user_master_key_wraps" (
+    "id" UUID NOT NULL,
+    "user_master_key_id" UUID NOT NULL,
+    "wrapper_passkey_id" UUID NOT NULL,
+    "key_wrap" BYTEA NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL,
+    "revoked_at" TIMESTAMPTZ (6),
+    PRIMARY KEY ("id")
+);
+
+CREATE INDEX "index_user_master_key_wraps_by_user_master_key_id" ON "user_master_key_wraps" ("user_master_key_id");
+
+CREATE INDEX "index_user_master_key_wraps_by_wrapper_passkey_id" ON "user_master_key_wraps" ("wrapper_passkey_id");
+
 CREATE TABLE "nodes" (
     "id" UUID NOT NULL,
     "vault_id" UUID NOT NULL,
@@ -179,27 +220,6 @@ CREATE TABLE "nodes" (
 CREATE INDEX "index_nodes_by_vault_id" ON "nodes" ("vault_id");
 
 CREATE INDEX "index_nodes_by_parent_id" ON "nodes" ("parent_id");
-
-CREATE TABLE "passkeys" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "encrypted_name" BYTEA NOT NULL,
-    "name_encryption_user_master_key_id" UUID NOT NULL,
-    "credential_id" BYTEA NOT NULL,
-    "cred_data" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ (6) NOT NULL,
-    "last_used_at" TIMESTAMPTZ (6),
-    "revoked_at" TIMESTAMPTZ (6),
-    PRIMARY KEY ("id")
-);
-
-CREATE INDEX "index_passkeys_by_user_id" ON "passkeys" ("user_id");
-
-CREATE INDEX "index_passkeys_by_name_encryption_user_master_key_id" ON "passkeys" (
-    "name_encryption_user_master_key_id"
-);
-
-CREATE UNIQUE INDEX "index_passkeys_by_credential_id" ON "passkeys" ("credential_id");
 
 --  contraints
 ALTER TABLE "users"

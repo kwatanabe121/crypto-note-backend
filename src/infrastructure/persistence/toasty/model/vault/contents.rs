@@ -1,6 +1,8 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::vault::content_payloads::ContentPayloadsRecord;
+use crate::infrastructure::persistence::toasty::model::vault::{
+    content_payloads::ContentPayloadsRecord, node_revisions::NodeRevisionsRecord,
+};
 
 #[derive(Debug, Clone, toasty::Model)]
 #[table = "contents"]
@@ -18,4 +20,7 @@ pub struct ContentsRecord {
     // relations
     #[has_many(pair = content)]
     pub paylods: toasty::Deferred<Vec<ContentPayloadsRecord>>,
+
+    #[has_many(pair = content)]
+    pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
 }

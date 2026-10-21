@@ -1,15 +1,21 @@
 use async_trait::async_trait;
+use aws_sdk_s3::primitives::ByteStream;
 use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::model::{
-        vault::{
-            content_payloads::ContentPayloadsRecord, contents::ContentsRecord,
-            metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
-            node_revisions::NodeRevisionsRecord, nodes::NodesRecord,
+    infrastructure::persistence::{
+        s3_client_service::S3ClientServiceInterface,
+        s3_constants::CONTENT_PAYLOAD_BUCKET,
+        toasty::model::{
+            vault::{
+                content_payloads::ContentPayloadsRecord, contents::ContentsRecord,
+                metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
+                node_revisions::NodeRevisionsRecord, nodes::NodesRecord,
+                s3_deletion_tasks::S3DeletionTasksRecord, s3_upload_tasks::S3UploadTasksRecord,
+            },
+            view::latest_node_revisions::LatestNodeRevisionsRecord,
         },
-        view::latest_node_revisions::LatestNodeRevisionsRecord,
     },
     usecase::{
         error::{DbError, Result, UsecaseError, ValidationError},
@@ -23,24 +29,70 @@ use crate::{
     },
 };
 
-pub struct ToastyNodeRepository<'a, E: Executor> {
+pub struct ToastyNodeRepository<'a, E: Executor, S: S3ClientServiceInterface> {
     executor: &'a mut E,
+    s3_client: S,
 }
 
-impl<'a, E: Executor> ToastyNodeRepository<'a, E> {
-    pub fn new(executor: &'a mut E) -> Self {
-        Self { executor }
+impl<'a, E: Executor, S: S3ClientServiceInterface> ToastyNodeRepository<'a, E, S> {
+    pub fn new(executor: &'a mut E, s3_client: S) -> Self {
+        Self {
+            executor,
+            s3_client,
+        }
     }
 }
 
 #[async_trait]
-impl<'a, E: Executor> NodeRepository for ToastyNodeRepository<'a, E> {
+impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
+    for ToastyNodeRepository<'a, E, S>
+{
+    async fn get_latest_node_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision> {
+        let latest_node_revision_record =
+            LatestNodeRevisionsRecord::get_by_node_id(self.executor, node_id)
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(latest_node_revision_record.try_into()?)
+    }
+
+    async fn issue_content_payload_id(&mut self) -> Result<Uuid> {
+        let content_payload_id = Uuid::now_v7();
+
+        let _ = toasty::create!(S3UploadTasksRecord {
+            bucket: CONTENT_PAYLOAD_BUCKET,
+            object_key: content_payload_id.to_string()
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|err| {
+            eprintln!("{err:?}");
+            UsecaseError::Db(DbError::QueryFailed)
+        })?;
+
+        Ok(content_payload_id)
+    }
+}
+
+#[async_trait]
+impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
+    for ToastyNodeRepository<'a, Transaction<'tx>, S>
+{
     async fn create_node(
         &mut self,
         vault_id: Uuid,
         kind: NodeKind,
         parent_id: Option<Uuid>,
     ) -> Result<Node> {
+        // 保管庫をロックする
+        self.lock_vault_record(vault_id).await?;
+
+        // 親ノードのロックを取得する
+        if let Some(parent_id) = parent_id {
+            self.validate_parent_node(parent_id, vault_id).await?;
+            self.lock_node_record(parent_id).await?;
+        }
+
         let node_record = toasty::create!(NodesRecord {
             vault_id,
             kind: kind.to_string(),
@@ -53,19 +105,26 @@ impl<'a, E: Executor> NodeRepository for ToastyNodeRepository<'a, E> {
         Ok(node_record.into())
     }
 
-    async fn get_latest_node_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision> {
-        let latest_node_revision_record =
-            LatestNodeRevisionsRecord::get_by_node_id(self.executor, node_id)
-                .await
-                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-
-        Ok(latest_node_revision_record.try_into()?)
-    }
-}
-
-#[async_trait]
-impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transaction<'tx>> {
     async fn update_node(&mut self, node_id: Uuid, parent_id: Option<Uuid>) -> Result<()> {
+        let node_record = NodesRecord::get_by_id(self.executor, node_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // 保管庫をロック
+        self.lock_vault_record(node_record.vault_id).await?;
+
+        // 自分、現在/移動先の親のロックも取得
+        self.lock_node_record(node_id).await?;
+        if let Some(parent_id) = node_record.parent_id {
+            self.validate_parent_node(parent_id, node_record.vault_id)
+                .await?;
+            self.lock_node_record(parent_id).await?;
+        }
+        if let Some(parent_id) = parent_id {
+            self.lock_node_record(parent_id).await?;
+        }
+
+        // ロック後にノードを再取得
         let mut node_record = NodesRecord::get_by_id(self.executor, node_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
@@ -89,6 +148,10 @@ impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transacti
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        // 保管庫のロックを取得
+        self.lock_vault_record(node_record.vault_id).await?;
+
+        // 再帰的にノードを削除
         self.delete_node_record_rec(node_record).await?;
 
         Ok(())
@@ -99,11 +162,14 @@ impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transacti
         node_id: Uuid,
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
-        content: Option<Vec<ByteArray>>,
+        content: Option<(Uuid, ByteArray)>,
     ) -> Result<LatestNodeRevision> {
         if metadata.is_none() && content.is_none() {
             return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
         }
+
+        // ノードのロックを取得 (他タスクによるリビジョンの追加/削除も防ぐ)
+        self.lock_node_record(node_id).await?;
 
         let latest_revision = LatestNodeRevisionsRecord::filter_by_node_id(node_id)
             .first()
@@ -123,8 +189,11 @@ impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transacti
         };
 
         // コンテンツの登録
-        let content_id = if let Some(chunks) = content {
-            Some(self.create_content(node_id, vault_key_id, chunks).await?)
+        let content_id = if let Some((content_payload_id, payload)) = content {
+            Some(
+                self.create_content(node_id, vault_key_id, content_payload_id, payload)
+                    .await?,
+            )
         } else {
             if let Some(latest_revision) = &latest_revision {
                 latest_revision.content_id
@@ -154,55 +223,51 @@ impl<'a, 'tx> TransactionalNodeRepository for ToastyNodeRepository<'a, Transacti
     }
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+        // ノードのロックを取得 (他タスクによるリビジョンの追加/削除も防ぐ)
+        self.lock_node_record(node_id).await?;
+
         let revision_record =
             NodeRevisionsRecord::filter_by_node_id_and_serial_number(node_id, serial_number)
                 .include(NodeRevisionsRecord::fields().metadata().payloads())
                 .include(NodeRevisionsRecord::fields().content().paylods())
+                .include(NodeRevisionsRecord::fields().content().revisions())
                 .get(self.executor)
                 .await
                 .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        // メタデータの削除
-        for metadata_payload_record in revision_record.metadata.get().payloads.get().to_vec() {
-            metadata_payload_record
-                .delete()
-                .exec(self.executor)
-                .await
-                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        // コンテンツの削除
+        if let Some(content_record) = revision_record.content.get().clone() {
+            // content_recordを参照しているリビジョンがほかに存在しない場合のみS3のデータを削除
+            if content_record.revisions.get().len() == 1 {
+                for content_payload_record in content_record.paylods.get().to_vec() {
+                    let _ = toasty::create!(S3DeletionTasksRecord {
+                        bucket: CONTENT_PAYLOAD_BUCKET,
+                        object_key: content_payload_record.id.to_string()
+                    })
+                    .exec(self.executor)
+                    .await
+                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+                }
+            }
         }
+
         revision_record
-            .metadata
-            .get()
-            .clone()
             .delete()
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        // コンテンツの削除
-        if let Some(content_record) = revision_record.content.get().clone() {
-            for content_payload_record in content_record.paylods.get().to_vec() {
-                content_payload_record
-                    .delete()
-                    .exec(self.executor)
-                    .await
-                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-            }
-            content_record
-                .delete()
-                .exec(self.executor)
-                .await
-                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-        }
-
         Ok(())
     }
 }
 
-impl<'a, 'tx> ToastyNodeRepository<'a, Transaction<'tx>> {
+impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Transaction<'tx>, S> {
     // nodesレコード削除時にtoastyが勝手に子ノードのparent_idにNoneを入れて
     // 外部キー制約を守ろうとするので、明示的に子ノードも削除する必要がある
     async fn delete_node_record_rec(&mut self, node_record: NodesRecord) -> Result<()> {
+        // ノードのロックを取得
+        self.lock_node_record(node_record.id).await?;
+
         let children = node_record
             .children()
             .exec(self.executor)
@@ -212,6 +277,19 @@ impl<'a, 'tx> ToastyNodeRepository<'a, Transaction<'tx>> {
             Box::pin(self.delete_node_record_rec(child)).await?;
         }
 
+        // 紐づくリビジョンの削除
+        let revision_records = node_record
+            .revisions()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        for revision_record in revision_records {
+            self.delete_revision(revision_record.node_id, revision_record.serial_number)
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        }
+
+        // ノードの削除
         node_record
             .delete()
             .exec(self.executor)
@@ -247,26 +325,89 @@ impl<'a, 'tx> ToastyNodeRepository<'a, Transaction<'tx>> {
         &mut self,
         node_id: Uuid,
         vault_key_id: Uuid,
-        chunks: Vec<ByteArray>,
+        content_payload_id: Uuid,
+        payload: ByteArray,
     ) -> Result<Uuid> {
-        let num_of_chunks =
-            u64::try_from(chunks.len()).map_err(|_| UsecaseError::InternalServerError)?;
+        // s3へのアップロード
+        let key = content_payload_id.to_string();
+        let upload_task = S3UploadTasksRecord::get_by_bucket_and_object_key(
+            self.executor,
+            CONTENT_PAYLOAD_BUCKET,
+            &key,
+        )
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        self.s3_client
+            .put(CONTENT_PAYLOAD_BUCKET, &key, ByteStream::from(payload))
+            .await?;
+        upload_task
+            .delete()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        // DB登録
         let content_record = toasty::create!(ContentsRecord { node_id })
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
         let _content_payload_record = toasty::create!(ContentPayloadsRecord {
+            id: content_payload_id,
             content_id: content_record.id,
             vault_key_id,
-            num_of_chunks
         })
         .exec(self.executor)
         .await
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        // TODO: s3へのアップロード処理
-
         Ok(content_record.id)
+    }
+
+    async fn lock_node_record(&mut self, node_id: Uuid) -> Result<()> {
+        let rows = toasty::sql::query("SELECT id FROM \"nodes\" WHERE id = $1 FOR UPDATE")
+            .bind(node_id)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if rows.len() == 0 {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        }
+
+        Ok(())
+    }
+
+    async fn lock_vault_record(&mut self, vault_id: Uuid) -> Result<()> {
+        let rows = toasty::sql::query("SELECT id FROM \"vaults\" WHERE id = $1 FOR UPDATE")
+            .bind(vault_id)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if rows.len() == 0 {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        }
+
+        Ok(())
+    }
+
+    async fn validate_parent_node(&mut self, parent_id: Uuid, vault_id: Uuid) -> Result<()> {
+        // 親ノードのチェック
+        let parent_node = NodesRecord::get_by_id(self.executor, parent_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if parent_node.vault_id != vault_id {
+            return Err(UsecaseError::Validation(
+                ValidationError::ParentNodeIsNotInSameVault,
+            ));
+        }
+        if parent_node.kind != NodeKind::Directory.to_string() {
+            return Err(UsecaseError::Validation(
+                ValidationError::ParentNodeIsNotDirectory,
+            ));
+        }
+
+        Ok(())
     }
 }

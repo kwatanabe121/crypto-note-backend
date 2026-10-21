@@ -40,6 +40,8 @@ pub enum ValidationError {
     UserAlreadyExists,
     InvalidRequestParameter,
     NoMetadata,
+    ParentNodeIsNotInSameVault,
+    ParentNodeIsNotDirectory,
 }
 
 #[derive(Debug, PartialEq)]
@@ -114,6 +116,12 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::NoMetadata => {
                     (StatusCode::BAD_REQUEST, "no metadata").into_response()
+                }
+                ValidationError::ParentNodeIsNotInSameVault => {
+                    (StatusCode::BAD_REQUEST, "parent node is not in same vault").into_response()
+                }
+                ValidationError::ParentNodeIsNotDirectory => {
+                    (StatusCode::BAD_REQUEST, "parent node is not directory").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {
