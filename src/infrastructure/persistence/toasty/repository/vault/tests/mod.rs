@@ -208,7 +208,7 @@ pub async fn seed_node_structure(
         node.content_id, node.node_id, TEST_DATE
     );
     let insert_content_payload_sql = format!(
-        "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"num_of_chunks\", \"created_at\") VALUES ('{}', '{}', '{}', 1, '{}');",
+        "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"created_at\") VALUES ('{}', '{}', '{}', '{}');",
         node.content_payload_id, node.content_id, TEST_VAULT_KEY_ID, TEST_DATE
     );
     let insert_metadata_sql = format!(
