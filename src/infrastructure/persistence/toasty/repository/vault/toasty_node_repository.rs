@@ -116,11 +116,11 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         // 自分、現在/移動先の親のロックも取得
         self.lock_node_record(node_id).await?;
         if let Some(parent_id) = node_record.parent_id {
-            self.validate_parent_node(parent_id, node_record.vault_id)
-                .await?;
             self.lock_node_record(parent_id).await?;
         }
         if let Some(parent_id) = parent_id {
+            self.validate_parent_node(parent_id, node_record.vault_id)
+                .await?;
             self.lock_node_record(parent_id).await?;
         }
 
@@ -168,9 +168,15 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
         }
 
-        // ノードのロックを取得 (他タスクによるリビジョンの追加/削除も防ぐ)
+        let node_record = NodesRecord::get_by_id(self.executor, node_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // 保管庫とノードのロックを取得
+        self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;
 
+        // ノードの情報を取得
         let latest_revision = LatestNodeRevisionsRecord::filter_by_node_id(node_id)
             .first()
             .exec(self.executor)
@@ -223,7 +229,12 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
     }
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
-        // ノードのロックを取得 (他タスクによるリビジョンの追加/削除も防ぐ)
+        let node_record = NodesRecord::get_by_id(self.executor, node_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // 保管庫とノードのロックを取得
+        self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;
 
         let revision_record =
