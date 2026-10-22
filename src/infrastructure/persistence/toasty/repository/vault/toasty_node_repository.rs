@@ -295,6 +295,20 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        // リビジョンがもう存在しない場合はノードも削除
+        let node_record = NodesRecord::filter_by_id(node_id)
+            .include(NodesRecord::fields().revisions())
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        if node_record.revisions.get().len() == 0 {
+            node_record
+                .delete()
+                .exec(self.executor)
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        }
+
         Ok(())
     }
 }

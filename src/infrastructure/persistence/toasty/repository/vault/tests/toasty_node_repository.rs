@@ -976,65 +976,103 @@ fn delete_revision() {
         }
 
         // 削除確認
-        let new_revisions = join_all((0..3).map(async |i: i64| {
-            test_db
+        for i in 0i64..3 {
+            let new_revision = test_db
                 .query_opt(
                     "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
                     &[&node_id, &i],
                 )
                 .await
-                .unwrap()
-        }))
-        .await;
-        assert!(new_revisions[0].is_none());
-        assert!(new_revisions[1].is_some());
-        assert_eq!(
-            new_revisions[1]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("metadata_id"),
-            revisions[1].get::<&str, Uuid>("metadata_id")
-        );
-        assert_eq!(
-            new_revisions[1]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("content_id"),
-            revisions[1].get::<&str, Uuid>("content_id")
-        );
-        assert!(new_revisions[2].is_some());
-        assert_eq!(
-            new_revisions[2]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("metadata_id"),
-            revisions[2].get::<&str, Uuid>("metadata_id")
-        );
-        assert_eq!(
-            new_revisions[2]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("content_id"),
-            revisions[2].get::<&str, Uuid>("content_id")
-        );
+                .unwrap();
 
-        let first_metadata = test_db
-            .query_opt(
-                "SELECT * FROM \"metadata\" WHERE id = $1",
-                &[&metadata_ids[0]],
-            )
-            .await
-            .unwrap();
-        assert!(first_metadata.is_none());
+            let i = usize::try_from(i).unwrap();
+            if i == 0 {
+                assert!(new_revision.is_none());
+            } else {
+                assert!(new_revision.is_some());
+                assert_eq!(
+                    new_revision
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("metadata_id"),
+                    revisions[i].get::<&str, Uuid>("metadata_id")
+                );
+                assert_eq!(
+                    new_revision
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("content_id"),
+                    revisions[i].get::<&str, Uuid>("content_id")
+                );
+            }
 
-        let first_content = test_db
-            .query_opt(
-                "SELECT * FROM \"contents\" WHERE id = $1",
-                &[&content_ids[0]],
-            )
-            .await
-            .unwrap();
-        assert!(first_content.is_some());
+            let new_metadata = test_db
+                .query_opt(
+                    "SELECT * FROM \"metadata\" WHERE id = $1",
+                    &[&metadata_ids[i]],
+                )
+                .await
+                .unwrap();
+            if i == 0 {
+                assert!(new_metadata.is_none());
+            } else {
+                assert!(new_metadata.is_some());
+            }
+
+            let new_content = test_db
+                .query_opt(
+                    "SELECT * FROM \"contents\" WHERE id = $1",
+                    &[&content_ids[i]],
+                )
+                .await
+                .unwrap();
+            assert!(new_content.is_some());
+
+            let metadata_payload_id = metadata_payloads[i].get::<&str, Uuid>("id");
+            let new_metadata_payload = test_db
+                .query_opt(
+                    "SELECT * FROM \"metadata_payloads\" WHERE id = $1",
+                    &[&metadata_payload_id],
+                )
+                .await
+                .unwrap();
+            if i == 0 {
+                assert!(new_metadata_payload.is_none());
+            } else {
+                assert!(new_metadata_payload.is_some());
+                assert_eq!(
+                    new_metadata_payload
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("vault_key_id"),
+                    metadata_payloads[i].get::<&str, Uuid>("vault_key_id")
+                );
+                assert_eq!(
+                    new_metadata_payload
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Vec<u8>>("payload"),
+                    metadata_payloads[i].get::<&str, Vec<u8>>("payload")
+                );
+            }
+
+            let content_payload_id = content_payloads[i].get::<&str, Uuid>("id");
+            let new_content_payload = test_db
+                .query_opt(
+                    "SELECT * FROM \"content_payloads\" WHERE id = $1",
+                    &[&content_payload_id],
+                )
+                .await
+                .unwrap();
+            assert!(new_content_payload.is_some());
+            assert_eq!(
+                new_content_payload
+                    .clone()
+                    .unwrap()
+                    .get::<&str, Uuid>("vault_key_id"),
+                content_payloads[i].get::<&str, Uuid>("vault_key_id")
+            );
+        }
 
         let s3_deletion_task = test_db
             .query_opt(
@@ -1058,51 +1096,111 @@ fn delete_revision() {
         }
 
         // 削除確認2
-        let new_revisions = join_all((0..3).map(async |i: i64| {
-            test_db
+        for i in 0i64..2 {
+            let new_revision = test_db
                 .query_opt(
                     "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
                     &[&node_id, &i],
                 )
                 .await
-                .unwrap()
-        }))
-        .await;
-        assert!(new_revisions[0].is_none());
-        assert!(new_revisions[1].is_none());
-        assert!(new_revisions[2].is_some());
-        assert_eq!(
-            new_revisions[2]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("metadata_id"),
-            revisions[2].get::<&str, Uuid>("metadata_id")
-        );
-        assert_eq!(
-            new_revisions[2]
-                .as_ref()
-                .unwrap()
-                .get::<&str, Uuid>("content_id"),
-            revisions[2].get::<&str, Uuid>("content_id")
-        );
+                .unwrap();
 
-        let second_metadata = test_db
-            .query_opt(
-                "SELECT * FROM \"metadata\" WHERE id = $1",
-                &[&metadata_ids[1]],
-            )
-            .await
-            .unwrap();
-        assert!(second_metadata.is_some());
+            let i = usize::try_from(i).unwrap();
+            if i == 0 || i == 1 {
+                assert!(new_revision.is_none());
+            } else {
+                assert!(new_revision.is_some());
+                assert_eq!(
+                    new_revision
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("metadata_id"),
+                    revisions[i].get::<&str, Uuid>("metadata_id")
+                );
+                assert_eq!(
+                    new_revision
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("content_id"),
+                    revisions[i].get::<&str, Uuid>("content_id")
+                );
+            }
 
-        let second_content = test_db
-            .query_opt(
-                "SELECT * FROM \"contents\" WHERE id = $1",
-                &[&content_ids[1]],
-            )
-            .await
-            .unwrap();
-        assert!(second_content.is_none());
+            let new_metadata = test_db
+                .query_opt(
+                    "SELECT * FROM \"metadata\" WHERE id = $1",
+                    &[&metadata_ids[i]],
+                )
+                .await
+                .unwrap();
+            if i == 0 {
+                assert!(new_metadata.is_none());
+            } else {
+                assert!(new_metadata.is_some());
+            }
+
+            let new_content = test_db
+                .query_opt(
+                    "SELECT * FROM \"contents\" WHERE id = $1",
+                    &[&content_ids[i]],
+                )
+                .await
+                .unwrap();
+            if i == 0 || i == 1 {
+                assert!(new_content.is_none());
+            } else {
+                assert!(new_content.is_some());
+            }
+
+            let metadata_payload_id = metadata_payloads[i].get::<&str, Uuid>("id");
+            let new_metadata_payload = test_db
+                .query_opt(
+                    "SELECT * FROM \"metadata_payloads\" WHERE id = $1",
+                    &[&metadata_payload_id],
+                )
+                .await
+                .unwrap();
+            if i == 0 {
+                assert!(new_metadata_payload.is_none());
+            } else {
+                assert!(new_metadata_payload.is_some());
+                assert_eq!(
+                    new_metadata_payload
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("vault_key_id"),
+                    metadata_payloads[i].get::<&str, Uuid>("vault_key_id")
+                );
+                assert_eq!(
+                    new_metadata_payload
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Vec<u8>>("payload"),
+                    metadata_payloads[i].get::<&str, Vec<u8>>("payload")
+                );
+            }
+
+            let content_payload_id = content_payloads[i].get::<&str, Uuid>("id");
+            let new_content_payload = test_db
+                .query_opt(
+                    "SELECT * FROM \"content_payloads\" WHERE id = $1",
+                    &[&content_payload_id],
+                )
+                .await
+                .unwrap();
+            if i == 0 || i == 1 {
+                assert!(new_content_payload.is_none());
+            } else {
+                assert!(new_content_payload.is_some());
+                assert_eq!(
+                    new_content_payload
+                        .clone()
+                        .unwrap()
+                        .get::<&str, Uuid>("vault_key_id"),
+                    content_payloads[i].get::<&str, Uuid>("vault_key_id")
+                );
+            }
+        }
 
         let s3_deletion_task = test_db
             .query_opt(
@@ -1119,5 +1217,47 @@ fn delete_revision() {
             content_payloads[0].get::<&str, Uuid>("id"),
             content_payloads[1].get::<&str, Uuid>("id")
         );
+
+        // 削除実行3
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            repository.delete_revision(node_id, 2).await.unwrap();
+            tx.commit().await.unwrap();
+        }
+        let node_record = test_db
+            .query_opt("SELECT * FROM \"nodes\" WHERE id = $1", &[&node_id])
+            .await
+            .unwrap();
+        assert!(node_record.is_none());
+        for i in 0i64..2 {
+            let revision_record = test_db
+                .query_opt(
+                    "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
+                    &[&node_id, &i],
+                )
+                .await
+                .unwrap();
+            assert!(revision_record.is_none());
+
+            let content = test_db
+                .query_opt(
+                    "SELECT * FROM \"contents\" WHERE id = $1",
+                    &[&(content_ids[usize::try_from(i).unwrap()])],
+                )
+                .await
+                .unwrap();
+            assert!(content.is_none());
+
+            let metadata = test_db
+                .query_opt(
+                    "SELECT * FROM \"metadata\" WHERE id = $1",
+                    &[&(metadata_ids[usize::try_from(i).unwrap()])],
+                )
+                .await
+                .unwrap();
+            assert!(metadata.is_none());
+        }
     });
 }
