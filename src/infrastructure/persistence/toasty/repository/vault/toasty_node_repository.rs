@@ -240,11 +240,22 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         let revision_record =
             NodeRevisionsRecord::filter_by_node_id_and_serial_number(node_id, serial_number)
                 .include(NodeRevisionsRecord::fields().metadata().payloads())
+                .include(NodeRevisionsRecord::fields().metadata().revisions())
                 .include(NodeRevisionsRecord::fields().content().paylods())
                 .include(NodeRevisionsRecord::fields().content().revisions())
                 .get(self.executor)
                 .await
                 .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // メタデータの削除
+        let metadata_record = revision_record.metadata.get().clone();
+        if metadata_record.revisions.get().len() == 1 {
+            metadata_record
+                .delete()
+                .exec(self.executor)
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        }
 
         // コンテンツの削除
         if let Some(content_record) = revision_record.content.get().clone() {
@@ -259,6 +270,11 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
                     .await
                     .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
                 }
+                content_record
+                    .delete()
+                    .exec(self.executor)
+                    .await
+                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
             }
         }
 

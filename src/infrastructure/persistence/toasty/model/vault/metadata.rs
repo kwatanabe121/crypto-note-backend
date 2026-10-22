@@ -1,6 +1,8 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::vault::metadata_payloads::MetadataPayloadsRecord;
+use crate::infrastructure::persistence::toasty::model::vault::{
+    metadata_payloads::MetadataPayloadsRecord, node_revisions::NodeRevisionsRecord,
+};
 
 #[derive(Debug, Clone, toasty::Model)]
 #[table = "metadata"]
@@ -18,4 +20,7 @@ pub struct MetadataRecord {
     // relations
     #[has_many(pair = metadata)]
     pub payloads: toasty::Deferred<Vec<MetadataPayloadsRecord>>,
+
+    #[has_many(pair = metadata)]
+    pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
 }

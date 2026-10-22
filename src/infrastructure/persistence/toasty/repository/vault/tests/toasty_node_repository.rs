@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use futures::future::join_all;
 use uuid::Uuid;
 
 use crate::{
@@ -746,5 +747,349 @@ fn add_new_revision_validation() {
                 .is_err_and(|err| err == UsecaseError::Validation(ValidationError::NoMetadata));
             assert!(is_no_metadata_error);
         }
+
+        // コンテンツペイロードID未発行
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let node = repository
+                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .await
+                .unwrap();
+            let is_query_failed = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    Some(b"metadata".to_vec()),
+                    Some((Uuid::now_v7(), b"content".to_vec())),
+                )
+                .await
+                .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+            assert!(is_query_failed);
+        }
+    });
+}
+
+#[test]
+fn s3_upload_failed() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        let mut repository = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        );
+        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+        {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client
+                .expect_put()
+                .returning(|_, _, _| Err(UsecaseError::InternalServerError));
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let node = repository
+                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .await
+                .unwrap();
+            let is_internal_server_error = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    Some(b"metadata".to_vec()),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
+                .await
+                .is_err_and(|err| err == UsecaseError::InternalServerError);
+            assert!(is_internal_server_error);
+            tx.rollback().await.unwrap();
+        }
+
+        let s3_upload_task_record = test_db
+            .query_opt(
+                "SELECT * FROM \"s3_upload_tasks\" WHERE bucket = $1 AND object_key = $2",
+                &[&CONTENT_PAYLOAD_BUCKET, &content_payload_id.to_string()],
+            )
+            .await
+            .unwrap();
+        assert!(s3_upload_task_record.is_some());
+    });
+}
+
+#[test]
+fn delete_revision() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        // ノードとリビジョンの作成
+        let mut repository = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        );
+        let content_payload_id_0 = repository.issue_content_payload_id().await.unwrap();
+        let content_payload_id_1 = repository.issue_content_payload_id().await.unwrap();
+        let node_id = {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let node = repository
+                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .await
+                .unwrap();
+            let _ = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    Some(b"metadata".to_vec()),
+                    Some((content_payload_id_0, b"content".to_vec())),
+                )
+                .await
+                .unwrap();
+            let _ = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    Some(b"metadata_mod".to_vec()),
+                    None,
+                )
+                .await
+                .unwrap();
+            let _ = repository
+                .add_new_revision(
+                    node.id,
+                    TEST_VAULT_KEY_ID,
+                    None,
+                    Some((content_payload_id_1, b"content_mod".to_vec())),
+                )
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+
+            node.id
+        };
+
+        // 存在確認
+        let revisions = join_all((0..3).map(async |i: i64| {
+            test_db
+                .query_one(
+                    "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
+                    &[&node_id, &i],
+                )
+                .await
+                .unwrap()
+        }))
+        .await;
+        for revision in &revisions {
+            assert_eq!(revision.get::<&str, Uuid>("node_id"), node_id);
+        }
+        let metadata_ids = revisions
+            .iter()
+            .map(|revision| revision.get::<&str, Uuid>("metadata_id"))
+            .collect::<Vec<Uuid>>();
+        assert!(metadata_ids[0] != metadata_ids[1]);
+        assert_eq!(metadata_ids[1], metadata_ids[2]);
+        let content_ids = revisions
+            .iter()
+            .map(|revision| revision.get::<&str, Uuid>("content_id"))
+            .collect::<Vec<Uuid>>();
+        assert_eq!(content_ids[0], content_ids[1]);
+        assert!(content_ids[1] != content_ids[2]);
+        let metadata_payloads = join_all(metadata_ids.iter().map(async |metadata_id| {
+            test_db
+                .query_one(
+                    "SELECT * FROM \"metadata_payloads\" WHERE metadata_id = $1",
+                    &[&metadata_id],
+                )
+                .await
+                .unwrap()
+        }))
+        .await;
+        for (i, metadata_payload) in metadata_payloads.iter().enumerate() {
+            assert_eq!(
+                metadata_payload.get::<&str, Uuid>("vault_key_id"),
+                TEST_VAULT_KEY_ID
+            );
+            let payload = if i == 0 {
+                b"metadata".to_vec()
+            } else {
+                b"metadata_mod".to_vec()
+            };
+            assert_eq!(metadata_payload.get::<&str, Vec<u8>>("payload"), payload);
+        }
+        let content_payloads = join_all(content_ids.iter().map(async |content_id| {
+            test_db
+                .query_one(
+                    "SELECT * FROM \"content_payloads\" WHERE content_id = $1",
+                    &[&content_id],
+                )
+                .await
+                .unwrap()
+        }))
+        .await;
+        for content_payload in &content_payloads {
+            assert_eq!(
+                content_payload.get::<&str, Uuid>("vault_key_id"),
+                TEST_VAULT_KEY_ID
+            );
+        }
+
+        // 削除実行
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            repository.delete_revision(node_id, 0).await.unwrap();
+            tx.commit().await.unwrap();
+        }
+
+        // 削除確認
+        let new_revisions = join_all((0..3).map(async |i: i64| {
+            test_db
+                .query_opt(
+                    "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
+                    &[&node_id, &i],
+                )
+                .await
+                .unwrap()
+        }))
+        .await;
+        assert!(new_revisions[0].is_none());
+        assert!(new_revisions[1].is_some());
+        assert_eq!(
+            new_revisions[1]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("metadata_id"),
+            revisions[1].get::<&str, Uuid>("metadata_id")
+        );
+        assert_eq!(
+            new_revisions[1]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("content_id"),
+            revisions[1].get::<&str, Uuid>("content_id")
+        );
+        assert!(new_revisions[2].is_some());
+        assert_eq!(
+            new_revisions[2]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("metadata_id"),
+            revisions[2].get::<&str, Uuid>("metadata_id")
+        );
+        assert_eq!(
+            new_revisions[2]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("content_id"),
+            revisions[2].get::<&str, Uuid>("content_id")
+        );
+
+        let first_metadata = test_db
+            .query_opt(
+                "SELECT * FROM \"metadata\" WHERE id = $1",
+                &[&metadata_ids[0]],
+            )
+            .await
+            .unwrap();
+        assert!(first_metadata.is_none());
+
+        let first_content = test_db
+            .query_opt(
+                "SELECT * FROM \"contents\" WHERE id = $1",
+                &[&content_ids[0]],
+            )
+            .await
+            .unwrap();
+        assert!(first_content.is_some());
+
+        let s3_deletion_task = test_db
+            .query_opt(
+                "SELECT * FROM \"s3_deletion_tasks\" WHERE bucket = $1 AND object_key = $2",
+                &[
+                    &CONTENT_PAYLOAD_BUCKET,
+                    &content_payloads[0].get::<&str, Uuid>("id").to_string(),
+                ],
+            )
+            .await
+            .unwrap();
+        assert!(s3_deletion_task.is_none());
+
+        // 削除実行2
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            repository.delete_revision(node_id, 1).await.unwrap();
+            tx.commit().await.unwrap();
+        }
+
+        // 削除確認2
+        let new_revisions = join_all((0..3).map(async |i: i64| {
+            test_db
+                .query_opt(
+                    "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
+                    &[&node_id, &i],
+                )
+                .await
+                .unwrap()
+        }))
+        .await;
+        assert!(new_revisions[0].is_none());
+        assert!(new_revisions[1].is_none());
+        assert!(new_revisions[2].is_some());
+        assert_eq!(
+            new_revisions[2]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("metadata_id"),
+            revisions[2].get::<&str, Uuid>("metadata_id")
+        );
+        assert_eq!(
+            new_revisions[2]
+                .as_ref()
+                .unwrap()
+                .get::<&str, Uuid>("content_id"),
+            revisions[2].get::<&str, Uuid>("content_id")
+        );
+
+        let second_metadata = test_db
+            .query_opt(
+                "SELECT * FROM \"metadata\" WHERE id = $1",
+                &[&metadata_ids[1]],
+            )
+            .await
+            .unwrap();
+        assert!(second_metadata.is_some());
+
+        let second_content = test_db
+            .query_opt(
+                "SELECT * FROM \"contents\" WHERE id = $1",
+                &[&content_ids[1]],
+            )
+            .await
+            .unwrap();
+        assert!(second_content.is_none());
+
+        let s3_deletion_task = test_db
+            .query_opt(
+                "SELECT * FROM \"s3_deletion_tasks\" WHERE bucket = $1 AND object_key = $2",
+                &[
+                    &CONTENT_PAYLOAD_BUCKET,
+                    &content_payloads[1].get::<&str, Uuid>("id").to_string(),
+                ],
+            )
+            .await
+            .unwrap();
+        assert!(s3_deletion_task.is_some());
+        assert_eq!(
+            content_payloads[0].get::<&str, Uuid>("id"),
+            content_payloads[1].get::<&str, Uuid>("id")
+        );
     });
 }
