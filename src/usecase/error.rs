@@ -42,6 +42,7 @@ pub enum ValidationError {
     NoMetadata,
     ParentNodeIsNotInSameVault,
     ParentNodeIsNotDirectory,
+    VaultKeyIdUnmatched,
 }
 
 #[derive(Debug, PartialEq)]
@@ -122,6 +123,9 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::ParentNodeIsNotDirectory => {
                     (StatusCode::BAD_REQUEST, "parent node is not directory").into_response()
+                }
+                ValidationError::VaultKeyIdUnmatched => {
+                    (StatusCode::BAD_REQUEST, "vault key id unmatched").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

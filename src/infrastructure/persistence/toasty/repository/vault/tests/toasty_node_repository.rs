@@ -768,6 +768,34 @@ fn add_new_revision_validation() {
                 .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
             assert!(is_query_failed);
         }
+
+        // 保管庫鍵不整合
+        let mut repository = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        );
+        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let node = repository
+                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .await
+                .unwrap();
+            let is_vault_key_id_unmatched_error = repository
+                .add_new_revision(
+                    node.id,
+                    Uuid::try_from("11111111-0000-0000-0001-000000000010").unwrap(),
+                    Some(b"metadata".to_vec()),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
+                .await
+                .is_err_and(|err| {
+                    err == UsecaseError::Validation(ValidationError::VaultKeyIdUnmatched)
+                });
+            assert!(is_vault_key_id_unmatched_error);
+        }
     });
 }
 

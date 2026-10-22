@@ -13,6 +13,7 @@ use crate::{
                 metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
                 node_revisions::NodeRevisionsRecord, nodes::NodesRecord,
                 s3_deletion_tasks::S3DeletionTasksRecord, s3_upload_tasks::S3UploadTasksRecord,
+                vaults::VaultsRecord,
             },
             view::latest_node_revisions::LatestNodeRevisionsRecord,
         },
@@ -175,6 +176,16 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         // 保管庫とノードのロックを取得
         self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;
+
+        // 保管庫の鍵チェック
+        let vault_record = VaultsRecord::get_by_id(self.executor, node_record.vault_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        if vault_record.current_vault_key_id != vault_key_id {
+            return Err(UsecaseError::Validation(
+                ValidationError::VaultKeyIdUnmatched,
+            ));
+        }
 
         // ノードの情報を取得
         let latest_revision = LatestNodeRevisionsRecord::filter_by_node_id(node_id)
