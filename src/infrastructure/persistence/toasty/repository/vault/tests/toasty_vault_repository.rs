@@ -268,30 +268,37 @@ fn update_vault_foreign_key_constraint() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
 
-        let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-        let mut repository = ToastyVaultRepository::new(&mut tx);
-
         // owner_user_id
-        let is_query_failed = repository
-            .update_vault(
-                Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
-                Some(Uuid::try_parse("00000000-0000-0000-0000-0000000000aa").unwrap()), // error
-                Some(Uuid::try_parse("11111111-0000-0000-0001-000000000011").unwrap()),
-            )
-            .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
-        assert!(is_query_failed);
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyVaultRepository::new(&mut tx);
+            let is_query_failed = repository
+                .update_vault(
+                    Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
+                    Some(Uuid::try_parse("00000000-0000-0000-0000-0000000000aa").unwrap()), // error
+                    Some(Uuid::try_parse("11111111-0000-0000-0001-000000000011").unwrap()),
+                )
+                .await
+                .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
+            assert!(is_query_failed);
+            tx.rollback().await.unwrap();
+        }
 
         // current_vault_key_id
-        let is_query_failed = repository
-            .update_vault(
-                Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
-                Some(Uuid::try_parse("00000000-0000-0000-0000-000000000001").unwrap()),
-                Some(Uuid::try_parse("11111111-0000-0000-0001-0000000000aa").unwrap()), // error
-            )
-            .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
-        assert!(is_query_failed);
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyVaultRepository::new(&mut tx);
+            repository
+                .update_vault(
+                    Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
+                    Some(Uuid::try_parse("00000000-0000-0000-0000-000000000001").unwrap()),
+                    Some(Uuid::try_parse("11111111-0000-0000-0001-0000000000aa").unwrap()), // error
+                )
+                .await
+                .unwrap();
+            let is_commit_error = tx.commit().await.is_err();
+            assert!(is_commit_error);
+        }
     });
 }
 
