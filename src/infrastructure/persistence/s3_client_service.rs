@@ -18,6 +18,12 @@ pub struct S3ClientService {
     client: aws_sdk_s3::Client,
 }
 
+impl S3ClientService {
+    pub fn new(client: aws_sdk_s3::Client) -> Self {
+        Self { client }
+    }
+}
+
 #[async_trait]
 impl S3ClientServiceInterface for S3ClientService {
     async fn put(&mut self, bucket: &str, key: &str, payload: ByteStream) -> Result<()> {
