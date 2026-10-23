@@ -1,34 +1,40 @@
 use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::vault::{
-    nodes::NodesRecord, vault_keys::VaultKeysRecord,
+    contents::ContentsRecord, metadata::MetadataRecord, nodes::NodesRecord,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "node_revisions"]
+#[unique(node_id, serial_number)]
+#[unique(metadata_id, content_id)]
 pub struct NodeRevisionsRecord {
     #[key]
     #[auto]
-    id: Uuid,
-
-    #[unique]
-    content_hash: Vec<u8>,
+    pub id: Uuid,
 
     #[index]
-    node_id: Uuid,
+    pub node_id: Uuid,
 
-    serial_number: u64,
+    pub serial_number: u64,
 
     #[index]
-    content_encryption_vault_key_id: Uuid,
+    pub metadata_id: Uuid,
+
+    #[index]
+    #[default(None)]
+    pub content_id: Option<Uuid>,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = node_id, references = id)]
-    node: toasty::Deferred<NodesRecord>,
+    pub node: toasty::Deferred<NodesRecord>,
 
-    #[belongs_to(key = content_encryption_vault_key_id, references = id)]
-    content_encryption_vault_key: toasty::Deferred<VaultKeysRecord>,
+    #[belongs_to(key = metadata_id, references = id)]
+    pub metadata: toasty::Deferred<MetadataRecord>,
+
+    #[belongs_to(key = content_id, references = id)]
+    pub content: toasty::Deferred<Option<ContentsRecord>>,
 }

@@ -1,12 +1,9 @@
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::model::{
-        authentication::{
-            jiff_to_chrono, user_master_key_wraps::UserMasterKeyWrapsRecord,
-            user_sessions::UserSessionsRecord, users::UsersRecord,
-        },
-        vault::vault_key_wraps::VaultKeyWrapsRecord,
+    infrastructure::persistence::toasty::model::authentication::{
+        jiff_to_chrono, user_master_key_wraps::UserMasterKeyWrapsRecord,
+        user_sessions::UserSessionsRecord, users::UsersRecord,
     },
     usecase::{
         error::{ApplicationError, Result, UsecaseError},
@@ -16,7 +13,7 @@ use crate::{
     },
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "passkeys"]
 pub struct PasskeysRecord {
     #[key]
@@ -52,9 +49,6 @@ pub struct PasskeysRecord {
 
     #[has_many(pair = passkey)]
     user_master_key_wraps: toasty::Deferred<Vec<UserMasterKeyWrapsRecord>>,
-
-    #[has_many(pair = source_passkey)]
-    vault_key_wraps: toasty::Deferred<Vec<VaultKeyWrapsRecord>>,
 
     #[has_many(pair = passkey)]
     user_sessions: toasty::Deferred<Vec<UserSessionsRecord>>,

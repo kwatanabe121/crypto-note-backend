@@ -1,41 +1,60 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::{
-    authentication::users::UsersRecord,
-    vault::{nodes::NodesRecord, vault_keys::VaultKeysRecord},
+use crate::{
+    infrastructure::persistence::toasty::model::{
+        authentication::{jiff_to_chrono, users::UsersRecord},
+        vault::{nodes::NodesRecord, vault_keys::VaultKeysRecord},
+    },
+    usecase::port::persistence::vault::dto::vault_dto::Vault,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "vaults"]
 pub struct VaultsRecord {
     #[key]
     #[auto]
-    id: Uuid,
-
-    encrypted_name: Vec<u8>,
+    pub id: Uuid,
 
     #[index]
-    name_encryption_vault_key_id: Uuid,
+    pub owner_user_id: Uuid,
 
     #[index]
-    owner_user_id: Uuid,
-
-    #[index]
-    current_vault_key_id: Uuid,
+    pub current_vault_key_id: Uuid,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     #[auto]
-    updated_at: jiff::Timestamp,
+    pub updated_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = owner_user_id, references = id)]
-    owner: toasty::Deferred<UsersRecord>,
+    pub owner: toasty::Deferred<UsersRecord>,
 
     #[belongs_to(key = current_vault_key_id, references = id)]
-    vault_key: toasty::Deferred<VaultKeysRecord>,
+    pub vault_key: toasty::Deferred<VaultKeysRecord>,
 
     #[has_many(pair = vault)]
-    nodes: toasty::Deferred<Vec<NodesRecord>>,
+    pub nodes: toasty::Deferred<Vec<NodesRecord>>,
+}
+
+impl From<VaultsRecord> for Vault {
+    fn from(value: VaultsRecord) -> Self {
+        let VaultsRecord {
+            id,
+            owner_user_id,
+            current_vault_key_id,
+            created_at,
+            updated_at,
+            ..
+        } = value;
+
+        Self {
+            id,
+            owner_user_id,
+            current_vault_key_id,
+            created_at: jiff_to_chrono(&created_at),
+            updated_at: jiff_to_chrono(&updated_at),
+        }
+    }
 }

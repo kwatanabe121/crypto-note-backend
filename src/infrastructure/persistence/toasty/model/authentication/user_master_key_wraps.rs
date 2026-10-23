@@ -7,7 +7,7 @@ use crate::{
     usecase::port::persistence::dto::user_master_key_dto::UserMasterKeyWrap,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "user_master_key_wraps"]
 pub struct UserMasterKeyWrapsRecord {
     #[key]
@@ -18,7 +18,7 @@ pub struct UserMasterKeyWrapsRecord {
     user_master_key_id: Uuid,
 
     #[index]
-    source_passkey_id: Uuid,
+    wrapper_passkey_id: Uuid,
 
     key_wrap: Vec<u8>,
 
@@ -32,7 +32,7 @@ pub struct UserMasterKeyWrapsRecord {
     #[belongs_to(key = user_master_key_id, references = id)]
     user_master_key: toasty::Deferred<UserMasterKeysRecord>,
 
-    #[belongs_to(key = source_passkey_id, references = id)]
+    #[belongs_to(key = wrapper_passkey_id, references = id)]
     passkey: toasty::Deferred<PasskeysRecord>,
 }
 
@@ -41,7 +41,7 @@ impl From<UserMasterKeyWrapsRecord> for UserMasterKeyWrap {
         let UserMasterKeyWrapsRecord {
             id,
             user_master_key_id,
-            source_passkey_id,
+            wrapper_passkey_id,
             key_wrap,
             created_at,
             revoked_at,
@@ -51,7 +51,7 @@ impl From<UserMasterKeyWrapsRecord> for UserMasterKeyWrap {
         UserMasterKeyWrap {
             id,
             user_master_key_id,
-            source_passkey_id,
+            wrapper_passkey_id,
             key_wrap,
             created_at: jiff_to_chrono(&created_at),
             revoked_at: revoked_at.map(|timestamp| jiff_to_chrono(&timestamp)),

@@ -39,6 +39,10 @@ pub enum ValidationError {
     InvalidJsonFormat,
     UserAlreadyExists,
     InvalidRequestParameter,
+    NoMetadata,
+    ParentNodeIsNotInSameVault,
+    ParentNodeIsNotDirectory,
+    VaultKeyIdUnmatched,
 }
 
 #[derive(Debug, PartialEq)]
@@ -110,6 +114,18 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::InvalidRequestParameter => {
                     (StatusCode::BAD_REQUEST, "invalid request parameter").into_response()
+                }
+                ValidationError::NoMetadata => {
+                    (StatusCode::BAD_REQUEST, "no metadata").into_response()
+                }
+                ValidationError::ParentNodeIsNotInSameVault => {
+                    (StatusCode::BAD_REQUEST, "parent node is not in same vault").into_response()
+                }
+                ValidationError::ParentNodeIsNotDirectory => {
+                    (StatusCode::BAD_REQUEST, "parent node is not directory").into_response()
+                }
+                ValidationError::VaultKeyIdUnmatched => {
+                    (StatusCode::BAD_REQUEST, "vault key id unmatched").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

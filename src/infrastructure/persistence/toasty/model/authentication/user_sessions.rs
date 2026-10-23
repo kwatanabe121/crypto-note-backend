@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::authentication::passkeys::PasskeysRecord;
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "user_sessions"]
 pub struct UserSessionsRecord {
     #[key]

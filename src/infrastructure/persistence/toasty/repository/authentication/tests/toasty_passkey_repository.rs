@@ -4,9 +4,12 @@ use uuid::Uuid;
 use webauthn_rs::prelude::AuthenticationResult;
 
 use crate::{
-    infrastructure::persistence::toasty::repository::{
-        tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL, TestDb},
-        toasty_passkey_repository::ToastyPasskeyRepository,
+    infrastructure::persistence::toasty::{
+        repository::authentication::{
+            tests::{SEED_TEST_PASSKEY_SQL, SEED_TEST_USER_SQL},
+            toasty_passkey_repository::ToastyPasskeyRepository,
+        },
+        test_db::TestDb,
     },
     usecase::{
         error::{DbError, UsecaseError},

@@ -1,40 +1,58 @@
 use uuid::Uuid;
 
-use crate::infrastructure::persistence::toasty::model::vault::{
-    node_revisions::NodeRevisionsRecord, vault_keys::VaultKeysRecord, vaults::VaultsRecord,
+use crate::{
+    infrastructure::persistence::toasty::model::{
+        authentication::jiff_to_chrono,
+        vault::{node_revisions::NodeRevisionsRecord, vaults::VaultsRecord},
+    },
+    usecase::port::persistence::vault::dto::node_dto::Node,
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "nodes"]
 pub struct NodesRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
-    vault_id: Uuid,
-
-    encrypted_metadata: Vec<u8>,
+    pub vault_id: Uuid,
 
     #[index]
-    metadata_encryption_vault_key_id: Uuid,
+    pub parent_id: Option<Uuid>,
 
-    #[index]
-    current_revision_id: Uuid,
+    #[column(type = varchar(256))]
+    pub kind: String,
 
     #[auto]
-    created_at: jiff::Timestamp,
+    pub created_at: jiff::Timestamp,
 
     #[auto]
-    updated_at: jiff::Timestamp,
+    pub updated_at: jiff::Timestamp,
 
     // relations
     #[belongs_to(key = vault_id, references = id)]
-    vault: toasty::Deferred<VaultsRecord>,
-
-    #[belongs_to(key=metadata_encryption_vault_key_id, references = id)]
-    metadata_encryption_vault_key: toasty::Deferred<VaultKeysRecord>,
+    pub vault: toasty::Deferred<VaultsRecord>,
 
     #[has_many(pair = node)]
-    revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
+    pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,
+
+    #[belongs_to(key = parent_id, references = id)]
+    pub parent: toasty::Deferred<Option<NodesRecord>>,
+
+    #[has_many(pair = parent)]
+    pub children: toasty::Deferred<Vec<NodesRecord>>,
+}
+
+impl From<NodesRecord> for Node {
+    fn from(value: NodesRecord) -> Self {
+        Node {
+            id: value.id,
+            vault_id: value.vault_id,
+            parent_id: value.parent_id,
+            kind: value.kind,
+            created_at: jiff_to_chrono(&value.created_at),
+            updated_at: jiff_to_chrono(&value.updated_at),
+        }
+    }
 }

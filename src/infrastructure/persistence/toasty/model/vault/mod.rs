@@ -1,5 +1,11 @@
+pub mod content_payloads;
+pub mod contents;
+pub mod metadata;
+pub mod metadata_payloads;
 pub mod node_revisions;
 pub mod nodes;
+pub mod s3_deletion_tasks;
+pub mod s3_upload_tasks;
 pub mod vault_key_wraps;
 pub mod vault_keys;
 pub mod vaults;

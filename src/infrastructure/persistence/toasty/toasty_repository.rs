@@ -1,7 +1,7 @@
 use toasty::{Executor, Transaction};
 
 use crate::{
-    infrastructure::persistence::toasty::repository::{
+    infrastructure::persistence::toasty::repository::authentication::{
         toasty_passkey_repository::ToastyPasskeyRepository,
         toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
         toasty_user_repository::ToastyUserRepository,
