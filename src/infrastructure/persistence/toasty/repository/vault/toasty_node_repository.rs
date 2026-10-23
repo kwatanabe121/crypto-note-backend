@@ -382,13 +382,9 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
     ) -> Result<Uuid> {
         // s3へのアップロード
         let key = content_payload_id.to_string();
-        let upload_task = S3UploadTasksRecord::get_by_bucket_and_object_key(
-            self.executor,
-            CONTENT_PAYLOAD_BUCKET,
-            &key,
-        )
-        .await
-        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let upload_task = self
+            .lock_s3_upload_task(CONTENT_PAYLOAD_BUCKET.to_string(), key.clone())
+            .await?;
         self.s3_client
             .put(CONTENT_PAYLOAD_BUCKET, &key, ByteStream::from(payload))
             .await?;
@@ -441,6 +437,25 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         }
 
         Ok(())
+    }
+
+    async fn lock_s3_upload_task(
+        &mut self,
+        bucket: String,
+        object_key: String,
+    ) -> Result<S3UploadTasksRecord> {
+        let _ = toasty::sql::query(
+            "SELECT id FROM \"s3_upload_tasks\" WHERE bucket = $1 AND object_key = $2 FOR UPDATE",
+        )
+        .bind(&bucket)
+        .bind(&object_key)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        S3UploadTasksRecord::get_by_bucket_and_object_key(self.executor, bucket, object_key)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
     }
 
     async fn validate_parent_node(&mut self, parent_id: Uuid, vault_id: Uuid) -> Result<()> {
