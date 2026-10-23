@@ -91,6 +91,18 @@ mod test_db {
             }
         }
 
+        pub async fn query(
+            &self,
+            sql: &str,
+            params: &[&(dyn ToSql + Sync)],
+        ) -> Result<Vec<Row>, tokio_postgres::Error> {
+            if let Some(client) = &self.client {
+                client.query(sql, params).await
+            } else {
+                panic!("no client");
+            }
+        }
+
         pub async fn query_one(
             &self,
             sql: &str,

@@ -32,6 +32,8 @@ pub trait TransactionalNodeRepository {
 
     async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
 
+    async fn delete_all_node_in_vault(&mut self, vault_id: Uuid) -> Result<()>;
+
     async fn add_new_revision(
         &mut self,
         node_id: Uuid,

@@ -1349,3 +1349,45 @@ fn delete_revision() {
         }
     });
 }
+
+#[test]
+fn delete_all_node_in_vault() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+        seed_vault_structure(&mut test_db, test_vault_structure()).await;
+
+        // 存在確認
+        let nodes = test_db
+            .query(
+                "SELECT * FROM \"nodes\" WHERE vault_id = $1",
+                &[&TEST_VAULT_ID],
+            )
+            .await
+            .unwrap();
+        assert!(nodes.len() > 0);
+
+        // ノード全削除
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository =
+                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            repository
+                .delete_all_node_in_vault(TEST_VAULT_ID)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+        }
+
+        // 削除確認
+        let nodes = test_db
+            .query(
+                "SELECT * FROM \"nodes\" WHERE vault_id = $1",
+                &[&TEST_VAULT_ID],
+            )
+            .await
+            .unwrap();
+        assert!(nodes.len() == 0);
+    });
+}

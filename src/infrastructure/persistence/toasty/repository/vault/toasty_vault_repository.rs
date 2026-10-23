@@ -10,7 +10,7 @@ use crate::{
         },
     },
     usecase::{
-        error::{DbError, Result, UsecaseError, ValidationError},
+        error::{ApplicationError, DbError, Result, UsecaseError, ValidationError},
         port::persistence::vault::{
             dto::vault_dto::{Vault, VaultStructure},
             vault_repository::{TransactionalVaultRepository, VaultRepository},
@@ -98,9 +98,18 @@ impl<'a, 'tx> TransactionalVaultRepository for ToastyVaultRepository<'a, Transac
     }
 
     async fn delete_vault(&mut self, id: Uuid) -> Result<()> {
-        let vault_record = VaultsRecord::get_by_id(self.executor, id)
+        let vault_record = VaultsRecord::filter_by_id(id)
+            .include(VaultsRecord::fields().nodes())
+            .get(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // delete_vaultを呼ぶ前に全ノードを削除してある前提とする
+        if vault_record.nodes.get().len() != 0 {
+            return Err(UsecaseError::Application(
+                ApplicationError::InconsistentData,
+            ));
+        }
 
         vault_record
             .delete()

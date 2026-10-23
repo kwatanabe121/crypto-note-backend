@@ -16,7 +16,7 @@ use crate::{
         test_db::TestDb,
     },
     usecase::{
-        error::{DbError, UsecaseError, ValidationError},
+        error::{ApplicationError, DbError, UsecaseError, ValidationError},
         port::persistence::vault::vault_repository::{
             TransactionalVaultRepository, VaultRepository,
         },
@@ -367,6 +367,28 @@ fn delete_vault_not_found() {
                 .await
                 .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
             assert!(is_query_failed);
+        }
+    });
+}
+
+#[test]
+fn delete_vault_node_remain() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+        seed_vault_structure(&mut test_db, test_vault_structure()).await;
+
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyVaultRepository::new(&mut tx);
+            let is_inconsistent_data = repository
+                .delete_vault(Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap())
+                .await
+                .is_err_and(|err| {
+                    err == UsecaseError::Application(ApplicationError::InconsistentData)
+                });
+            assert!(is_inconsistent_data);
         }
     });
 }

@@ -165,6 +165,23 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         Ok(())
     }
 
+    async fn delete_all_node_in_vault(&mut self, vault_id: Uuid) -> Result<()> {
+        // 保管庫のロックを取得
+        self.lock_vault_record(vault_id).await?;
+
+        let root_nodes = NodesRecord::filter(NodesRecord::fields().vault_id().eq(vault_id))
+            .filter(NodesRecord::fields().parent_id().is_none())
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        for root_node in root_nodes {
+            self.delete_node(root_node.id).await?;
+        }
+
+        Ok(())
+    }
+
     async fn add_new_revision(
         &mut self,
         node_id: Uuid,
