@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use uuid::Uuid;
 
 use crate::{
@@ -11,7 +13,7 @@ use crate::{
     },
 };
 
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 #[table = "latest_node_revisions"]
 pub struct LatestNodeRevisionsRecord {
     // from nodes table
@@ -44,27 +46,62 @@ pub struct LatestNodeRevisionsRecord {
     pub content_payload_id: Option<Uuid>,
 }
 
-pub struct LatestNodeRevisionsRecordCollection(pub Vec<LatestNodeRevisionsRecord>);
+pub struct LatestNodeRevisionsRecordCollection {
+    records: Vec<LatestNodeRevisionsRecord>,
+    map: HashMap<Uuid, HashMap<Option<Uuid>, Vec<LatestNodeRevisionsRecord>>>,
+}
 
 impl LatestNodeRevisionsRecordCollection {
-    pub fn get_children_of(&self, id: Option<Uuid>) -> Vec<NodeStructure> {
-        self.0
-            .iter()
-            .filter(|node| node.parent_id == id)
-            .map(|node| NodeStructure {
-                node_id: node.node_id,
-                kind: node.kind.clone(),
-                current_revision_id: node.revision_id,
-                current_revision_serial_number: node.serial_number,
-                metadata_payload: node.metadata_payload.clone(),
-                current_vault_key_id: node.vault_key_id,
-                created_at: jiff_to_chrono(&node.created_at),
-                updated_at: node
-                    .updated_at
-                    .map(|updated_at| jiff_to_chrono(&updated_at)),
-                children: self.get_children_of(Some(node.node_id)),
-            })
-            .collect()
+    pub fn new(records: Vec<LatestNodeRevisionsRecord>) -> Self {
+        let mut map: HashMap<Uuid, HashMap<Option<Uuid>, Vec<LatestNodeRevisionsRecord>>> =
+            HashMap::new();
+
+        for record in &records {
+            let vault_id = record.vault_id;
+
+            if let Some(vault_map) = map.get_mut(&vault_id) {
+                if let Some(children) = vault_map.get_mut(&record.parent_id) {
+                    children.push(record.clone());
+                } else {
+                    vault_map.insert(record.parent_id, vec![record.clone()].to_vec());
+                }
+            } else {
+                let mut vault_map = HashMap::new();
+                vault_map.insert(record.parent_id, vec![record.clone()]);
+                map.insert(vault_id, vault_map);
+            }
+        }
+
+        Self { records, map }
+    }
+}
+
+impl LatestNodeRevisionsRecordCollection {
+    pub fn get_children_of(&self, vault_id: Uuid, id: Option<Uuid>) -> Vec<NodeStructure> {
+        if let Some(vault_map) = self.map.get(&vault_id) {
+            if let Some(children) = vault_map.get(&id) {
+                children
+                    .iter()
+                    .map(|child| NodeStructure {
+                        node_id: child.node_id,
+                        kind: child.kind.clone(),
+                        current_revision_id: child.revision_id,
+                        current_revision_serial_number: child.serial_number,
+                        metadata_payload: child.metadata_payload.clone(),
+                        current_vault_key_id: child.vault_key_id,
+                        created_at: jiff_to_chrono(&child.created_at),
+                        updated_at: child
+                            .updated_at
+                            .map(|updated_at| jiff_to_chrono(&updated_at)),
+                        children: self.get_children_of(vault_id, Some(child.node_id)),
+                    })
+                    .collect::<Vec<NodeStructure>>()
+            } else {
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        }
     }
 }
 

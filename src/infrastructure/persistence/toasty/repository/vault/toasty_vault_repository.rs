@@ -54,11 +54,11 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
         .await
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
         let latest_revisions_collection =
-            LatestNodeRevisionsRecordCollection(latest_revisions_record);
+            LatestNodeRevisionsRecordCollection::new(latest_revisions_record);
 
         let vault_structure = VaultStructure {
             vault_id,
-            nodes: latest_revisions_collection.get_children_of(None),
+            nodes: latest_revisions_collection.get_children_of(vault_id, None),
         };
         Ok(vault_structure)
     }
