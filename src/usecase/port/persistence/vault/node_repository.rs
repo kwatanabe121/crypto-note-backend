@@ -23,6 +23,9 @@ pub trait TransactionalNodeRepository {
         vault_id: Uuid,
         kind: NodeKind,
         parent_id: Option<Uuid>,
+        vault_key_id: Uuid,
+        metadata: ByteArray,
+        content: Option<(Uuid, ByteArray)>,
     ) -> Result<Node>;
 
     async fn update_node(&mut self, node_id: Uuid, parent_id: Option<Uuid>) -> Result<()>;

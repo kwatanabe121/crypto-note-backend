@@ -39,13 +39,25 @@ fn create_node() {
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
 
         let start = Utc::now();
+        let content_payload_id = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        )
+        .issue_content_payload_id()
+        .await
+        .unwrap();
+
+        let mut s3_client = MockS3ClientServiceInterface::new();
+        s3_client.expect_put().returning(|_, _, _| Ok(()));
         let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-        let mut repository =
-            ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+        let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
         let dir = repository
             .create_node(
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
                 NodeKind::Directory,
+                None,
+                TEST_VAULT_KEY_ID,
+                b"metadata".to_vec(),
                 None,
             )
             .await
@@ -55,6 +67,9 @@ fn create_node() {
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
                 NodeKind::File,
                 Some(dir.id),
+                TEST_VAULT_KEY_ID,
+                b"metadata".to_vec(),
+                Some((content_payload_id, b"content".to_vec())),
             )
             .await
             .unwrap();
@@ -108,16 +123,33 @@ fn create_node_validation() {
 
         // 親ノードがファイル
         {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository =
-                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id2 = repository.issue_content_payload_id().await.unwrap();
             let parent_node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .unwrap();
             let is_parent_node_is_not_directory_error = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, Some(parent_node.id))
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    Some(parent_node.id),
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id2, b"content".to_vec())),
+                )
                 .await
                 .is_err_and(|err| {
                     err == UsecaseError::Validation(ValidationError::ParentNodeIsNotDirectory)
@@ -136,11 +168,22 @@ fn create_node_validation() {
                     Uuid::try_from("11111111-0000-0000-0000-000000000001").unwrap(),
                     NodeKind::Directory,
                     None,
+                    Uuid::try_from("11111111-0000-0000-0001-000000000011").unwrap(),
+                    b"metadata".to_vec(),
+                    None,
                 )
                 .await
                 .unwrap();
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let is_parent_node_is_not_in_same_vault_error = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, Some(parent_node.id))
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    Some(parent_node.id),
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .is_err_and(|err| {
                     err == UsecaseError::Validation(ValidationError::ParentNodeIsNotInSameVault)
@@ -157,9 +200,10 @@ fn check_nodes_constraints() {
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
 
+        let mut s3_client = MockS3ClientServiceInterface::new();
+        s3_client.expect_put().returning(|_, _, _| Ok(()));
         let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-        let mut repository =
-            ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+        let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
         // テスト用ノード
         let _test_dir_in_vault1 = repository
@@ -167,14 +211,21 @@ fn check_nodes_constraints() {
                 Uuid::try_parse("11111111-0000-0000-0000-000000000001").unwrap(),
                 NodeKind::Directory,
                 None,
+                Uuid::try_parse("11111111-0000-0000-0001-000000000011").unwrap(),
+                b"metadata".to_vec(),
+                None,
             )
             .await
             .unwrap();
+        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
         let _test_file_in_vault0 = repository
             .create_node(
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
                 NodeKind::File,
                 None,
+                TEST_VAULT_KEY_ID,
+                b"metadata".to_vec(),
+                Some((content_payload_id, b"content".to_vec())),
             )
             .await
             .unwrap();
@@ -184,6 +235,9 @@ fn check_nodes_constraints() {
             .create_node(
                 Uuid::try_parse("11111111-0000-0000-0000-0000000000aa").unwrap(), // error
                 NodeKind::Directory,
+                None,
+                TEST_VAULT_KEY_ID,
+                b"metadata".to_vec(),
                 None,
             )
             .await
@@ -196,6 +250,9 @@ fn check_nodes_constraints() {
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
                 NodeKind::Directory,
                 Some(Uuid::try_parse("11111111-0000-0000-0001-000000000000").unwrap()), // error
+                TEST_VAULT_KEY_ID,
+                b"metadata".to_vec(),
+                None,
             )
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
@@ -353,6 +410,9 @@ fn update_node_validation() {
                     Uuid::try_from("11111111-0000-0000-0000-000000000001").unwrap(),
                     NodeKind::Directory,
                     None,
+                    Uuid::try_from("11111111-0000-0000-0001-000000000011").unwrap(),
+                    b"metadata".to_vec(),
+                    None,
                 )
                 .await
                 .unwrap();
@@ -464,19 +524,17 @@ fn create_new_directory() {
                 ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
 
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::Directory, None)
-                .await
-                .unwrap();
-
-            let _latest_revision = repository
-                .add_new_revision(
-                    node.id,
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::Directory,
+                    None,
                     TEST_VAULT_KEY_ID,
-                    Some(b"dir_metadata".to_vec()),
+                    b"dir_metadata".to_vec(),
                     None,
                 )
                 .await
                 .unwrap();
+
             tx.commit().await.unwrap();
 
             node
@@ -553,19 +611,23 @@ fn create_new_file_and_update_file() {
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
             let dir_node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::Directory, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::Directory,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    None,
+                )
                 .await
                 .unwrap();
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, Some(dir_node.id))
-                .await
-                .unwrap();
-
-            let _latest_revision = repository
-                .add_new_revision(
-                    node.id,
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    Some(dir_node.id),
                     TEST_VAULT_KEY_ID,
-                    Some(b"metadata".to_vec()),
+                    b"metadata".to_vec(),
                     Some((content_payload_id, b"content".to_vec())),
                 )
                 .await
@@ -704,11 +766,20 @@ fn add_new_revision_validation() {
 
         // nothing to update
         {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository =
-                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .unwrap();
             let is_nothing_to_update_error = repository
@@ -721,24 +792,19 @@ fn add_new_revision_validation() {
         }
 
         // no metadata
-        let content_payload_id = ToastyNodeRepository::new(
-            test_db.toasty_db().await,
-            MockS3ClientServiceInterface::new(),
-        )
-        .issue_content_payload_id()
-        .await
-        .unwrap();
         {
+            test_db.execute_sql("INSERT INTO \"nodes\" (\"id\", \"vault_id\", \"parent_id\", \"kind\", \"created_at\", \"updated_at\")
+VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-000000000000', null, 'file', '2026-01-01T00:00:00.000000Z', '2026-01-01T00:00:00.000000Z');").await;
+
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository =
-                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
-            let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
-                .await
-                .unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let is_no_metadata_error = repository
                 .add_new_revision(
-                    node.id,
+                    Uuid::try_from("11111111-0000-0000-0002-000000000000").unwrap(),
                     TEST_VAULT_KEY_ID,
                     None,
                     Some((content_payload_id, b"content".to_vec())),
@@ -750,11 +816,20 @@ fn add_new_revision_validation() {
 
         // コンテンツペイロードID未発行
         {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository =
-                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .unwrap();
             let is_query_failed = repository
@@ -762,7 +837,7 @@ fn add_new_revision_validation() {
                     node.id,
                     TEST_VAULT_KEY_ID,
                     Some(b"metadata".to_vec()),
-                    Some((Uuid::now_v7(), b"content".to_vec())),
+                    Some((Uuid::now_v7(), b"content".to_vec())), // error
                 )
                 .await
                 .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
@@ -770,19 +845,24 @@ fn add_new_revision_validation() {
         }
 
         // 保管庫鍵不整合
-        let mut repository = ToastyNodeRepository::new(
-            test_db.toasty_db().await,
-            MockS3ClientServiceInterface::new(),
-        );
-        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
         {
+            let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
-            let mut repository =
-                ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .unwrap();
+            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let is_vault_key_id_unmatched_error = repository
                 .add_new_revision(
                     node.id,
@@ -813,13 +893,23 @@ fn s3_upload_failed() {
         let content_payload_id = repository.issue_content_payload_id().await.unwrap();
         {
             let mut s3_client = MockS3ClientServiceInterface::new();
+            s3_client.expect_put().times(1).returning(|_, _, _| Ok(()));
             s3_client
                 .expect_put()
+                .times(1)
                 .returning(|_, _, _| Err(UsecaseError::InternalServerError));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+            let first_content_payload_id = repository.issue_content_payload_id().await.unwrap();
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"metadata".to_vec(),
+                    Some((first_content_payload_id, b"content".to_vec())),
+                )
                 .await
                 .unwrap();
             let is_internal_server_error = repository
@@ -866,14 +956,12 @@ fn delete_revision() {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
             let node = repository
-                .create_node(TEST_VAULT_ID, NodeKind::File, None)
-                .await
-                .unwrap();
-            let _ = repository
-                .add_new_revision(
-                    node.id,
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
                     TEST_VAULT_KEY_ID,
-                    Some(b"metadata".to_vec()),
+                    b"metadata".to_vec(),
                     Some((content_payload_id_0, b"content".to_vec())),
                 )
                 .await

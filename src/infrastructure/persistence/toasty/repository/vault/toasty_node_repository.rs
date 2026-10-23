@@ -84,6 +84,9 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         vault_id: Uuid,
         kind: NodeKind,
         parent_id: Option<Uuid>,
+        vault_key_id: Uuid,
+        metadata: ByteArray,
+        content: Option<(Uuid, ByteArray)>,
     ) -> Result<Node> {
         // 保管庫をロックする
         self.lock_vault_record(vault_id).await?;
@@ -102,6 +105,10 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         .exec(self.executor)
         .await
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // 初回リビジョン作成
+        self.add_new_revision(node_record.id, vault_key_id, Some(metadata), content)
+            .await?;
 
         Ok(node_record.into())
     }
