@@ -47,7 +47,6 @@ pub struct LatestNodeRevisionsRecord {
 }
 
 pub struct LatestNodeRevisionsRecordCollection {
-    records: Vec<LatestNodeRevisionsRecord>,
     map: HashMap<Uuid, HashMap<Option<Uuid>, Vec<LatestNodeRevisionsRecord>>>,
 }
 
@@ -72,7 +71,7 @@ impl LatestNodeRevisionsRecordCollection {
             }
         }
 
-        Self { records, map }
+        Self { map }
     }
 }
 
