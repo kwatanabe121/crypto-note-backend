@@ -1,11 +1,16 @@
 use std::{env, sync::Arc};
 
+use aws_config::BehaviorVersion;
 use axum::Router;
 use crypto_note::{
     infrastructure::{
         mail::resend::resend_mail_service::ResendMailService,
-        persistence::toasty::{
-            toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
+        persistence::{
+            s3_client_service::S3ClientService,
+            toasty::{
+                toasty_repository::ToastyRepository,
+                toasty_transaction_runner::ToastyTransactionRunner,
+            },
         },
     },
     presentation::handler::create_handler,
@@ -26,6 +31,14 @@ async fn main() {
     // log setting
     tracing_subscriber::fmt::init();
 
+    // s3 client
+    let builder = aws_config::defaults(BehaviorVersion::latest());
+    #[cfg(debug_assertions)]
+    let builder = builder.endpoint_url("http://localstack:4566");
+    let config = builder.load().await;
+    let client = aws_sdk_s3::Client::new(&config);
+    let s3_client = S3ClientService::new(client);
+
     // DB connection
     let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
     let db = toasty::Db::builder()
@@ -35,10 +48,10 @@ async fn main() {
         .expect("failed to establish connection to db");
 
     // repositories
-    let repository = ToastyRepository::new(db.clone());
+    let repository = ToastyRepository::new(db.clone(), s3_client.clone());
 
     // transaction runner
-    let transaction_runner = ToastyTransactionRunner::new(db.clone());
+    let transaction_runner = ToastyTransactionRunner::new(db.clone(), s3_client.clone());
 
     // mail
     let base_url = env::var("URL").expect("URL not set");

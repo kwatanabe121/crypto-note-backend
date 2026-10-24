@@ -34,6 +34,7 @@ fn create_vault() {
         let start = Utc::now();
         let vault = repository
             .create_vault(
+                Uuid::now_v7(),
                 Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
                 Uuid::try_parse("11111111-0000-0000-0001-000000000000").unwrap(),
             )
@@ -73,6 +74,7 @@ fn create_vault_foreign_key() {
         // owner_user_id
         let is_query_failed = repository
             .create_vault(
+                Uuid::now_v7(),
                 Uuid::try_parse("00000000-0000-0000-0000-0000000000aa").unwrap(),
                 Uuid::try_parse("11111111-0000-0000-0001-000000000000").unwrap(),
             )
@@ -83,6 +85,7 @@ fn create_vault_foreign_key() {
         // current_vault_key_id
         let is_query_failed = repository
             .create_vault(
+                Uuid::now_v7(),
                 Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
                 Uuid::try_parse("11111111-0000-0000-0001-0000000000aa").unwrap(),
             )

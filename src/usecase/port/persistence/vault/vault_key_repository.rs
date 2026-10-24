@@ -9,6 +9,7 @@ use crate::usecase::{
     },
 };
 
+#[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait TransactionalVaultKeyRepository {
     async fn create_vault_key(
@@ -18,4 +19,24 @@ pub trait TransactionalVaultKeyRepository {
         wrapper_user_master_key_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(VaultKey, VaultKeyWrap)>;
+}
+
+#[async_trait]
+impl<T: TransactionalVaultKeyRepository + Send> TransactionalVaultKeyRepository for &mut T {
+    async fn create_vault_key(
+        &mut self,
+        vault_id: Uuid,
+        vault_name: ByteArray,
+        wrapper_user_master_key_id: Uuid,
+        key_wrap: ByteArray,
+    ) -> Result<(VaultKey, VaultKeyWrap)> {
+        T::create_vault_key(
+            &mut **self,
+            vault_id,
+            vault_name,
+            wrapper_user_master_key_id,
+            key_wrap,
+        )
+        .await
+    }
 }

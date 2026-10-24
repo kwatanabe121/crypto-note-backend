@@ -7,10 +7,16 @@ use crate::usecase::port::persistence::{
         webauthn_request_repository::MockWebAuthnRequestRepository,
     },
     repository_interface::{
-        HasAllRepository, HasNonTransactionalRepository, HasPasskeyRepository,
-        HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
-        HasTransactionalUserRepository, HasUserRepository, HasUserSessionRepository,
-        HasWebAuthnRequestRepository,
+        HasAllRepository, HasNodeRepository, HasNonTransactionalRepository, HasPasskeyRepository,
+        HasTransactionalNodeRepository, HasTransactionalRepository,
+        HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
+        HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository, HasUserRepository,
+        HasUserSessionRepository, HasVaultRepository, HasWebAuthnRequestRepository,
+    },
+    vault::{
+        node_repository::{MockNodeRepository, MockTransactionalNodeRepository},
+        vault_key_repository::MockTransactionalVaultKeyRepository,
+        vault_repository::{MockTransactionalVaultRepository, MockVaultRepository},
     },
 };
 
@@ -21,6 +27,11 @@ pub struct MockRepository {
     pub(super) webauthn_request: MockWebAuthnRequestRepository,
     pub(super) user_session: MockUserSessionRepository,
     pub(super) trn_user_master_key: MockTransactionalUserMasterKeyRepository,
+    pub(super) trn_vault_key: MockTransactionalVaultKeyRepository,
+    pub(super) vault: MockVaultRepository,
+    pub(super) trn_vault: MockTransactionalVaultRepository,
+    pub(super) node: MockNodeRepository,
+    pub(super) trn_node: MockTransactionalNodeRepository,
 }
 
 impl MockRepository {
@@ -32,6 +43,11 @@ impl MockRepository {
             webauthn_request: MockWebAuthnRequestRepository::new(),
             user_session: MockUserSessionRepository::new(),
             trn_user_master_key: MockTransactionalUserMasterKeyRepository::new(),
+            trn_vault_key: MockTransactionalVaultKeyRepository::new(),
+            vault: MockVaultRepository::new(),
+            trn_vault: MockTransactionalVaultRepository::new(),
+            node: MockNodeRepository::new(),
+            trn_node: MockTransactionalNodeRepository::new(),
         }
     }
 }
@@ -93,6 +109,56 @@ impl HasTransactionalUserMasterKeyRepository for MockRepository {
         Self: 'a;
     fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a> {
         &mut self.trn_user_master_key
+    }
+}
+
+impl HasTransactionalVaultKeyRepository for MockRepository {
+    type TVKR<'a>
+        = &'a mut MockTransactionalVaultKeyRepository
+    where
+        Self: 'a;
+    fn trn_vault_key<'a>(&'a mut self) -> Self::TVKR<'a> {
+        &mut self.trn_vault_key
+    }
+}
+
+impl HasVaultRepository for MockRepository {
+    type VR<'a>
+        = &'a mut MockVaultRepository
+    where
+        Self: 'a;
+    fn vault<'a>(&'a mut self) -> Self::VR<'a> {
+        &mut self.vault
+    }
+}
+
+impl HasTransactionalVaultRepository for MockRepository {
+    type TVR<'a>
+        = &'a mut MockTransactionalVaultRepository
+    where
+        Self: 'a;
+    fn trn_vault<'a>(&'a mut self) -> Self::TVR<'a> {
+        &mut self.trn_vault
+    }
+}
+
+impl HasNodeRepository for MockRepository {
+    type NR<'a>
+        = &'a mut MockNodeRepository
+    where
+        Self: 'a;
+    fn node<'a>(&'a mut self) -> Self::NR<'a> {
+        &mut self.node
+    }
+}
+
+impl HasTransactionalNodeRepository for MockRepository {
+    type TNR<'a>
+        = &'a mut MockTransactionalNodeRepository
+    where
+        Self: 'a;
+    fn trn_node<'a>(&'a mut self) -> Self::TNR<'a> {
+        &mut self.trn_node
     }
 }
 

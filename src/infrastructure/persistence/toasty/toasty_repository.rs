@@ -1,34 +1,49 @@
 use toasty::{Executor, Transaction};
 
 use crate::{
-    infrastructure::persistence::toasty::repository::authentication::{
-        toasty_passkey_repository::ToastyPasskeyRepository,
-        toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
-        toasty_user_repository::ToastyUserRepository,
-        toasty_user_session_repository::ToastyUserSessionRepository,
-        toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
+    infrastructure::persistence::{
+        s3_client_service::S3ClientServiceInterface,
+        toasty::repository::{
+            authentication::{
+                toasty_passkey_repository::ToastyPasskeyRepository,
+                toasty_user_master_key_repository::ToastyUserMasterKeyRepository,
+                toasty_user_repository::ToastyUserRepository,
+                toasty_user_session_repository::ToastyUserSessionRepository,
+                toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
+            },
+            vault::{
+                toasty_node_repository::ToastyNodeRepository,
+                toasty_vault_key_repository::ToastyVaultKeyRepository,
+                toasty_vault_repository::ToastyVaultRepository,
+            },
+        },
     },
     usecase::port::persistence::repository_interface::{
-        HasAllRepository, HasNonTransactionalRepository, HasPasskeyRepository,
-        HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
-        HasTransactionalUserRepository, HasUserRepository, HasUserSessionRepository,
-        HasWebAuthnRequestRepository,
+        HasAllRepository, HasNodeRepository, HasNonTransactionalRepository, HasPasskeyRepository,
+        HasTransactionalNodeRepository, HasTransactionalRepository,
+        HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
+        HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository, HasUserRepository,
+        HasUserSessionRepository, HasVaultRepository, HasWebAuthnRequestRepository,
     },
 };
 
 #[derive(Clone)]
-pub struct ToastyRepository<E: Executor> {
+pub struct ToastyRepository<E: Executor, S: S3ClientServiceInterface> {
     pub executor: E,
+    pub s3_client: S,
 }
 
-impl<E: Executor> ToastyRepository<E> {
-    pub fn new(executor: E) -> Self {
-        Self { executor }
+impl<E: Executor, S: S3ClientServiceInterface> ToastyRepository<E, S> {
+    pub fn new(executor: E, s3_client: S) -> Self {
+        Self {
+            executor,
+            s3_client,
+        }
     }
 }
 
 // ユーザリポジトリ
-impl<E: Executor> HasUserRepository for ToastyRepository<E> {
+impl<E: Executor, S: S3ClientServiceInterface> HasUserRepository for ToastyRepository<E, S> {
     type UR<'a>
         = ToastyUserRepository<'a, E>
     where
@@ -38,7 +53,9 @@ impl<E: Executor> HasUserRepository for ToastyRepository<E> {
     }
 }
 
-impl<'tx> HasTransactionalUserRepository for ToastyRepository<Transaction<'tx>> {
+impl<'tx, S: S3ClientServiceInterface> HasTransactionalUserRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
     type TUR<'a>
         = ToastyUserRepository<'a, Transaction<'tx>>
     where
@@ -49,7 +66,7 @@ impl<'tx> HasTransactionalUserRepository for ToastyRepository<Transaction<'tx>> 
 }
 
 // パスキーリポジトリ
-impl<E: Executor> HasPasskeyRepository for ToastyRepository<E> {
+impl<E: Executor, S: S3ClientServiceInterface> HasPasskeyRepository for ToastyRepository<E, S> {
     type PR<'a>
         = ToastyPasskeyRepository<'a, E>
     where
@@ -60,7 +77,9 @@ impl<E: Executor> HasPasskeyRepository for ToastyRepository<E> {
 }
 
 // WebAuthnリクエストリポジトリ
-impl<E: Executor> HasWebAuthnRequestRepository for ToastyRepository<E> {
+impl<E: Executor, S: S3ClientServiceInterface> HasWebAuthnRequestRepository
+    for ToastyRepository<E, S>
+{
     type WRR<'a>
         = ToastyWebAuthnRequestRepository<'a, E>
     where
@@ -71,7 +90,7 @@ impl<E: Executor> HasWebAuthnRequestRepository for ToastyRepository<E> {
 }
 
 // ユーザセッションリポジトリ
-impl<E: Executor> HasUserSessionRepository for ToastyRepository<E> {
+impl<E: Executor, S: S3ClientServiceInterface> HasUserSessionRepository for ToastyRepository<E, S> {
     type USR<'a>
         = ToastyUserSessionRepository<'a, E>
     where
@@ -82,7 +101,9 @@ impl<E: Executor> HasUserSessionRepository for ToastyRepository<E> {
 }
 
 // ユーザマスターキーリポジトリ
-impl<'tx> HasTransactionalUserMasterKeyRepository for ToastyRepository<Transaction<'tx>> {
+impl<'tx, S: S3ClientServiceInterface> HasTransactionalUserMasterKeyRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
     type TUMKR<'a>
         = ToastyUserMasterKeyRepository<'tx, 'a>
     where
@@ -92,11 +113,81 @@ impl<'tx> HasTransactionalUserMasterKeyRepository for ToastyRepository<Transacti
     }
 }
 
+// 保管庫鍵リポジトリ
+impl<'tx, S: S3ClientServiceInterface> HasTransactionalVaultKeyRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+    type TVKR<'a>
+        = ToastyVaultKeyRepository<'tx, 'a>
+    where
+        Self: 'a;
+    fn trn_vault_key<'a>(&'a mut self) -> Self::TVKR<'a> {
+        Self::TVKR::new(&mut self.executor)
+    }
+}
+
+// 保管庫リポジトリ
+impl<E: Executor, S: S3ClientServiceInterface> HasVaultRepository for ToastyRepository<E, S> {
+    type VR<'a>
+        = ToastyVaultRepository<'a, E>
+    where
+        Self: 'a;
+    fn vault<'a>(&'a mut self) -> Self::VR<'a> {
+        Self::VR::new(&mut self.executor)
+    }
+}
+
+impl<'tx, S: S3ClientServiceInterface> HasTransactionalVaultRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+    type TVR<'a>
+        = ToastyVaultRepository<'a, Transaction<'tx>>
+    where
+        Self: 'a;
+    fn trn_vault<'a>(&'a mut self) -> Self::TVR<'a> {
+        Self::TVR::new(&mut self.executor)
+    }
+}
+
+// ノードリポジトリ
+impl<E: Executor, S: S3ClientServiceInterface + Clone + Send> HasNodeRepository
+    for ToastyRepository<E, S>
+{
+    type NR<'a>
+        = ToastyNodeRepository<'a, E, S>
+    where
+        Self: 'a;
+    fn node<'a>(&'a mut self) -> Self::NR<'a> {
+        Self::NR::new(&mut self.executor, self.s3_client.clone())
+    }
+}
+
+impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalNodeRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+    type TNR<'a>
+        = ToastyNodeRepository<'a, Transaction<'tx>, S>
+    where
+        Self: 'a;
+    fn trn_node<'a>(&'a mut self) -> Self::TNR<'a> {
+        Self::TNR::new(&mut self.executor, self.s3_client.clone())
+    }
+}
+
 // トランザクション不要なリポジトリを含む
-impl<E: Executor> HasNonTransactionalRepository for ToastyRepository<E> {}
+impl<E: Executor, S: S3ClientServiceInterface + Clone + Send> HasNonTransactionalRepository
+    for ToastyRepository<E, S>
+{
+}
 
 // トランザクション必須のリポジトリを含む
-impl<'tx> HasTransactionalRepository for ToastyRepository<Transaction<'tx>> {}
+impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+}
 
 // 全リポジトリを含む
-impl<'tx> HasAllRepository for ToastyRepository<Transaction<'tx>> {}
+impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasAllRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+}

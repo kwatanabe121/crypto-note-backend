@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use aws_sdk_s3::primitives::ByteStream;
+use tokio::sync::Mutex;
 
 use crate::usecase::error::{Result, UsecaseError};
 
@@ -11,6 +14,21 @@ pub trait S3ClientServiceInterface {
     async fn get(&mut self, bucket: &str, key: &str) -> Result<ByteStream>;
 
     async fn delete(&mut self, bucket: &str, key: &str) -> Result<()>;
+}
+
+#[async_trait]
+impl<S: S3ClientServiceInterface + Send> S3ClientServiceInterface for Arc<Mutex<S>> {
+    async fn put(&mut self, bucket: &str, key: &str, payload: ByteStream) -> Result<()> {
+        self.lock().await.put(bucket, key, payload).await
+    }
+
+    async fn get(&mut self, bucket: &str, key: &str) -> Result<ByteStream> {
+        self.lock().await.get(bucket, key).await
+    }
+
+    async fn delete(&mut self, bucket: &str, key: &str) -> Result<()> {
+        self.lock().await.delete(bucket, key).await
+    }
 }
 
 #[derive(Clone)]

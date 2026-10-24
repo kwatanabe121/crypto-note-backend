@@ -32,10 +32,12 @@ impl<'a, E: Executor> ToastyVaultRepository<'a, E> {
 impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
     async fn create_vault(
         &mut self,
+        vault_id: Uuid,
         owner_user_id: Uuid,
         current_vault_key_id: Uuid,
     ) -> Result<Vault> {
         let vault_record = toasty::create!(VaultsRecord {
+            id: vault_id,
             owner_user_id,
             current_vault_key_id
         })
