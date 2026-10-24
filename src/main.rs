@@ -33,8 +33,12 @@ async fn main() {
 
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
+
     #[cfg(debug_assertions)]
-    let builder = builder.endpoint_url("http://localstack:4566");
+    let builder = builder
+        .endpoint_url("http://localstack:4566")
+        .profile_name("localstack");
+
     let config = builder.load().await;
     let client = aws_sdk_s3::Client::new(&config);
     let s3_client = S3ClientService::new(client);
