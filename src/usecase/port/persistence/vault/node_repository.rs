@@ -5,13 +5,22 @@ use crate::usecase::{
     error::Result,
     port::persistence::{
         dto::ByteArray,
-        vault::dto::node_dto::{LatestNodeRevision, Node, NodeKind},
+        vault::dto::node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision},
     },
 };
 
 #[async_trait]
 pub trait NodeRepository {
-    async fn get_latest_node_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision>;
+    async fn get_node_with_latest_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision>;
+
+    async fn get_revisions(&mut self, node_id: Uuid) -> Result<Vec<NodeRevision>>;
+
+    async fn get_children_nodes_with_latest_revision(
+        &mut self,
+        directory: DirectoryTarget,
+    ) -> Result<Vec<LatestNodeRevision>>;
+
+    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray>;
 
     async fn issue_content_payload_id(&mut self) -> Result<Uuid>;
 }

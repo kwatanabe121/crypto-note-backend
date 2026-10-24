@@ -11,6 +11,11 @@ pub enum NodeKind {
     File,
 }
 
+pub enum DirectoryTarget {
+    VaultRoot(Uuid),
+    DirectoryNode(Uuid),
+}
+
 impl ToString for NodeKind {
     fn to_string(&self) -> String {
         match self {
@@ -20,9 +25,9 @@ impl ToString for NodeKind {
     }
 }
 
-impl TryFrom<String> for NodeKind {
+impl TryFrom<&str> for NodeKind {
     type Error = UsecaseError;
-    fn try_from(value: String) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         match &value[..] {
             "directory" => Ok(NodeKind::Directory),
             "file" => Ok(NodeKind::File),
@@ -57,4 +62,26 @@ pub struct LatestNodeRevision {
     pub metadata_payload_id: Option<Uuid>,
     pub metadata_payload: Option<ByteArray>,
     pub content_payload_id: Option<Uuid>,
+}
+
+pub struct MetadataPayload {
+    pub metadata_payload_id: Uuid,
+    pub vault_key_id: Uuid,
+    pub payload: ByteArray,
+}
+
+pub struct ContentPayload {
+    pub content_payload_id: Uuid,
+    pub vault_key_id: Uuid,
+}
+
+pub struct NodeRevision {
+    pub node_id: Uuid,
+    pub serial_number: u64,
+    pub revision_id: Uuid,
+    pub revised_at: AppDateTime,
+    pub metadata_id: Uuid,
+    pub content_id: Option<Uuid>,
+    pub metadata_payloads: Vec<MetadataPayload>,
+    pub content_payloads: Vec<ContentPayload>,
 }

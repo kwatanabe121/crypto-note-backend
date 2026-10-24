@@ -20,6 +20,7 @@ pub struct LatestNodeRevisionsRecord {
     #[key]
     pub node_id: Uuid,
     pub vault_key_id: Uuid,
+    #[index]
     pub parent_id: Option<Uuid>,
     pub kind: String,
     pub created_at: jiff::Timestamp, // nodes.created_at
@@ -44,6 +45,13 @@ pub struct LatestNodeRevisionsRecord {
 
     // from content_paylods table
     pub content_payload_id: Option<Uuid>,
+
+    // relations
+    #[belongs_to(key = parent_id, references = node_id)]
+    pub parent: toasty::Deferred<Option<LatestNodeRevisionsRecord>>,
+
+    #[has_many(pair = parent)]
+    pub children: toasty::Deferred<Vec<LatestNodeRevisionsRecord>>,
 }
 
 pub struct LatestNodeRevisionsRecordCollection {
@@ -107,7 +115,7 @@ impl LatestNodeRevisionsRecordCollection {
 impl TryFrom<LatestNodeRevisionsRecord> for LatestNodeRevision {
     type Error = UsecaseError;
     fn try_from(value: LatestNodeRevisionsRecord) -> Result<Self, Self::Error> {
-        let kind = NodeKind::try_from(value.kind)?;
+        let kind = NodeKind::try_from(value.kind.as_str())?;
         Ok(Self {
             node_id: value.node_id,
             vault_id: value.vault_id,
