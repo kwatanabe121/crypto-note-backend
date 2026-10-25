@@ -36,18 +36,18 @@ use crate::{
         service::{
             authentication_service::{
                 AuthenticationService,
-                mock_repository::MockRepository,
                 test_data::{
                     TEST_CREATION_CHALLENGE_RESPONSE, TEST_PASSKEY, TEST_PASSKEY_AUTHENTICATION,
                     TEST_PASSKEY_REGISTRATION, TEST_PUBLIC_KEY_CREDENTIAL,
                     TEST_REQUEST_CHALLENGE_RESPONSE, TEST_SIGNUP_WAITING_AUTHENTICATION_STATE,
                 },
-                test_transaction_runner::TestTransactionRunner,
             },
             dto::webauthn_request::{
                 FinishAuthenticationRequest, FinishSignupRequest, SignupCompleteState,
                 SignupWaitingAuthenticationState, VerifyEmailRequest,
             },
+            mock_repository::MockRepository,
+            test_transaction_runner::TestTransactionRunner,
         },
     },
     utility::rand::generate_random_bytes,

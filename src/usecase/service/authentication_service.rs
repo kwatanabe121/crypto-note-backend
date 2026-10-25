@@ -499,10 +499,4 @@ where
 mod tests;
 
 #[cfg(test)]
-mod mock_repository;
-
-#[cfg(test)]
-mod test_transaction_runner;
-
-#[cfg(test)]
 mod test_data;
