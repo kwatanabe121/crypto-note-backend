@@ -60,7 +60,7 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
 
         let vault_structure = VaultStructure {
             vault_id,
-            nodes: latest_revisions_collection.get_children_of(vault_id, None),
+            nodes: latest_revisions_collection.get_children_of(vault_id, None)?,
         };
         Ok(vault_structure)
     }

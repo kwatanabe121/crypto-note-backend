@@ -1,3 +1,4 @@
+use serde::Serialize;
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -5,10 +6,19 @@ use crate::usecase::{
     port::persistence::dto::{AppDateTime, ByteArray},
 };
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum NodeKind {
     Directory,
     File,
+}
+
+impl Serialize for NodeKind {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(&self.to_string())
+    }
 }
 
 pub enum DirectoryTarget {

@@ -1,7 +1,10 @@
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::usecase::port::persistence::dto::{AppDateTime, ByteArray};
+use crate::usecase::port::persistence::{
+    dto::{AppDateTime, ByteArray},
+    vault::dto::node_dto::NodeKind,
+};
 
 pub struct Vault {
     pub id: Uuid,
@@ -11,7 +14,7 @@ pub struct Vault {
     pub updated_at: AppDateTime,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct VaultStructure {
     pub vault_id: Uuid,
     pub nodes: Vec<NodeStructure>,
@@ -20,7 +23,7 @@ pub struct VaultStructure {
 #[derive(Debug, Clone, Serialize)]
 pub struct NodeStructure {
     pub node_id: Uuid,
-    pub kind: String,
+    pub kind: NodeKind,
     pub current_revision_id: Uuid,
     pub current_revision_serial_number: u64,
     pub metadata_payload: Option<ByteArray>,
