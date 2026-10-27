@@ -6,7 +6,7 @@ use crate::usecase::{
     port::persistence::dto::{AppDateTime, ByteArray},
 };
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NodeKind {
     Directory,
     File,
@@ -48,6 +48,7 @@ impl TryFrom<&str> for NodeKind {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub id: Uuid,
     pub vault_id: Uuid,
@@ -57,6 +58,7 @@ pub struct Node {
     pub updated_at: AppDateTime,
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct LatestNodeRevision {
     pub node_id: Uuid,
     pub vault_id: Uuid,

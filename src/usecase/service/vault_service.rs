@@ -132,14 +132,18 @@ where
         metadata: ByteArray,
         content: Option<ByteArray>,
     ) -> Result<Node> {
-        // S3アップロードタスク登録
-        let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+        let content = match content {
+            None => None,
+            Some(content_payload) => {
+                // S3アップロードタスク登録
+                let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+                Some((content_payload_id, content_payload))
+            }
+        };
 
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
-                    let content = content.map(|content| (content_payload_id, content));
-
                     repository
                         .trn_node()
                         .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
@@ -156,14 +160,18 @@ where
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
     ) -> Result<LatestNodeRevision> {
-        // S3アップロードタスク登録
-        let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+        let content = match content {
+            None => None,
+            Some(content_payload) => {
+                // S3アップロードタスク登録
+                let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+                Some((content_payload_id, content_payload))
+            }
+        };
 
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
-                    let content = content.map(|content| (content_payload_id, content));
-
                     repository
                         .trn_node()
                         .add_new_revision(node_id, vault_key_id, metadata, content)

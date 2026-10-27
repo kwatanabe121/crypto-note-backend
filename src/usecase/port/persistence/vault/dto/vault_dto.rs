@@ -14,13 +14,13 @@ pub struct Vault {
     pub updated_at: AppDateTime,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct VaultStructure {
     pub vault_id: Uuid,
     pub nodes: Vec<NodeStructure>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct NodeStructure {
     pub node_id: Uuid,
     pub kind: NodeKind,
