@@ -595,7 +595,7 @@ fn create_directory_node() {
         };
 
         let vault_id_to_be_passed = Uuid::now_v7();
-        let kind_to_be_passed = NodeKind::File;
+        let kind_to_be_passed = NodeKind::Directory;
         let parent_id_to_be_passed = Some(Uuid::now_v7());
         let vault_key_id_to_be_passed = Uuid::now_v7();
         let metadata_to_be_passed = generate_random_bytes(23).unwrap();
