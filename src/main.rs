@@ -40,7 +40,13 @@ async fn main() {
         .profile_name("localstack");
 
     let config = builder.load().await;
-    let client = aws_sdk_s3::Client::new(&config);
+    let s3_builder = aws_sdk_s3::config::Builder::from(&config);
+
+    #[cfg(debug_assertions)]
+    let s3_builder = s3_builder.force_path_style(true);
+
+    let s3_config = s3_builder.build();
+    let client = aws_sdk_s3::Client::from_conf(s3_config);
     let s3_client = S3ClientService::new(client);
 
     // DB connection
