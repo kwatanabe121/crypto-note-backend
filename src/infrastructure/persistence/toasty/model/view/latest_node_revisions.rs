@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::{
     infrastructure::persistence::toasty::model::authentication::jiff_to_chrono,
     usecase::{
-        error::UsecaseError,
+        error::{Result, UsecaseError},
         port::persistence::vault::dto::{
             node_dto::{LatestNodeRevision, NodeKind},
             vault_dto::NodeStructure,
@@ -20,6 +20,7 @@ pub struct LatestNodeRevisionsRecord {
     #[key]
     pub node_id: Uuid,
     pub vault_key_id: Uuid,
+    #[index]
     pub parent_id: Option<Uuid>,
     pub kind: String,
     pub created_at: jiff::Timestamp, // nodes.created_at
@@ -44,6 +45,13 @@ pub struct LatestNodeRevisionsRecord {
 
     // from content_paylods table
     pub content_payload_id: Option<Uuid>,
+
+    // relations
+    #[belongs_to(key = parent_id, references = node_id)]
+    pub parent: toasty::Deferred<Option<LatestNodeRevisionsRecord>>,
+
+    #[has_many(pair = parent)]
+    pub children: toasty::Deferred<Vec<LatestNodeRevisionsRecord>>,
 }
 
 pub struct LatestNodeRevisionsRecordCollection {
@@ -76,38 +84,42 @@ impl LatestNodeRevisionsRecordCollection {
 }
 
 impl LatestNodeRevisionsRecordCollection {
-    pub fn get_children_of(&self, vault_id: Uuid, id: Option<Uuid>) -> Vec<NodeStructure> {
+    pub fn get_children_of(&self, vault_id: Uuid, id: Option<Uuid>) -> Result<Vec<NodeStructure>> {
         if let Some(vault_map) = self.map.get(&vault_id) {
             if let Some(children) = vault_map.get(&id) {
                 children
                     .iter()
-                    .map(|child| NodeStructure {
-                        node_id: child.node_id,
-                        kind: child.kind.clone(),
-                        current_revision_id: child.revision_id,
-                        current_revision_serial_number: child.serial_number,
-                        metadata_payload: child.metadata_payload.clone(),
-                        current_vault_key_id: child.vault_key_id,
-                        created_at: jiff_to_chrono(&child.created_at),
-                        updated_at: child
-                            .updated_at
-                            .map(|updated_at| jiff_to_chrono(&updated_at)),
-                        children: self.get_children_of(vault_id, Some(child.node_id)),
+                    .map(|child| {
+                        let children = self.get_children_of(vault_id, Some(child.node_id))?;
+                        let kind = NodeKind::try_from(child.kind.as_str())?;
+                        Ok(NodeStructure {
+                            node_id: child.node_id,
+                            kind,
+                            current_revision_id: child.revision_id,
+                            current_revision_serial_number: child.serial_number,
+                            metadata_payload: child.metadata_payload.clone(),
+                            current_vault_key_id: child.vault_key_id,
+                            created_at: jiff_to_chrono(&child.created_at),
+                            updated_at: child
+                                .updated_at
+                                .map(|updated_at| jiff_to_chrono(&updated_at)),
+                            children,
+                        })
                     })
-                    .collect::<Vec<NodeStructure>>()
+                    .collect::<Result<Vec<NodeStructure>>>()
             } else {
-                Vec::new()
+                Ok(Vec::new())
             }
         } else {
-            Vec::new()
+            Ok(Vec::new())
         }
     }
 }
 
 impl TryFrom<LatestNodeRevisionsRecord> for LatestNodeRevision {
     type Error = UsecaseError;
-    fn try_from(value: LatestNodeRevisionsRecord) -> Result<Self, Self::Error> {
-        let kind = NodeKind::try_from(value.kind)?;
+    fn try_from(value: LatestNodeRevisionsRecord) -> std::result::Result<Self, Self::Error> {
+        let kind = NodeKind::try_from(value.kind.as_str())?;
         Ok(Self {
             node_id: value.node_id,
             vault_id: value.vault_id,

@@ -1,9 +1,15 @@
+use std::sync::Arc;
+
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::{
-        repository::authentication::tests::SEED_TEST_USER_SQL, test_db::TestDb,
-        toasty_transaction_runner::ToastyTransactionRunner,
+    infrastructure::persistence::{
+        s3_client_service::MockS3ClientServiceInterface,
+        toasty::{
+            repository::authentication::tests::SEED_TEST_USER_SQL, test_db::TestDb,
+            toasty_transaction_runner::ToastyTransactionRunner,
+        },
     },
     usecase::{
         error::UsecaseError,
@@ -27,7 +33,10 @@ fn transaction_positive_test() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut test_db = TestDb::new().await;
         let db = test_db.toasty_db().await.clone();
-        let mut transaction = ToastyTransactionRunner::new(db);
+        let mut transaction = ToastyTransactionRunner::new(
+            db,
+            Arc::new(Mutex::new(MockS3ClientServiceInterface::new())),
+        );
 
         let user_id = Uuid::now_v7();
         let user_master_key_id = Uuid::now_v7();
@@ -138,7 +147,10 @@ fn transaction_negative_test() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut test_db = TestDb::new().await;
         let db = test_db.toasty_db().await.clone();
-        let mut transaction = ToastyTransactionRunner::new(db);
+        let mut transaction = ToastyTransactionRunner::new(
+            db,
+            Arc::new(Mutex::new(MockS3ClientServiceInterface::new())),
+        );
 
         // insertのチェック
         let user_id = Uuid::now_v7();

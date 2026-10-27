@@ -8,6 +8,7 @@ use crate::{
         s3_client_service::S3ClientServiceInterface,
         s3_constants::CONTENT_PAYLOAD_BUCKET,
         toasty::model::{
+            authentication::jiff_to_chrono,
             vault::{
                 content_payloads::ContentPayloadsRecord, contents::ContentsRecord,
                 metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
@@ -23,7 +24,10 @@ use crate::{
         port::persistence::{
             dto::ByteArray,
             vault::{
-                dto::node_dto::{LatestNodeRevision, Node, NodeKind},
+                dto::node_dto::{
+                    ContentPayload, DirectoryTarget, LatestNodeRevision, MetadataPayload, Node,
+                    NodeKind, NodeRevision,
+                },
                 node_repository::{NodeRepository, TransactionalNodeRepository},
             },
         },
@@ -48,13 +52,122 @@ impl<'a, E: Executor, S: S3ClientServiceInterface> ToastyNodeRepository<'a, E, S
 impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
     for ToastyNodeRepository<'a, E, S>
 {
-    async fn get_latest_node_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision> {
+    async fn get_node_with_latest_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision> {
         let latest_node_revision_record =
             LatestNodeRevisionsRecord::get_by_node_id(self.executor, node_id)
                 .await
                 .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(latest_node_revision_record.try_into()?)
+    }
+
+    async fn get_revisions(&mut self, node_id: Uuid) -> Result<Vec<NodeRevision>> {
+        let node_revision_records =
+            NodeRevisionsRecord::filter(NodeRevisionsRecord::fields().node_id().eq(node_id))
+                .include(NodeRevisionsRecord::fields().metadata().payloads())
+                .include(NodeRevisionsRecord::fields().content().paylods())
+                .order_by(NodeRevisionsRecord::fields().serial_number().asc())
+                .exec(self.executor)
+                .await
+                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let node_revisions = node_revision_records
+            .iter()
+            .map(|record| NodeRevision {
+                node_id: record.node_id,
+                serial_number: record.serial_number,
+                revision_id: record.id,
+                revised_at: jiff_to_chrono(&record.created_at),
+                metadata_id: record.metadata_id,
+                content_id: record.content_id,
+                metadata_payloads: record
+                    .metadata
+                    .get()
+                    .payloads
+                    .get()
+                    .iter()
+                    .map(|payload| MetadataPayload {
+                        metadata_payload_id: payload.id,
+                        vault_key_id: payload.vault_key_id,
+                        payload: payload.payload.clone(),
+                    })
+                    .collect(),
+                content_payloads: record
+                    .content
+                    .get()
+                    .as_ref()
+                    .map(|content| {
+                        content
+                            .paylods
+                            .get()
+                            .iter()
+                            .map(|payload| ContentPayload {
+                                content_payload_id: payload.id,
+                                vault_key_id: payload.vault_key_id,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or(Vec::new()),
+            })
+            .collect();
+
+        Ok(node_revisions)
+    }
+
+    async fn get_children_nodes_with_latest_revision(
+        &mut self,
+        directory: DirectoryTarget,
+    ) -> Result<Vec<LatestNodeRevision>> {
+        let query = match directory {
+            DirectoryTarget::VaultRoot(vault_id) => LatestNodeRevisionsRecord::filter(
+                LatestNodeRevisionsRecord::fields().vault_id().eq(vault_id),
+            )
+            .filter(LatestNodeRevisionsRecord::fields().parent_id().is_none()),
+
+            DirectoryTarget::DirectoryNode(parent_id) => {
+                // 親ノードがディレクトリかチェック
+                let node = NodesRecord::get_by_id(self.executor, parent_id)
+                    .await
+                    .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+                if node.kind != NodeKind::Directory.to_string() {
+                    return Err(UsecaseError::Validation(
+                        ValidationError::ParentNodeIsNotDirectory,
+                    ));
+                }
+
+                LatestNodeRevisionsRecord::filter(
+                    LatestNodeRevisionsRecord::fields()
+                        .parent_id()
+                        .eq(parent_id),
+                )
+            }
+        };
+
+        let latest_node_revision_records = query
+            .order_by(LatestNodeRevisionsRecord::fields().created_at().asc())
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let latest_node_revisions = latest_node_revision_records
+            .into_iter()
+            .map(LatestNodeRevision::try_from)
+            .collect::<Result<Vec<LatestNodeRevision>>>()?;
+
+        Ok(latest_node_revisions)
+    }
+
+    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray> {
+        let payload = self
+            .s3_client
+            .get(CONTENT_PAYLOAD_BUCKET, &content_payload_id.to_string())
+            .await?
+            .collect()
+            .await
+            .map_err(|_| UsecaseError::InternalServerError)?
+            .to_vec();
+
+        Ok(payload)
     }
 
     async fn issue_content_payload_id(&mut self) -> Result<Uuid> {
@@ -260,7 +373,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         .await
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        self.get_latest_node_revision(node_id).await
+        self.get_node_with_latest_revision(node_id).await
     }
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {

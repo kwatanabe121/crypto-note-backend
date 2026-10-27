@@ -247,7 +247,7 @@ pub fn assert_eq_node_structure(lhs: &NodeStructure, rhs: &TestNodeStructure) {
         assert_eq_node_structure(lchild, rchild);
     }
     assert_eq!(lhs.node_id, rhs.node_id);
-    assert_eq!(lhs.kind, rhs.kind);
+    assert_eq!(lhs.kind.to_string(), rhs.kind);
     assert_eq!(lhs.current_revision_id, rhs.current_revision_id);
     assert_eq!(
         lhs.current_revision_serial_number,

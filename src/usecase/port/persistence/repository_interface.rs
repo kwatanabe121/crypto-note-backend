@@ -1,11 +1,19 @@
-use crate::usecase::port::persistence::authentication::{
-    passkey_repository::PasskeyRepository,
-    user_master_key_repository::TransactionalUserMasterKeyRepository,
-    user_repository::{TransactionalUserRepository, UserRepository},
-    user_session_repository::UserSessionRepository,
-    webauthn_request_repository::WebAuthnRequestRepository,
+use crate::usecase::port::persistence::{
+    authentication::{
+        passkey_repository::PasskeyRepository,
+        user_master_key_repository::TransactionalUserMasterKeyRepository,
+        user_repository::{TransactionalUserRepository, UserRepository},
+        user_session_repository::UserSessionRepository,
+        webauthn_request_repository::WebAuthnRequestRepository,
+    },
+    vault::{
+        node_repository::{NodeRepository, TransactionalNodeRepository},
+        vault_key_repository::TransactionalVaultKeyRepository,
+        vault_repository::{TransactionalVaultRepository, VaultRepository},
+    },
 };
 
+// 認証系リポジトリ
 pub trait HasUserRepository {
     type UR<'a>: UserRepository + Send
     where
@@ -48,15 +56,60 @@ pub trait HasTransactionalUserMasterKeyRepository {
     fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a>;
 }
 
+// 保管庫系リポジトリ
+pub trait HasTransactionalVaultKeyRepository {
+    type TVKR<'a>: TransactionalVaultKeyRepository + Send
+    where
+        Self: 'a;
+    fn trn_vault_key<'a>(&'a mut self) -> Self::TVKR<'a>;
+}
+
+pub trait HasVaultRepository {
+    type VR<'a>: VaultRepository + Send
+    where
+        Self: 'a;
+    fn vault<'a>(&'a mut self) -> Self::VR<'a>;
+}
+
+pub trait HasTransactionalVaultRepository {
+    type TVR<'a>: TransactionalVaultRepository + Send
+    where
+        Self: 'a;
+    fn trn_vault<'a>(&'a mut self) -> Self::TVR<'a>;
+}
+
+pub trait HasNodeRepository {
+    type NR<'a>: NodeRepository + Send
+    where
+        Self: 'a;
+    fn node<'a>(&'a mut self) -> Self::NR<'a>;
+}
+
+pub trait HasTransactionalNodeRepository {
+    type TNR<'a>: TransactionalNodeRepository + Send
+    where
+        Self: 'a;
+    fn trn_node<'a>(&'a mut self) -> Self::TNR<'a>;
+}
+
 /// トランザクション無しでも動作可能なリポジトリ
 pub trait HasNonTransactionalRepository:
-    HasUserRepository + HasPasskeyRepository + HasWebAuthnRequestRepository + HasUserSessionRepository
+    HasUserRepository
+    + HasPasskeyRepository
+    + HasWebAuthnRequestRepository
+    + HasUserSessionRepository
+    + HasVaultRepository
+    + HasNodeRepository
 {
 }
 
 /// トランザクション必須のリポジトリ
 pub trait HasTransactionalRepository:
-    HasTransactionalUserMasterKeyRepository + HasTransactionalUserRepository
+    HasTransactionalUserMasterKeyRepository
+    + HasTransactionalUserRepository
+    + HasTransactionalVaultKeyRepository
+    + HasTransactionalVaultRepository
+    + HasTransactionalNodeRepository
 {
 }
 

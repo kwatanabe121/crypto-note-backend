@@ -3,7 +3,9 @@ use futures::future::BoxFuture;
 use toasty::Transaction;
 
 use crate::{
-    infrastructure::persistence::toasty::toasty_repository::ToastyRepository,
+    infrastructure::persistence::{
+        s3_client_service::S3ClientServiceInterface, toasty::toasty_repository::ToastyRepository,
+    },
     usecase::{
         error::{DbError, Result, UsecaseError},
         port::persistence::transaction_runner::TransactionRunner,
@@ -11,19 +13,20 @@ use crate::{
 };
 
 #[derive(Clone)]
-pub struct ToastyTransactionRunner {
+pub struct ToastyTransactionRunner<S: S3ClientServiceInterface> {
     db: toasty::Db,
+    s3_client: S,
 }
 
-impl ToastyTransactionRunner {
-    pub fn new(db: toasty::Db) -> Self {
-        Self { db }
+impl<S: S3ClientServiceInterface> ToastyTransactionRunner<S> {
+    pub fn new(db: toasty::Db, s3_client: S) -> Self {
+        Self { db, s3_client }
     }
 }
 
 #[async_trait]
-impl TransactionRunner for ToastyTransactionRunner {
-    type R<'a> = ToastyRepository<Transaction<'a>>;
+impl<S: S3ClientServiceInterface + Clone + Send> TransactionRunner for ToastyTransactionRunner<S> {
+    type R<'a> = ToastyRepository<Transaction<'a>, S>;
 
     async fn run<'s, 'tx, T, F>(&'s mut self, operation: F) -> Result<T>
     where
@@ -32,7 +35,7 @@ impl TransactionRunner for ToastyTransactionRunner {
         's: 'tx,
     {
         let tx = self.db.transaction().await.map_err(UsecaseError::from)?;
-        let mut repository = ToastyRepository::new(tx);
+        let mut repository = ToastyRepository::new(tx, self.s3_client.clone());
         let result = operation(&mut repository).await;
 
         match result {

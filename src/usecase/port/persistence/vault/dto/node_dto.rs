@@ -1,3 +1,4 @@
+use serde::Serialize;
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -5,10 +6,24 @@ use crate::usecase::{
     port::persistence::dto::{AppDateTime, ByteArray},
 };
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NodeKind {
     Directory,
     File,
+}
+
+impl Serialize for NodeKind {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
+pub enum DirectoryTarget {
+    VaultRoot(Uuid),
+    DirectoryNode(Uuid),
 }
 
 impl ToString for NodeKind {
@@ -20,9 +35,9 @@ impl ToString for NodeKind {
     }
 }
 
-impl TryFrom<String> for NodeKind {
+impl TryFrom<&str> for NodeKind {
     type Error = UsecaseError;
-    fn try_from(value: String) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         match &value[..] {
             "directory" => Ok(NodeKind::Directory),
             "file" => Ok(NodeKind::File),
@@ -33,6 +48,7 @@ impl TryFrom<String> for NodeKind {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub id: Uuid,
     pub vault_id: Uuid,
@@ -42,6 +58,7 @@ pub struct Node {
     pub updated_at: AppDateTime,
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct LatestNodeRevision {
     pub node_id: Uuid,
     pub vault_id: Uuid,
@@ -57,4 +74,26 @@ pub struct LatestNodeRevision {
     pub metadata_payload_id: Option<Uuid>,
     pub metadata_payload: Option<ByteArray>,
     pub content_payload_id: Option<Uuid>,
+}
+
+pub struct MetadataPayload {
+    pub metadata_payload_id: Uuid,
+    pub vault_key_id: Uuid,
+    pub payload: ByteArray,
+}
+
+pub struct ContentPayload {
+    pub content_payload_id: Uuid,
+    pub vault_key_id: Uuid,
+}
+
+pub struct NodeRevision {
+    pub node_id: Uuid,
+    pub serial_number: u64,
+    pub revision_id: Uuid,
+    pub revised_at: AppDateTime,
+    pub metadata_id: Uuid,
+    pub content_id: Option<Uuid>,
+    pub metadata_payloads: Vec<MetadataPayload>,
+    pub content_payloads: Vec<ContentPayload>,
 }
