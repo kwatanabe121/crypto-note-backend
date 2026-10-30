@@ -1,0 +1,190 @@
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{Query, State},
+    routing::{get, post},
+};
+
+use crate::{
+    presentation::vault::request::{
+        GetNodePayloadRequest, GetNodeRequest, GetNodeRevisionRequest, GetVaultDirectoryRequest,
+        PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+    },
+    usecase::{
+        error::{UsecaseError, ValidationError},
+        port::{
+            persistence::{
+                dto::ByteArray,
+                vault::dto::{
+                    node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeRevision},
+                    vault_dto::Vault,
+                },
+            },
+            service::vault_service::VaultServiceInterface,
+        },
+    },
+    utility::base64::base64decode,
+};
+
+#[derive(Clone)]
+struct VaultHandlerState<V: VaultServiceInterface> {
+    pub vault_service: V,
+}
+
+pub fn create_vault_handler<V>(vault_service: V) -> Router
+where
+    V: VaultServiceInterface + Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route("/", get(get_vault_directory::<V>))
+        .route("/", post(create_vault::<V>))
+        .route("/node", get(get_node::<V>))
+        .route("/node", post(create_node::<V>))
+        .route("/node/revisions", get(get_revisions::<V>))
+        .route("/node/revisions", post(add_new_revision::<V>))
+        .route("/node/payload", get(get_node_payload::<V>))
+        .with_state(VaultHandlerState { vault_service })
+}
+
+async fn create_vault<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Json(req): Json<PostCreateVaultRequest>,
+) -> Result<Json<Vault>, UsecaseError> {
+    let PostCreateVaultRequest {
+        vault_name_base64,
+        vault_key_wrap_base64,
+        user_id,
+        wrapper_user_master_key_id,
+    } = req;
+
+    // base64デコード
+    let vault_name = base64decode(vault_name_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let vault_key_wrap = base64decode(vault_key_wrap_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+
+    let vault = state
+        .vault_service
+        .create_vault(
+            vault_name,
+            vault_key_wrap,
+            user_id,
+            wrapper_user_master_key_id,
+        )
+        .await?;
+
+    Ok(Json(vault))
+}
+
+async fn get_vault_directory<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Query(req): Query<GetVaultDirectoryRequest>,
+) -> Result<Json<Vec<LatestNodeRevision>>, UsecaseError> {
+    let GetVaultDirectoryRequest {
+        vault_id,
+        directory_node_id,
+    } = req;
+
+    let directory = match (vault_id, directory_node_id) {
+        (None, None) | (Some(_), Some(_)) => {
+            return Err(UsecaseError::Validation(
+                ValidationError::InvalidRequestParameter,
+            ));
+        }
+        (Some(vault_id), None) => DirectoryTarget::VaultRoot(vault_id),
+        (None, Some(directory_node_id)) => DirectoryTarget::DirectoryNode(directory_node_id),
+    };
+
+    let children = state
+        .vault_service
+        .get_children_nodes_with_latest_revision(directory)
+        .await?;
+
+    Ok(Json(children))
+}
+
+async fn get_node<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Query(req): Query<GetNodeRequest>,
+) -> Result<Json<LatestNodeRevision>, UsecaseError> {
+    let latest_node_revision = state
+        .vault_service
+        .get_node_with_latest_revision(req.node_id)
+        .await?;
+
+    Ok(Json(latest_node_revision))
+}
+
+async fn create_node<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    body: Bytes,
+) -> Result<Json<Node>, UsecaseError> {
+    let PostCreateNodeRequest {
+        vault_id,
+        kind,
+        parent_id,
+        vault_key_id,
+        metadata_base64,
+        content,
+    } = PostCreateNodeRequest::try_from(body.as_ref())?;
+
+    // メモリ節約のためドロップ
+    drop(body);
+
+    let metadata = base64decode(metadata_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+
+    let node = state
+        .vault_service
+        .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
+        .await?;
+
+    Ok(Json(node))
+}
+
+async fn get_revisions<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Query(req): Query<GetNodeRevisionRequest>,
+) -> Result<Json<Vec<NodeRevision>>, UsecaseError> {
+    let revisions = state.vault_service.get_node_revisions(req.node_id).await?;
+    Ok(Json(revisions))
+}
+
+async fn add_new_revision<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    body: Bytes,
+) -> Result<Json<LatestNodeRevision>, UsecaseError> {
+    let PostAddNewRevisionRequeste {
+        node_id,
+        vault_key_id,
+        metadata_base64,
+        content,
+    } = PostAddNewRevisionRequeste::try_from(body.as_ref())?;
+
+    // base64デコード
+    let metadata = if let Some(metadata_base64) = metadata_base64 {
+        Some(
+            base64decode(metadata_base64)
+                .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?,
+        )
+    } else {
+        None
+    };
+
+    let latest_node_revision = state
+        .vault_service
+        .add_new_revision(node_id, vault_key_id, metadata, content)
+        .await?;
+
+    Ok(Json(latest_node_revision))
+}
+
+async fn get_node_payload<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Query(req): Query<GetNodePayloadRequest>,
+) -> Result<ByteArray, UsecaseError> {
+    state
+        .vault_service
+        .get_content_payload(req.node_id, req.serial_number, req.vault_key_id)
+        .await
+}

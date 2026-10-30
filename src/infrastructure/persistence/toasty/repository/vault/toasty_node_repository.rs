@@ -157,10 +157,44 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         Ok(latest_node_revisions)
     }
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray> {
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray> {
+        let content_payload_record = ContentPayloadsRecord::all()
+            .include(ContentPayloadsRecord::fields().content().revisions().node())
+            .filter(
+                ContentPayloadsRecord::fields()
+                    .content()
+                    .revisions()
+                    .node()
+                    .id()
+                    .eq(vec![node_id]),
+            )
+            .filter(
+                ContentPayloadsRecord::fields()
+                    .content()
+                    .revisions()
+                    .serial_number()
+                    .eq(vec![serial_number]),
+            )
+            .filter(
+                ContentPayloadsRecord::fields()
+                    .vault_key_id()
+                    .eq(vault_key_id),
+            )
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
         let payload = self
             .s3_client
-            .get(CONTENT_PAYLOAD_BUCKET, &content_payload_id.to_string())
+            .get(
+                CONTENT_PAYLOAD_BUCKET,
+                &content_payload_record.id.to_string(),
+            )
             .await?
             .collect()
             .await

@@ -32,7 +32,7 @@ pub enum NotesServiceError {
 
 #[derive(Debug, PartialEq)]
 pub enum ValidationError {
-    MultipartParseFailed,
+    OctetStreamParseError,
     NothingToUpdate,
     EmailUnmatched,
     Bas64DecodeFailed,
@@ -94,8 +94,8 @@ impl IntoResponse for UsecaseError {
                 }
             },
             UsecaseError::Validation(e) => match e {
-                ValidationError::MultipartParseFailed => {
-                    (StatusCode::BAD_REQUEST, "failed to parse multipart").into_response()
+                ValidationError::OctetStreamParseError => {
+                    (StatusCode::BAD_REQUEST, "failed to parse octet-stream").into_response()
                 }
                 ValidationError::NothingToUpdate => {
                     (StatusCode::BAD_REQUEST, "nothing to update").into_response()

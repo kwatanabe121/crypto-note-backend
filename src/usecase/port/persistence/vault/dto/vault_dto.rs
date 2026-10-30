@@ -6,6 +6,7 @@ use crate::usecase::port::persistence::{
     vault::dto::node_dto::NodeKind,
 };
 
+#[derive(Serialize)]
 pub struct Vault {
     pub id: Uuid,
     pub owner_user_id: Uuid,

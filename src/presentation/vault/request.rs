@@ -1,0 +1,111 @@
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::{
+    presentation::vault::request_parser::parse_body_into_string_and_bytes,
+    usecase::{
+        error::{UsecaseError, ValidationError},
+        port::persistence::{dto::ByteArray, vault::dto::node_dto::NodeKind},
+    },
+};
+
+#[derive(Deserialize)]
+pub struct PostCreateVaultRequest {
+    pub vault_name_base64: String,
+    pub vault_key_wrap_base64: String,
+    pub user_id: Uuid,
+    pub wrapper_user_master_key_id: Uuid,
+}
+
+#[derive(Deserialize)]
+pub struct GetVaultDirectoryRequest {
+    pub vault_id: Option<Uuid>,
+    pub directory_node_id: Option<Uuid>,
+}
+
+#[derive(Deserialize)]
+pub struct GetNodeRequest {
+    pub node_id: Uuid,
+}
+
+pub struct PostCreateNodeRequest {
+    pub vault_id: Uuid,
+    pub kind: NodeKind,
+    pub parent_id: Option<Uuid>,
+    pub vault_key_id: Uuid,
+    pub metadata_base64: String,
+    pub content: Option<ByteArray>,
+}
+
+#[derive(Deserialize)]
+struct PostCreateNodeRequestWithoutContent {
+    pub vault_id: Uuid,
+    pub kind: NodeKind,
+    pub parent_id: Option<Uuid>,
+    pub vault_key_id: Uuid,
+    pub metadata_base64: String,
+}
+
+impl TryFrom<&[u8]> for PostCreateNodeRequest {
+    type Error = UsecaseError;
+
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        let (json, content) = parse_body_into_string_and_bytes(value)?;
+
+        let json = serde_json::from_str::<PostCreateNodeRequestWithoutContent>(json)
+            .map_err(|_| UsecaseError::Validation(ValidationError::InvalidJsonFormat))?;
+
+        Ok(PostCreateNodeRequest {
+            vault_id: json.vault_id,
+            kind: json.kind,
+            parent_id: json.parent_id,
+            vault_key_id: json.vault_key_id,
+            metadata_base64: json.metadata_base64,
+            content: content.map(|bytes| bytes.to_vec()),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+pub struct GetNodeRevisionRequest {
+    pub node_id: Uuid,
+}
+
+pub struct PostAddNewRevisionRequeste {
+    pub node_id: Uuid,
+    pub vault_key_id: Uuid,
+    pub metadata_base64: Option<String>,
+    pub content: Option<ByteArray>,
+}
+
+#[derive(Deserialize)]
+struct PostAddNewRevisionRequestWithoutContent {
+    pub node_id: Uuid,
+    pub vault_key_id: Uuid,
+    pub metadata_base64: Option<String>,
+}
+
+impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
+    type Error = UsecaseError;
+
+    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+        let (json, content) = parse_body_into_string_and_bytes(value)?;
+
+        let json = serde_json::from_str::<PostAddNewRevisionRequestWithoutContent>(json)
+            .map_err(|_| UsecaseError::Validation(ValidationError::InvalidJsonFormat))?;
+
+        Ok(Self {
+            node_id: json.node_id,
+            vault_key_id: json.vault_key_id,
+            metadata_base64: json.metadata_base64,
+            content: content.map(|bytes| bytes.to_vec()),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+pub struct GetNodePayloadRequest {
+    pub node_id: Uuid,
+    pub serial_number: u64,
+    pub vault_key_id: Uuid,
+}

@@ -6,8 +6,8 @@ use crate::usecase::{
     port::persistence::{
         dto::ByteArray,
         vault::dto::{
-            node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind},
-            vault_dto::{Vault, VaultStructure},
+            node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision},
+            vault_dto::Vault,
         },
     },
 };
@@ -22,14 +22,21 @@ pub trait VaultServiceInterface {
         wrapper_user_master_key_id: Uuid,
     ) -> Result<Vault>;
 
-    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure>;
+    async fn get_node_with_latest_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision>;
 
-    async fn get_directory_content(
+    async fn get_node_revisions(&mut self, node_id: Uuid) -> Result<Vec<NodeRevision>>;
+
+    async fn get_children_nodes_with_latest_revision(
         &mut self,
         directory: DirectoryTarget,
     ) -> Result<Vec<LatestNodeRevision>>;
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray>;
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray>;
 
     async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()>;
 

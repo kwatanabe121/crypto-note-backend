@@ -1,29 +1,34 @@
 use async_trait::async_trait;
 use uuid::Uuid;
 
-use crate::usecase::{
-    error::Result,
-    port::{
-        persistence::{
-            dto::ByteArray,
-            repository_interface::{
-                HasAllRepository, HasNonTransactionalRepository, HasTransactionalNodeRepository,
-                HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
-                HasVaultRepository,
-            },
-            transaction_runner::TransactionRunner,
-            vault::{
-                dto::{
-                    node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind},
-                    vault_dto::{Vault, VaultStructure},
+use crate::{
+    usecase::{
+        error::Result,
+        port::{
+            persistence::{
+                dto::ByteArray,
+                repository_interface::{
+                    HasAllRepository, HasNonTransactionalRepository,
+                    HasTransactionalNodeRepository, HasTransactionalVaultKeyRepository,
+                    HasTransactionalVaultRepository, HasVaultRepository,
                 },
-                node_repository::{NodeRepository, TransactionalNodeRepository},
-                vault_key_repository::TransactionalVaultKeyRepository,
-                vault_repository::{TransactionalVaultRepository, VaultRepository},
+                transaction_runner::TransactionRunner,
+                vault::{
+                    dto::{
+                        node_dto::{
+                            DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision,
+                        },
+                        vault_dto::Vault,
+                    },
+                    node_repository::{NodeRepository, TransactionalNodeRepository},
+                    vault_key_repository::TransactionalVaultKeyRepository,
+                    vault_repository::{TransactionalVaultRepository, VaultRepository},
+                },
             },
+            service::vault_service::VaultServiceInterface,
         },
-        service::vault_service::VaultServiceInterface,
     },
+    utility::rand::generate_uuid,
 };
 
 pub struct VaultService<R, TR> {
@@ -58,7 +63,7 @@ where
             .run(move |repository| {
                 Box::pin(async move {
                     // ID発行
-                    let vault_id = Uuid::now_v7();
+                    let vault_id = generate_uuid();
 
                     // 保管庫鍵作成
                     let (vault_key, _vault_key_wrap) = repository
@@ -83,11 +88,18 @@ where
             .await
     }
 
-    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure> {
-        self.repository.vault().get_vault_structure(vault_id).await
+    async fn get_node_with_latest_revision(&mut self, node_id: Uuid) -> Result<LatestNodeRevision> {
+        self.repository
+            .node()
+            .get_node_with_latest_revision(node_id)
+            .await
     }
 
-    async fn get_directory_content(
+    async fn get_node_revisions(&mut self, node_id: Uuid) -> Result<Vec<NodeRevision>> {
+        self.repository.node().get_revisions(node_id).await
+    }
+
+    async fn get_children_nodes_with_latest_revision(
         &mut self,
         directory: DirectoryTarget,
     ) -> Result<Vec<LatestNodeRevision>> {
@@ -97,10 +109,15 @@ where
             .await
     }
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray> {
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray> {
         self.repository
             .node()
-            .get_content_payload(content_payload_id)
+            .get_content_payload(node_id, serial_number, vault_key_id)
             .await
     }
 

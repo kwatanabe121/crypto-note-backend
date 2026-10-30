@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -6,7 +6,8 @@ use crate::usecase::{
     port::persistence::dto::{AppDateTime, ByteArray},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NodeKind {
     Directory,
     File,
@@ -48,7 +49,7 @@ impl TryFrom<&str> for NodeKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Node {
     pub id: Uuid,
     pub vault_id: Uuid,
@@ -58,7 +59,7 @@ pub struct Node {
     pub updated_at: AppDateTime,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LatestNodeRevision {
     pub node_id: Uuid,
     pub vault_id: Uuid,
@@ -76,17 +77,20 @@ pub struct LatestNodeRevision {
     pub content_payload_id: Option<Uuid>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct MetadataPayload {
     pub metadata_payload_id: Uuid,
     pub vault_key_id: Uuid,
     pub payload: ByteArray,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ContentPayload {
     pub content_payload_id: Uuid,
     pub vault_key_id: Uuid,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct NodeRevision {
     pub node_id: Uuid,
     pub serial_number: u64,

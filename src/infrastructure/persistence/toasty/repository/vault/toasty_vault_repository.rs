@@ -3,16 +3,11 @@ use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::model::{
-        vault::vaults::VaultsRecord,
-        view::latest_node_revisions::{
-            LatestNodeRevisionsRecord, LatestNodeRevisionsRecordCollection,
-        },
-    },
+    infrastructure::persistence::toasty::model::vault::vaults::VaultsRecord,
     usecase::{
         error::{ApplicationError, DbError, Result, UsecaseError, ValidationError},
         port::persistence::vault::{
-            dto::vault_dto::{Vault, VaultStructure},
+            dto::vault_dto::Vault,
             vault_repository::{TransactionalVaultRepository, VaultRepository},
         },
     },
@@ -46,23 +41,6 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(vault_record.into())
-    }
-
-    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure> {
-        let latest_revisions_record = LatestNodeRevisionsRecord::filter(
-            LatestNodeRevisionsRecord::fields().vault_id().eq(vault_id),
-        )
-        .exec(self.executor)
-        .await
-        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-        let latest_revisions_collection =
-            LatestNodeRevisionsRecordCollection::new(latest_revisions_record);
-
-        let vault_structure = VaultStructure {
-            vault_id,
-            nodes: latest_revisions_collection.get_children_of(vault_id, None)?,
-        };
-        Ok(vault_structure)
     }
 }
 

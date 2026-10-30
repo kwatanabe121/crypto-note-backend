@@ -6,10 +6,7 @@ use crate::{
         repository::{
             authentication::tests::SEED_TEST_USER_SQL,
             vault::{
-                tests::{
-                    SEED_TEST_VAULT_SQL, TEST_VAULT_ID, assert_eq_vault_structure,
-                    seed_vault_structure, test_vault_structure,
-                },
+                tests::{SEED_TEST_VAULT_SQL, seed_vault_structure, test_vault_structure},
                 toasty_vault_repository::ToastyVaultRepository,
             },
         },
@@ -393,19 +390,5 @@ fn delete_vault_node_remain() {
                 });
             assert!(is_inconsistent_data);
         }
-    });
-}
-
-#[test]
-fn get_vault_structure() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut test_db = TestDb::new().await;
-        test_db.execute_sql(SEED_TEST_USER_SQL).await;
-        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
-        seed_vault_structure(&mut test_db, test_vault_structure()).await;
-
-        let mut repository = ToastyVaultRepository::new(test_db.toasty_db().await);
-        let vault_structure = repository.get_vault_structure(TEST_VAULT_ID).await.unwrap();
-        assert_eq_vault_structure(&vault_structure, &test_vault_structure());
     });
 }

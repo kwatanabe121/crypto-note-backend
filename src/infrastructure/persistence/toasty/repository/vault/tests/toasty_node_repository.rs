@@ -13,9 +13,9 @@ use crate::{
                 vault::{
                     tests::{
                         SEED_TEST_VAULT_SQL, TEST_DATE, TEST_VAULT_ID, TEST_VAULT_KEY_ID,
-                        seed_vault_structure, test_content_id, test_metadata_id,
-                        test_metadata_payload_id, test_node_id, test_node_revision_id,
-                        test_vault_structure,
+                        seed_vault_structure, test_content_id, test_content_payload_id,
+                        test_metadata_id, test_metadata_payload_id, test_node_id,
+                        test_node_revision_id, test_vault_structure,
                     },
                     toasty_node_repository::ToastyNodeRepository,
                 },
@@ -1540,14 +1540,16 @@ fn get_content_payload() {
         seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
         let mut s3_client = MockS3ClientServiceInterface::new();
-        s3_client
-            .expect_get()
-            .returning(|_, _| Ok(ByteStream::from_static(b"content_payload")));
+        s3_client.expect_get().returning(|bucket, object_key| {
+            assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+            assert_eq!(object_key, test_content_payload_id(6).to_string());
+            Ok(ByteStream::from_static(b"content_payload"))
+        });
 
         let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await, s3_client);
 
         let payload = repository
-            .get_content_payload(Uuid::now_v7())
+            .get_content_payload(test_node_id(6), 0, TEST_VAULT_KEY_ID)
             .await
             .unwrap();
         assert_eq!(payload, b"content_payload");
@@ -1570,7 +1572,7 @@ fn get_content_payload_s3_error() {
         let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await, s3_client);
 
         let is_internal_server_error = repository
-            .get_content_payload(Uuid::now_v7())
+            .get_content_payload(test_node_id(6), 0, TEST_VAULT_KEY_ID)
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
