@@ -210,13 +210,7 @@ fn get_node_with_latest_revision() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 113,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let latest_node_revision_to_be_returned_clone = latest_node_revision_to_be_returned.clone();
@@ -277,13 +271,7 @@ fn get_directory_content() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 54,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(generate_random_bytes(13).unwrap()),
-            content_payload_id: Some(Uuid::now_v7()),
         }]
         .to_vec();
 
@@ -665,13 +653,7 @@ fn update_node_metadata_and_content() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -741,13 +723,7 @@ fn update_node_content_only() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -812,13 +788,7 @@ fn update_node_metadata_only() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -939,18 +909,13 @@ fn get_node_revisions() {
             NodeRevision {
                 node_id: Uuid::now_v7(),
                 serial_number: 13,
-                revision_id: Uuid::now_v7(),
                 revised_at: Utc::now(),
-                metadata_id: Uuid::now_v7(),
-                content_id: Some(Uuid::now_v7()),
                 metadata_payloads: vec![
                     MetadataPayload {
-                        metadata_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                         payload: b"metadata_payload".to_vec(),
                     },
                     MetadataPayload {
-                        metadata_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                         payload: b"metadata_payload_2".to_vec(),
                     },
@@ -958,11 +923,9 @@ fn get_node_revisions() {
                 .to_vec(),
                 content_payloads: vec![
                     ContentPayload {
-                        content_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                     },
                     ContentPayload {
-                        content_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                     },
                 ]
@@ -971,18 +934,13 @@ fn get_node_revisions() {
             NodeRevision {
                 node_id: Uuid::now_v7(),
                 serial_number: 29,
-                revision_id: Uuid::now_v7(),
                 revised_at: Utc::now(),
-                metadata_id: Uuid::now_v7(),
-                content_id: Some(Uuid::now_v7()),
                 metadata_payloads: vec![
                     MetadataPayload {
-                        metadata_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                         payload: b"metadata2_payload".to_vec(),
                     },
                     MetadataPayload {
-                        metadata_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                         payload: b"metadata2_payload_2".to_vec(),
                     },
@@ -990,11 +948,9 @@ fn get_node_revisions() {
                 .to_vec(),
                 content_payloads: vec![
                     ContentPayload {
-                        content_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                     },
                     ContentPayload {
-                        content_payload_id: Uuid::now_v7(),
                         vault_key_id: Uuid::now_v7(),
                     },
                 ]

@@ -130,13 +130,7 @@ impl TryFrom<LatestNodeRevisionsRecord> for LatestNodeRevision {
             updated_at: value
                 .updated_at
                 .map(|updated_at| jiff_to_chrono(&updated_at)),
-            revision_id: value.revision_id,
             serial_number: value.serial_number,
-            metadata_id: value.metadata_id,
-            content_id: value.content_id,
-            metadata_payload_id: value.metadata_payload_id,
-            metadata_payload: value.metadata_payload,
-            content_payload_id: value.content_payload_id,
         })
     }
 }

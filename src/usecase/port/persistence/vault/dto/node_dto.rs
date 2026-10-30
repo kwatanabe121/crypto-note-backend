@@ -68,25 +68,17 @@ pub struct LatestNodeRevision {
     pub kind: NodeKind,
     pub created_at: AppDateTime,
     pub updated_at: Option<AppDateTime>,
-    pub revision_id: Uuid,
     pub serial_number: u64,
-    pub metadata_id: Uuid,
-    pub content_id: Option<Uuid>,
-    pub metadata_payload_id: Option<Uuid>,
-    pub metadata_payload: Option<ByteArray>,
-    pub content_payload_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct MetadataPayload {
-    pub metadata_payload_id: Uuid,
     pub vault_key_id: Uuid,
     pub payload: ByteArray,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ContentPayload {
-    pub content_payload_id: Uuid,
     pub vault_key_id: Uuid,
 }
 
@@ -94,10 +86,7 @@ pub struct ContentPayload {
 pub struct NodeRevision {
     pub node_id: Uuid,
     pub serial_number: u64,
-    pub revision_id: Uuid,
     pub revised_at: AppDateTime,
-    pub metadata_id: Uuid,
-    pub content_id: Option<Uuid>,
     pub metadata_payloads: Vec<MetadataPayload>,
     pub content_payloads: Vec<ContentPayload>,
 }

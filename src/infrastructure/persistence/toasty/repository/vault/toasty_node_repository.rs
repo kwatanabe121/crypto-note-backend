@@ -76,10 +76,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
             .map(|record| NodeRevision {
                 node_id: record.node_id,
                 serial_number: record.serial_number,
-                revision_id: record.id,
                 revised_at: jiff_to_chrono(&record.created_at),
-                metadata_id: record.metadata_id,
-                content_id: record.content_id,
                 metadata_payloads: record
                     .metadata
                     .get()
@@ -87,7 +84,6 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
                     .get()
                     .iter()
                     .map(|payload| MetadataPayload {
-                        metadata_payload_id: payload.id,
                         vault_key_id: payload.vault_key_id,
                         payload: payload.payload.clone(),
                     })
@@ -102,7 +98,6 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
                             .get()
                             .iter()
                             .map(|payload| ContentPayload {
-                                content_payload_id: payload.id,
                                 vault_key_id: payload.vault_key_id,
                             })
                             .collect()
