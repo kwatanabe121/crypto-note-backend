@@ -43,6 +43,8 @@ pub enum ValidationError {
     ParentNodeIsNotInSameVault,
     ParentNodeIsNotDirectory,
     VaultKeyIdUnmatched,
+    NoContent,
+    ContentIsUnnecessary,
 }
 
 #[derive(Debug, PartialEq)]
@@ -126,6 +128,12 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::VaultKeyIdUnmatched => {
                     (StatusCode::BAD_REQUEST, "vault key id unmatched").into_response()
+                }
+                ValidationError::NoContent => {
+                    (StatusCode::BAD_REQUEST, "no content").into_response()
+                }
+                ValidationError::ContentIsUnnecessary => {
+                    (StatusCode::BAD_REQUEST, "content is unnecessary").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

@@ -16,7 +16,7 @@ use crate::{
             persistence::{
                 dto::ByteArray,
                 vault::dto::{
-                    node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeRevision},
+                    node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision},
                     vault_dto::Vault,
                 },
             },
@@ -131,6 +131,15 @@ async fn create_node<V: VaultServiceInterface>(
     // メモリ節約のためドロップ
     drop(body);
 
+    // バリデーション
+    if kind == NodeKind::File && content.is_none() {
+        return Err(UsecaseError::Validation(ValidationError::NoContent));
+    } else if kind == NodeKind::Directory && content.is_some() {
+        return Err(UsecaseError::Validation(
+            ValidationError::ContentIsUnnecessary,
+        ));
+    }
+
     let metadata = base64decode(metadata_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
@@ -161,6 +170,11 @@ async fn add_new_revision<V: VaultServiceInterface>(
         content,
     } = PostAddNewRevisionRequeste::try_from(body.as_ref())?;
 
+    // バリデーション
+    if metadata_base64.is_none() && content.is_none() {
+        return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
+    }
+
     // base64デコード
     let metadata = if let Some(metadata_base64) = metadata_base64 {
         Some(
@@ -188,3 +202,6 @@ async fn get_node_payload<V: VaultServiceInterface>(
         .get_content_payload(req.node_id, req.serial_number, req.vault_key_id)
         .await
 }
+
+#[cfg(test)]
+pub mod tests;

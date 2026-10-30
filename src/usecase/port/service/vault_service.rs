@@ -12,6 +12,7 @@ use crate::usecase::{
     },
 };
 
+#[mockall::automock]
 #[async_trait]
 pub trait VaultServiceInterface {
     async fn create_vault(
