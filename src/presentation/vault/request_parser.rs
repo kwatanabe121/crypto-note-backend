@@ -32,8 +32,9 @@ impl<'a> ByteArrayParser<'a> {
     }
 
     fn consume_bytes(&mut self, n: usize) -> Result<&'a [u8]> {
-        let bytes = self.body.get(self.idx..(self.idx + n)).ok_or(PARSE_ERROR)?;
-        self.idx += n;
+        let end = self.idx.checked_add(n).ok_or(PARSE_ERROR)?;
+        let bytes = self.body.get(self.idx..end).ok_or(PARSE_ERROR)?;
+        self.idx = end;
 
         Ok(bytes)
     }
