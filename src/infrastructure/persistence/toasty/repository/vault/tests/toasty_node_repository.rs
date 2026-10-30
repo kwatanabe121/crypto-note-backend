@@ -13,8 +13,7 @@ use crate::{
                 vault::{
                     tests::{
                         SEED_TEST_VAULT_SQL, TEST_DATE, TEST_VAULT_ID, TEST_VAULT_KEY_ID,
-                        seed_vault_structure, test_content_id, test_metadata_id,
-                        test_metadata_payload_id, test_node_id, test_node_revision_id,
+                        seed_vault_structure, test_content_payload_id, test_node_id,
                         test_vault_structure,
                     },
                     toasty_node_repository::ToastyNodeRepository,
@@ -284,15 +283,7 @@ fn get_latest_node_revision() {
         assert_eq!(node_revision.kind, NodeKind::File);
         assert_eq!(node_revision.created_at, TEST_DATE);
         assert_eq!(node_revision.updated_at, Some(TEST_DATE));
-        assert_eq!(node_revision.revision_id, test_node_revision_id(3));
         assert_eq!(node_revision.serial_number, 0);
-        assert_eq!(node_revision.metadata_id, test_metadata_id(3));
-        assert_eq!(
-            node_revision.metadata_payload_id,
-            Some(test_metadata_payload_id(3))
-        );
-        assert_eq!(node_revision.content_id, Some(test_content_id(3)));
-        assert_eq!(node_revision.metadata_payload, Some(vec![0, 0, 0].to_vec()));
     });
 }
 
@@ -876,6 +867,24 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
                     err == UsecaseError::Validation(ValidationError::VaultKeyIdUnmatched)
                 });
             assert!(is_vault_key_id_unmatched_error);
+        }
+
+        // ディレクトリへのコンテンツ登録を禁止
+        {
+            test_db.execute_sql("INSERT INTO \"nodes\" (\"id\", \"vault_id\", \"parent_id\", \"kind\", \"created_at\", \"updated_at\")
+VALUES ('11111111-0000-0000-0002-000000000001', '11111111-0000-0000-0000-000000000000', null, 'directory', '2026-01-01T00:00:00.000000Z', '2026-01-01T00:00:00.000000Z');").await;
+
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let is_content_is_unnecessary_error = repository.add_new_revision(
+                Uuid::try_from("11111111-0000-0000-0002-000000000001").unwrap(),
+                TEST_VAULT_KEY_ID,
+                Some(b"metadata".to_vec()),
+                Some((Uuid::now_v7() ,b"content".to_vec()))
+            )
+            .await
+            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::ContentIsUnnecessary));
+            assert!(is_content_is_unnecessary_error);
         }
     });
 }
@@ -1540,14 +1549,16 @@ fn get_content_payload() {
         seed_vault_structure(&mut test_db, test_vault_structure()).await;
 
         let mut s3_client = MockS3ClientServiceInterface::new();
-        s3_client
-            .expect_get()
-            .returning(|_, _| Ok(ByteStream::from_static(b"content_payload")));
+        s3_client.expect_get().returning(|bucket, object_key| {
+            assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+            assert_eq!(object_key, test_content_payload_id(6).to_string());
+            Ok(ByteStream::from_static(b"content_payload"))
+        });
 
         let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await, s3_client);
 
         let payload = repository
-            .get_content_payload(Uuid::now_v7())
+            .get_content_payload(test_node_id(6), 0, TEST_VAULT_KEY_ID)
             .await
             .unwrap();
         assert_eq!(payload, b"content_payload");
@@ -1570,7 +1581,7 @@ fn get_content_payload_s3_error() {
         let mut repository = ToastyNodeRepository::new(test_db.toasty_db().await, s3_client);
 
         let is_internal_server_error = repository
-            .get_content_payload(Uuid::now_v7())
+            .get_content_payload(test_node_id(6), 0, TEST_VAULT_KEY_ID)
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);

@@ -21,7 +21,12 @@ pub trait NodeRepository {
         directory: DirectoryTarget,
     ) -> Result<Vec<LatestNodeRevision>>;
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray>;
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray>;
 
     async fn issue_content_payload_id(&mut self) -> Result<Uuid>;
 }
@@ -43,8 +48,13 @@ impl<T: NodeRepository + Send> NodeRepository for &mut T {
         T::get_children_nodes_with_latest_revision(&mut **self, directory).await
     }
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray> {
-        T::get_content_payload(&mut **self, content_payload_id).await
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray> {
+        T::get_content_payload(&mut **self, node_id, serial_number, vault_key_id).await
     }
 
     async fn issue_content_payload_id(&mut self) -> Result<Uuid> {

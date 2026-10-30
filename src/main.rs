@@ -13,8 +13,13 @@ use crypto_note::{
             },
         },
     },
-    presentation::handler::create_handler,
-    usecase::service::authentication_service::AuthenticationService,
+    presentation::{
+        authentication::auth_handler::create_auth_handler, handler::create_handler,
+        vault::vault_handler::create_vault_handler,
+    },
+    usecase::service::{
+        authentication_service::AuthenticationService, vault_service::VaultService,
+    },
 };
 use dotenvy::dotenv;
 use resend_rs::Resend;
@@ -91,14 +96,21 @@ async fn main() {
         .expect("failed to build webauthn_rs::Webauthn");
     let webauthn = Arc::new(webauthn);
 
-    // authentication service
-    let authentication_service =
-        AuthenticationService::new(repository, mail_service, transaction_runner, webauthn);
+    // services
+    let authentication_service = AuthenticationService::new(
+        repository.clone(),
+        mail_service.clone(),
+        transaction_runner.clone(),
+        webauthn.clone(),
+    );
+    let vault_service = VaultService::new(repository.clone(), transaction_runner.clone());
 
     // run server
+    let auth_handler = create_auth_handler(authentication_service);
+    let vault_handler = create_vault_handler(vault_service);
     let app = Router::new().nest(
         "/api",
-        create_handler(authentication_service).layer(TraceLayer::new_for_http()),
+        create_handler(auth_handler, vault_handler).layer(TraceLayer::new_for_http()),
     );
 
     let addr = "0.0.0.0:8080";

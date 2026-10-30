@@ -1,10 +1,7 @@
 use async_trait::async_trait;
 use uuid::Uuid;
 
-use crate::usecase::{
-    error::Result,
-    port::persistence::vault::dto::vault_dto::{Vault, VaultStructure},
-};
+use crate::usecase::{error::Result, port::persistence::vault::dto::vault_dto::Vault};
 
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
@@ -15,8 +12,6 @@ pub trait VaultRepository {
         owner_user_id: Uuid,
         current_vault_key_id: Uuid,
     ) -> Result<Vault>;
-
-    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure>;
 }
 
 #[async_trait]
@@ -28,10 +23,6 @@ impl<T: VaultRepository + Send> VaultRepository for &mut T {
         current_vault_key_id: Uuid,
     ) -> Result<Vault> {
         T::create_vault(&mut **self, vault_id, owner_user_id, current_vault_key_id).await
-    }
-
-    async fn get_vault_structure(&mut self, vault_id: Uuid) -> Result<VaultStructure> {
-        T::get_vault_structure(&mut **self, vault_id).await
     }
 }
 

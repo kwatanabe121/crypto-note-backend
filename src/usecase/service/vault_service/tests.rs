@@ -8,8 +8,11 @@ use crate::{
         error::{DbError, UsecaseError},
         port::{
             persistence::vault::dto::{
-                node_dto::{DirectoryTarget, LatestNodeRevision, Node, NodeKind},
-                vault_dto::{NodeStructure, Vault, VaultStructure},
+                node_dto::{
+                    ContentPayload, DirectoryTarget, LatestNodeRevision, MetadataPayload, Node,
+                    NodeKind, NodeRevision,
+                },
+                vault_dto::Vault,
                 vault_key_dto::{VaultKey, VaultKeyWrap},
             },
             service::vault_service::VaultServiceInterface,
@@ -192,49 +195,43 @@ fn create_vault_failed_to_create_vault() {
 }
 
 #[test]
-fn get_vault_structure() {
+fn get_node_with_latest_revision() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
 
-        let original_vault_id = Uuid::now_v7();
-        let original_vault_structure = VaultStructure {
-            vault_id: original_vault_id,
-            nodes: vec![NodeStructure {
-                node_id: Uuid::now_v7(),
-                kind: NodeKind::File,
-                current_revision_id: Uuid::now_v7(),
-                current_revision_serial_number: 1,
-                metadata_payload: Some(b"metadat_payload".to_vec()),
-                current_vault_key_id: Uuid::now_v7(),
-                children: Vec::new(),
-                created_at: Utc::now(),
-                updated_at: Some(Utc::now()),
-            }],
+        let latest_node_revision_to_be_returned = LatestNodeRevision {
+            node_id: Uuid::now_v7(),
+            vault_id: Uuid::now_v7(),
+            vault_key_id: Uuid::now_v7(),
+            parent_id: Some(Uuid::now_v7()),
+            kind: NodeKind::File,
+            created_at: Utc::now(),
+            updated_at: Some(Utc::now()),
+            serial_number: 113,
         };
-        let original_vault_structure_clone = original_vault_structure.clone();
+
+        let latest_node_revision_to_be_returned_clone = latest_node_revision_to_be_returned.clone();
         vault_service
             .repository
-            .vault
-            .expect_get_vault_structure()
+            .node
+            .expect_get_node_with_latest_revision()
             .once()
-            .returning(move |vault_id| {
-                assert_eq!(vault_id, original_vault_id);
-                Ok(original_vault_structure_clone.clone())
-            });
+            .returning(move |_| Ok(latest_node_revision_to_be_returned_clone.clone()));
 
-        let vault_structure = vault_service
-            .get_vault_structure(original_vault_id)
+        // テスト実行
+        let latest_node_revision = vault_service
+            .get_node_with_latest_revision(Uuid::now_v7())
             .await
             .unwrap();
-        assert_eq!(vault_structure, original_vault_structure);
+        assert_eq!(latest_node_revision, latest_node_revision_to_be_returned);
     });
 }
 
 #[test]
-fn get_vault_structure_fail() {
+fn get_node_with_latest_revision_fail() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
@@ -243,16 +240,17 @@ fn get_vault_structure_fail() {
 
         vault_service
             .repository
-            .vault
-            .expect_get_vault_structure()
+            .node
+            .expect_get_node_with_latest_revision()
             .once()
-            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
+            .returning(move |_| Err(UsecaseError::InternalServerError));
 
-        let is_query_failed = vault_service
-            .get_vault_structure(Uuid::now_v7())
+        // テスト実行
+        let is_internal_server_error = vault_service
+            .get_node_with_latest_revision(Uuid::now_v7())
             .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
-        assert!(is_query_failed);
+            .is_err_and(|err| err == UsecaseError::InternalServerError);
+        assert!(is_internal_server_error);
     });
 }
 
@@ -273,13 +271,7 @@ fn get_directory_content() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 54,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(generate_random_bytes(13).unwrap()),
-            content_payload_id: Some(Uuid::now_v7()),
         }]
         .to_vec();
 
@@ -299,7 +291,7 @@ fn get_directory_content() {
         // テスト実行
         let directory = DirectoryTarget::DirectoryNode(Uuid::now_v7());
         let directory_content = vault_service
-            .get_directory_content(directory)
+            .get_children_nodes_with_latest_revision(directory)
             .await
             .unwrap();
 
@@ -325,7 +317,7 @@ fn get_directory_content_fail() {
         // テスト実行
         let directory = DirectoryTarget::DirectoryNode(Uuid::now_v7());
         let is_internal_server_error = vault_service
-            .get_directory_content(directory)
+            .get_children_nodes_with_latest_revision(directory)
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
@@ -340,31 +332,30 @@ fn get_content_payload() {
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
 
-        let content_payload_id_to_repository = Arc::new(Mutex::new(None::<Uuid>));
+        let node_id_to_be_passed = Uuid::now_v7();
+        let serial_number_to_be_passed = 13;
+        let vault_key_id_to_be_passed = Uuid::now_v7();
 
-        let content_payload_id_to_node_repository = content_payload_id_to_repository.clone();
         vault_service
             .repository
             .node
             .expect_get_content_payload()
             .once()
-            .returning(move |content_payload_id| {
-                let mut guard = content_payload_id_to_node_repository.lock().unwrap();
-                *guard = Some(content_payload_id);
+            .returning(move |node_id, serial_number, vault_key_id| {
+                assert_eq!(node_id, node_id_to_be_passed);
+                assert_eq!(serial_number, serial_number_to_be_passed);
+                assert_eq!(vault_key_id, vault_key_id_to_be_passed);
                 Ok(b"content_payload".to_vec())
             });
 
-        let content_payload_id = Uuid::now_v7();
         let content_payload = vault_service
-            .get_content_payload(content_payload_id)
+            .get_content_payload(
+                node_id_to_be_passed,
+                serial_number_to_be_passed,
+                vault_key_id_to_be_passed,
+            )
             .await
             .unwrap();
-
-        let content_payload_id_to_repository = content_payload_id_to_repository.lock().unwrap();
-        assert_eq!(
-            (*content_payload_id_to_repository).unwrap(),
-            content_payload_id
-        );
         assert_eq!(content_payload, b"content_payload");
     });
 }
@@ -382,10 +373,10 @@ fn get_content_payload_fail() {
             .node
             .expect_get_content_payload()
             .once()
-            .returning(|_| Err(UsecaseError::InternalServerError));
+            .returning(|_, _, _| Err(UsecaseError::InternalServerError));
 
         let is_internal_server_error = vault_service
-            .get_content_payload(Uuid::now_v7())
+            .get_content_payload(Uuid::now_v7(), 11, Uuid::now_v7())
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
@@ -662,13 +653,7 @@ fn update_node_metadata_and_content() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -738,13 +723,7 @@ fn update_node_content_only() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -809,13 +788,7 @@ fn update_node_metadata_only() {
             kind: NodeKind::File,
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
-            revision_id: Uuid::now_v7(),
             serial_number: 154,
-            metadata_id: Uuid::now_v7(),
-            content_id: Some(Uuid::now_v7()),
-            metadata_payload_id: Some(Uuid::now_v7()),
-            metadata_payload: Some(b"metadata_payload_to_be_returned".to_vec()),
-            content_payload_id: Some(Uuid::now_v7()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -918,6 +891,107 @@ fn update_node_failed_to_add_new_revision() {
                 Some(generate_random_bytes(11).unwrap()),
                 Some(generate_random_bytes(13).unwrap()),
             )
+            .await
+            .is_err_and(|err| err == UsecaseError::InternalServerError);
+        assert!(is_internal_server_error);
+    });
+}
+
+#[test]
+fn get_node_revisions() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let revisions_to_be_returned = vec![
+            NodeRevision {
+                node_id: Uuid::now_v7(),
+                serial_number: 13,
+                revised_at: Utc::now(),
+                metadata_payloads: vec![
+                    MetadataPayload {
+                        vault_key_id: Uuid::now_v7(),
+                        payload: b"metadata_payload".to_vec(),
+                    },
+                    MetadataPayload {
+                        vault_key_id: Uuid::now_v7(),
+                        payload: b"metadata_payload_2".to_vec(),
+                    },
+                ]
+                .to_vec(),
+                content_payloads: vec![
+                    ContentPayload {
+                        vault_key_id: Uuid::now_v7(),
+                    },
+                    ContentPayload {
+                        vault_key_id: Uuid::now_v7(),
+                    },
+                ]
+                .to_vec(),
+            },
+            NodeRevision {
+                node_id: Uuid::now_v7(),
+                serial_number: 29,
+                revised_at: Utc::now(),
+                metadata_payloads: vec![
+                    MetadataPayload {
+                        vault_key_id: Uuid::now_v7(),
+                        payload: b"metadata2_payload".to_vec(),
+                    },
+                    MetadataPayload {
+                        vault_key_id: Uuid::now_v7(),
+                        payload: b"metadata2_payload_2".to_vec(),
+                    },
+                ]
+                .to_vec(),
+                content_payloads: vec![
+                    ContentPayload {
+                        vault_key_id: Uuid::now_v7(),
+                    },
+                    ContentPayload {
+                        vault_key_id: Uuid::now_v7(),
+                    },
+                ]
+                .to_vec(),
+            },
+        ]
+        .to_vec();
+
+        let revisions_to_be_returned_clone = revisions_to_be_returned.clone();
+        vault_service
+            .repository
+            .node
+            .expect_get_revisions()
+            .returning(move |_| Ok(revisions_to_be_returned_clone.clone()));
+
+        // テスト実行
+        let revisions = vault_service
+            .get_node_revisions(Uuid::now_v7())
+            .await
+            .unwrap();
+        assert_eq!(revisions, revisions_to_be_returned);
+    });
+}
+
+#[test]
+fn get_node_revisions_fail() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        vault_service
+            .repository
+            .node
+            .expect_get_revisions()
+            .returning(|_| Err(UsecaseError::InternalServerError));
+
+        // テスト実行
+        let is_internal_server_error = vault_service
+            .get_node_revisions(Uuid::now_v7())
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);

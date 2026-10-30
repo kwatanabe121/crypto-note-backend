@@ -32,7 +32,7 @@ pub enum NotesServiceError {
 
 #[derive(Debug, PartialEq)]
 pub enum ValidationError {
-    MultipartParseFailed,
+    OctetStreamParseError,
     NothingToUpdate,
     EmailUnmatched,
     Bas64DecodeFailed,
@@ -43,6 +43,8 @@ pub enum ValidationError {
     ParentNodeIsNotInSameVault,
     ParentNodeIsNotDirectory,
     VaultKeyIdUnmatched,
+    NoContent,
+    ContentIsUnnecessary,
 }
 
 #[derive(Debug, PartialEq)]
@@ -94,8 +96,8 @@ impl IntoResponse for UsecaseError {
                 }
             },
             UsecaseError::Validation(e) => match e {
-                ValidationError::MultipartParseFailed => {
-                    (StatusCode::BAD_REQUEST, "failed to parse multipart").into_response()
+                ValidationError::OctetStreamParseError => {
+                    (StatusCode::BAD_REQUEST, "failed to parse octet-stream").into_response()
                 }
                 ValidationError::NothingToUpdate => {
                     (StatusCode::BAD_REQUEST, "nothing to update").into_response()
@@ -126,6 +128,12 @@ impl IntoResponse for UsecaseError {
                 }
                 ValidationError::VaultKeyIdUnmatched => {
                     (StatusCode::BAD_REQUEST, "vault key id unmatched").into_response()
+                }
+                ValidationError::NoContent => {
+                    (StatusCode::BAD_REQUEST, "no content").into_response()
+                }
+                ValidationError::ContentIsUnnecessary => {
+                    (StatusCode::BAD_REQUEST, "content is unnecessary").into_response()
                 }
             },
             UsecaseError::Application(e) => match e {

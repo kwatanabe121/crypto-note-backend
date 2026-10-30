@@ -76,10 +76,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
             .map(|record| NodeRevision {
                 node_id: record.node_id,
                 serial_number: record.serial_number,
-                revision_id: record.id,
                 revised_at: jiff_to_chrono(&record.created_at),
-                metadata_id: record.metadata_id,
-                content_id: record.content_id,
                 metadata_payloads: record
                     .metadata
                     .get()
@@ -87,7 +84,6 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
                     .get()
                     .iter()
                     .map(|payload| MetadataPayload {
-                        metadata_payload_id: payload.id,
                         vault_key_id: payload.vault_key_id,
                         payload: payload.payload.clone(),
                     })
@@ -102,7 +98,6 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
                             .get()
                             .iter()
                             .map(|payload| ContentPayload {
-                                content_payload_id: payload.id,
                                 vault_key_id: payload.vault_key_id,
                             })
                             .collect()
@@ -157,10 +152,32 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         Ok(latest_node_revisions)
     }
 
-    async fn get_content_payload(&mut self, content_payload_id: Uuid) -> Result<ByteArray> {
+    async fn get_content_payload(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        vault_key_id: Uuid,
+    ) -> Result<ByteArray> {
+        let content_payload_record = ContentPayloadsRecord::filter_by_vault_key_id(vault_key_id)
+            .filter(
+                ContentPayloadsRecord::fields().content().revisions().any(
+                    NodeRevisionsRecord::fields().node_id().eq(node_id).and(
+                        NodeRevisionsRecord::fields()
+                            .serial_number()
+                            .eq(serial_number),
+                    ),
+                ),
+            )
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
         let payload = self
             .s3_client
-            .get(CONTENT_PAYLOAD_BUCKET, &content_payload_id.to_string())
+            .get(
+                CONTENT_PAYLOAD_BUCKET,
+                &content_payload_record.id.to_string(),
+            )
             .await?
             .collect()
             .await
@@ -309,6 +326,13 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         let node_record = NodesRecord::get_by_id(self.executor, node_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // ディレクトリにはコンテンツ登録しない
+        if node_record.kind == NodeKind::Directory.to_string() && content.is_some() {
+            return Err(UsecaseError::Validation(
+                ValidationError::ContentIsUnnecessary,
+            ));
+        }
 
         // 保管庫とノードのロックを取得
         self.lock_vault_record(node_record.vault_id).await?;
