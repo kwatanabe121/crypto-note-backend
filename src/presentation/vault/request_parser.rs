@@ -110,7 +110,7 @@ impl<'a> OctetStreamParser<'a> {
 /// バイト列をjsonと一つのバイナリデータにパース
 pub fn parse_body_into_string_and_bytes<'a>(body: &'a [u8]) -> Result<(&'a str, Option<&'a [u8]>)> {
     let chunks = OctetStreamParser::new(body)?.parse()?;
-    if chunks.len() < 1 {
+    if chunks.is_empty() || chunks.len() > 2 {
         return Err(PARSE_ERROR);
     }
 
