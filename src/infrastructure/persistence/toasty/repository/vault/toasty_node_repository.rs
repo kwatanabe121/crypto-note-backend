@@ -163,27 +163,15 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         serial_number: u64,
         vault_key_id: Uuid,
     ) -> Result<ByteArray> {
-        let content_payload_record = ContentPayloadsRecord::all()
-            .include(ContentPayloadsRecord::fields().content().revisions().node())
+        let content_payload_record = ContentPayloadsRecord::filter_by_vault_key_id(vault_key_id)
             .filter(
-                ContentPayloadsRecord::fields()
-                    .content()
-                    .revisions()
-                    .node()
-                    .id()
-                    .eq(vec![node_id]),
-            )
-            .filter(
-                ContentPayloadsRecord::fields()
-                    .content()
-                    .revisions()
-                    .serial_number()
-                    .eq(vec![serial_number]),
-            )
-            .filter(
-                ContentPayloadsRecord::fields()
-                    .vault_key_id()
-                    .eq(vault_key_id),
+                ContentPayloadsRecord::fields().content().revisions().any(
+                    NodeRevisionsRecord::fields().node_id().eq(node_id).and(
+                        NodeRevisionsRecord::fields()
+                            .serial_number()
+                            .eq(serial_number),
+                    ),
+                ),
             )
             .get(self.executor)
             .await
