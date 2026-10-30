@@ -31,6 +31,7 @@ use crate::{
     utility::rand::generate_uuid,
 };
 
+#[derive(Clone)]
 pub struct VaultService<R, TR> {
     repository: R,
     transaction: TR,
