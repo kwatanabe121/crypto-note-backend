@@ -327,6 +327,13 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        // ディレクトリにはコンテンツ登録しない
+        if node_record.kind == NodeKind::Directory.to_string() && content.is_some() {
+            return Err(UsecaseError::Validation(
+                ValidationError::ContentIsUnnecessary,
+            ));
+        }
+
         // 保管庫とノードのロックを取得
         self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;

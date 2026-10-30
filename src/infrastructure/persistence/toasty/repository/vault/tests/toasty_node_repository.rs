@@ -868,6 +868,24 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
                 });
             assert!(is_vault_key_id_unmatched_error);
         }
+
+        // ディレクトリへのコンテンツ登録を禁止
+        {
+            test_db.execute_sql("INSERT INTO \"nodes\" (\"id\", \"vault_id\", \"parent_id\", \"kind\", \"created_at\", \"updated_at\")
+VALUES ('11111111-0000-0000-0002-000000000001', '11111111-0000-0000-0000-000000000000', null, 'directory', '2026-01-01T00:00:00.000000Z', '2026-01-01T00:00:00.000000Z');").await;
+
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
+            let is_content_is_unnecessary_error = repository.add_new_revision(
+                Uuid::try_from("11111111-0000-0000-0002-000000000001").unwrap(),
+                TEST_VAULT_KEY_ID,
+                Some(b"metadata".to_vec()),
+                Some((Uuid::now_v7() ,b"content".to_vec()))
+            )
+            .await
+            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::ContentIsUnnecessary));
+            assert!(is_content_is_unnecessary_error);
+        }
     });
 }
 
