@@ -1,5 +1,5 @@
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Bytes,
     extract::{Query, State},
     routing::{get, post},
@@ -22,6 +22,7 @@ use crate::{
             },
             service::vault_service::VaultServiceInterface,
         },
+        service::dto::user_session::SessionInfo,
     },
     utility::base64::base64decode,
 };
@@ -47,13 +48,13 @@ where
 }
 
 async fn create_vault<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Json(req): Json<PostCreateVaultRequest>,
 ) -> Result<Json<Vault>, UsecaseError> {
     let PostCreateVaultRequest {
         vault_name_base64,
         vault_key_wrap_base64,
-        user_id,
         wrapper_user_master_key_id,
     } = req;
 
@@ -68,7 +69,7 @@ async fn create_vault<V: VaultServiceInterface>(
         .create_vault(
             vault_name,
             vault_key_wrap,
-            user_id,
+            session_info.user_id,
             wrapper_user_master_key_id,
         )
         .await?;

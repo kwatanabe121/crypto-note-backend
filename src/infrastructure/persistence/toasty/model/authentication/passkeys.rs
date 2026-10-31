@@ -18,7 +18,7 @@ use crate::{
 pub struct PasskeysRecord {
     #[key]
     #[auto]
-    id: Uuid,
+    pub id: Uuid,
 
     #[index]
     user_id: Uuid,

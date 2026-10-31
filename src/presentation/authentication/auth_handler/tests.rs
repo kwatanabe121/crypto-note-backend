@@ -36,9 +36,12 @@ use crate::{
                 AuthenticationServiceInterface, MockAuthenticationServiceInterface,
             },
         },
-        service::dto::webauthn_request::{
-            FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
-            VerifyEmailResponse,
+        service::dto::{
+            user_session::SessionInfo,
+            webauthn_request::{
+                FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
+                VerifyEmailResponse,
+            },
         },
     },
     utility::{base64::base64encode, rand::generate_random_bytes},
@@ -84,6 +87,10 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
         req: FinishAuthenticationRequest,
     ) -> Result<UserSessionToken> {
         self.lock().await.finish_authentication(req).await
+    }
+
+    async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo> {
+        self.lock().await.get_session_info(session_token).await
     }
 }
 

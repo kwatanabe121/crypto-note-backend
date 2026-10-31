@@ -14,7 +14,7 @@ pub struct UserSessionsRecord {
 
     #[unique]
     #[index]
-    token_hash: Vec<u8>,
+    pub token_hash: Vec<u8>,
 
     #[auto]
     created_at: jiff::Timestamp,

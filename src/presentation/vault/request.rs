@@ -13,7 +13,6 @@ use crate::{
 pub struct PostCreateVaultRequest {
     pub vault_name_base64: String,
     pub vault_key_wrap_base64: String,
-    pub user_id: Uuid,
     pub wrapper_user_master_key_id: Uuid,
 }
 
