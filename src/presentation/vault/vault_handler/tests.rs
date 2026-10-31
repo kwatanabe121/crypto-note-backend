@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
+    middleware,
 };
 use chrono::Utc;
 use tokio::sync::Mutex;
@@ -11,7 +12,10 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use crate::{
-    presentation::vault::vault_handler::create_vault_handler,
+    presentation::{
+        middleware::authentication_middleware::{AuthMiddlewareState, require_authenticated},
+        vault::vault_handler::create_vault_handler,
+    },
     usecase::{
         error::{Result, UsecaseError},
         port::{
@@ -25,8 +29,12 @@ use crate::{
                     vault_dto::Vault,
                 },
             },
-            service::vault_service::{MockVaultServiceInterface, VaultServiceInterface},
+            service::{
+                authentication_service::MockAuthenticationServiceInterface,
+                vault_service::{MockVaultServiceInterface, VaultServiceInterface},
+            },
         },
+        service::dto::user_session::SessionInfo,
     },
     utility::base64::base64encode,
 };
@@ -285,19 +293,37 @@ fn create_vault() {
         vault_service
             .expect_create_vault()
             .returning(move |_, _, _, _| Ok(vault_to_be_returned_clone.clone()));
-        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_get_session_info().returning(|_| {
+            Ok(SessionInfo {
+                user_id: Uuid::now_v7(),
+                session_token_hash: Vec::new(),
+                passkey_id: Uuid::now_v7(),
+            })
+        });
+        let auth_middleware_state = AuthMiddlewareState {
+            auth_service: Arc::new(Mutex::new(auth_service)),
+        };
+        let auth_middleware =
+            middleware::from_fn_with_state(auth_middleware_state, require_authenticated);
+        let router =
+            create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
+        let session_token_base64 = base64encode(b"session_token".to_vec());
         let request = Request::builder()
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -319,21 +345,39 @@ fn create_vault_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service.expect_create_vault().never();
-        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_get_session_info().returning(|_| {
+            Ok(SessionInfo {
+                user_id: Uuid::now_v7(),
+                session_token_hash: Vec::new(),
+                passkey_id: Uuid::now_v7(),
+            })
+        });
+        let auth_middleware_state = AuthMiddlewareState {
+            auth_service: Arc::new(Mutex::new(auth_service)),
+        };
+        let auth_middleware =
+            middleware::from_fn_with_state(auth_middleware_state, require_authenticated);
+        let router =
+            create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
+        let session_token_base64 = base64encode(b"session_token".to_vec());
 
         // メソッド不正
         let request = Request::builder()
             .method("PUT")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -347,11 +391,14 @@ fn create_vault_validation() {
             .method("POST")
             .uri("/xxx")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -365,11 +412,14 @@ fn create_vault_validation() {
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "plain/text")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -383,11 +433,14 @@ fn create_vault_validation() {
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": "vault_name_base64_error",
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -401,11 +454,14 @@ fn create_vault_validation() {
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": "vault_key_wrap_base64_error",
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": &Uuid::now_v7()
                 })
                 .to_string(),
@@ -414,34 +470,19 @@ fn create_vault_validation() {
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
-        // user_id UUID形式不正
-        let request = Request::builder()
-            .method("POST")
-            .uri("/")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(
-                serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": "00000000-0000-0000-0000-000000000000-xx",
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
-                })
-                .to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-
         // wrapper_user_master_key_id UUID形式不正
         let request = Request::builder()
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,
                     "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
                     "wrapper_user_master_key_id": "00000000-0000-0000-0000-000000000000-xx"
                 })
                 .to_string(),
