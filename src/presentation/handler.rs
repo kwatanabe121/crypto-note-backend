@@ -16,7 +16,7 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
 ) -> Router {
     // ログ設定
     let trace_layer = TraceLayer::new_for_http()
-        .make_span_with(DefaultMakeSpan::new().include_headers(true))
+        .make_span_with(DefaultMakeSpan::new())
         .on_request(DefaultOnRequest::new().level(Level::INFO))
         .on_response(DefaultOnResponse::new().level(Level::INFO));
 

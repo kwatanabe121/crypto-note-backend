@@ -500,14 +500,34 @@ fn create_vault_service_error() {
         vault_service
             .expect_create_vault()
             .returning(move |_, _, _, _| Err(UsecaseError::InternalServerError));
-        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_get_session_info().returning(|_| {
+            Ok(SessionInfo {
+                user_id: Uuid::now_v7(),
+                session_token_hash: Vec::new(),
+                passkey_id: Uuid::now_v7(),
+            })
+        });
+        let auth_middleware_state = AuthMiddlewareState {
+            auth_service: Arc::new(Mutex::new(auth_service)),
+        };
+        let auth_middleware =
+            middleware::from_fn_with_state(auth_middleware_state, require_authenticated);
+        let router =
+            create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
+        let session_token_base64 = base64encode(b"session_token".to_vec());
+
         let request = Request::builder()
             .method("POST")
             .uri("/")
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
             .body(Body::from(
                 serde_json::json!({
                     "vault_name_base64": vault_name_base64,

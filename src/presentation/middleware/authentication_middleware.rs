@@ -9,7 +9,7 @@ use axum_extra::extract::CookieJar;
 
 use crate::{
     usecase::{
-        error::{SessionError, UsecaseError},
+        error::{DbError, SessionError, UsecaseError},
         port::service::authentication_service::AuthenticationServiceInterface,
     },
     utility::base64::base64decode,
@@ -43,10 +43,10 @@ pub async fn require_authenticated<A: AuthenticationServiceInterface + Clone>(
     let session_info = match state.auth_service.get_session_info(session_token).await {
         Ok(session_info) => session_info,
         Err(err) => match err {
-            UsecaseError::Session(_) => return err.into_response(),
-            _ => {
+            UsecaseError::Db(DbError::RecordNotFound) => {
                 return UsecaseError::Session(SessionError::ConfirmationFailed).into_response();
             }
+            _ => return err.into_response(),
         },
     };
 
