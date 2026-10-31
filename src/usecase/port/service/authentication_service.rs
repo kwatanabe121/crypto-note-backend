@@ -7,8 +7,12 @@ use crate::usecase::{
         user_repository::UserIdentifierOption, user_session_repository::UserSessionToken,
         webauthn_request_repository::WebAuthnRequestToken,
     },
-    service::dto::webauthn_request::{
-        FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest, VerifyEmailResponse,
+    service::dto::{
+        user_session::SessionInfo,
+        webauthn_request::{
+            FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
+            VerifyEmailResponse,
+        },
     },
 };
 
@@ -37,4 +41,6 @@ pub trait AuthenticationServiceInterface {
         &mut self,
         req: FinishAuthenticationRequest,
     ) -> Result<UserSessionToken>;
+
+    async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo>;
 }

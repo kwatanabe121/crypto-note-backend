@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use uuid::Uuid;
 
-use crate::usecase::error::Result;
+use crate::usecase::{error::Result, service::dto::user_session::SessionInfo};
 
 ///  ユーザセッショントークンの型
 pub type UserSessionToken = Vec<u8>;
@@ -18,7 +18,7 @@ pub trait UserSessionRepository {
         valid_duration: chrono::Duration,
     ) -> Result<UserSessionToken>;
 
-    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<()>;
+    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<SessionInfo>;
 
     async fn revoke_session(&mut self, token: UserSessionToken) -> Result<()>;
 }
@@ -33,7 +33,7 @@ impl<T: UserSessionRepository + Send> UserSessionRepository for &mut T {
         <T as UserSessionRepository>::issue_session(&mut **self, passkey_id, valid_duration).await
     }
 
-    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<()> {
+    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<SessionInfo> {
         <T as UserSessionRepository>::confirm_session(&mut **self, token).await
     }
 

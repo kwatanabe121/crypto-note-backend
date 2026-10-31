@@ -12,6 +12,7 @@ use crate::{
         port::persistence::authentication::user_session_repository::{
             USER_SESSION_TOKEN_SIZE_IN_BYTE, UserSessionRepository, UserSessionToken,
         },
+        service::dto::user_session::SessionInfo,
     },
     utility::rand::{generate_random_bytes, hash},
 };
@@ -76,8 +77,24 @@ impl<'tx, E: Executor> UserSessionRepository for ToastyUserSessionRepository<'tx
         Ok(token)
     }
 
-    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<()> {
-        self.get_valid_session(token).await.map(|_| ())
+    async fn confirm_session(&mut self, token: UserSessionToken) -> Result<SessionInfo> {
+        let session_record = self.get_valid_session(token).await?;
+        let passkey_record = session_record
+            .passkey()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let user_record = passkey_record
+            .user()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(SessionInfo {
+            user_id: user_record.id,
+            session_token_hash: session_record.token_hash,
+            passkey_id: passkey_record.id,
+        })
     }
 
     async fn revoke_session(&mut self, token: UserSessionToken) -> Result<()> {

@@ -15,6 +15,7 @@ use crypto_note::{
     },
     presentation::{
         authentication::auth_handler::create_auth_handler, handler::create_handler,
+        middleware::authentication_middleware::AuthMiddlewareState,
         vault::vault_handler::create_vault_handler,
     },
     usecase::service::{
@@ -23,7 +24,6 @@ use crypto_note::{
 };
 use dotenvy::dotenv;
 use resend_rs::Resend;
-use tower_http::trace::TraceLayer;
 use tracing::info;
 use webauthn_rs::prelude::Url;
 
@@ -97,7 +97,7 @@ async fn main() {
     let webauthn = Arc::new(webauthn);
 
     // services
-    let authentication_service = AuthenticationService::new(
+    let auth_service = AuthenticationService::new(
         repository.clone(),
         mail_service.clone(),
         transaction_runner.clone(),
@@ -105,12 +105,17 @@ async fn main() {
     );
     let vault_service = VaultService::new(repository.clone(), transaction_runner.clone());
 
+    // middlware state
+    let auth_middleware_state = AuthMiddlewareState {
+        auth_service: auth_service.clone(),
+    };
+
     // run server
-    let auth_handler = create_auth_handler(authentication_service);
+    let auth_handler = create_auth_handler(auth_service);
     let vault_handler = create_vault_handler(vault_service);
     let app = Router::new().nest(
         "/api",
-        create_handler(auth_handler, vault_handler).layer(TraceLayer::new_for_http()),
+        create_handler(auth_handler, vault_handler, auth_middleware_state),
     );
 
     let addr = "0.0.0.0:8080";

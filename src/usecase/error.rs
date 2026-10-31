@@ -62,6 +62,7 @@ pub enum VerificationError {
 pub enum SessionError {
     Expired,
     Revoked,
+    ConfirmationFailed,
 }
 
 #[derive(Debug, PartialEq)]
@@ -155,6 +156,9 @@ impl IntoResponse for UsecaseError {
                 }
                 SessionError::Revoked => {
                     (StatusCode::UNAUTHORIZED, "session revoked").into_response()
+                }
+                SessionError::ConfirmationFailed => {
+                    (StatusCode::UNAUTHORIZED, "session confirmation failed").into_response()
                 }
             },
             UsecaseError::RequestSession(e) => match e {

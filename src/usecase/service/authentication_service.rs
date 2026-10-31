@@ -38,9 +38,12 @@ use crate::{
             AUTHENTICATION_INITIAL_STATUS, AuthenticationStatus, SIGNUP_INITIAL_STATUS,
             SignupStatus, WebAuthnRequestKindAndStatus,
         },
-        service::dto::webauthn_request::{
-            FinishAuthenticationRequest, FinishSignupRequest, SignupCompleteState,
-            SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
+        service::dto::{
+            user_session::SessionInfo,
+            webauthn_request::{
+                FinishAuthenticationRequest, FinishSignupRequest, SignupCompleteState,
+                SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
+            },
         },
     },
     utility::rand::{generate_random_bytes, generate_uuid},
@@ -492,6 +495,13 @@ where
             .await?;
 
         Ok(session_token)
+    }
+
+    async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo> {
+        self.repository
+            .user_session()
+            .confirm_session(session_token)
+            .await
     }
 }
 
