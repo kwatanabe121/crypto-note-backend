@@ -35,3 +35,6 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
 async fn health_check() -> &'static str {
     "healthcheck ok"
 }
+
+#[cfg(test)]
+pub mod tests;
