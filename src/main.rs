@@ -16,6 +16,7 @@ use crypto_note::{
     presentation::{
         authentication::auth_handler::create_auth_handler, handler::create_handler,
         middleware::authentication_middleware::AuthMiddlewareState,
+        session::session_handler::create_session_handler,
         vault::vault_handler::create_vault_handler,
     },
     usecase::service::{
@@ -113,9 +114,15 @@ async fn main() {
     // run server
     let auth_handler = create_auth_handler(auth_service);
     let vault_handler = create_vault_handler(vault_service);
+    let session_handler = create_session_handler();
     let app = Router::new().nest(
         "/api",
-        create_handler(auth_handler, vault_handler, auth_middleware_state),
+        create_handler(
+            auth_handler,
+            vault_handler,
+            session_handler,
+            auth_middleware_state,
+        ),
     );
 
     let addr = "0.0.0.0:8080";

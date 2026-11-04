@@ -26,18 +26,25 @@ fn healthcheck() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
+        let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {
             auth_service: Arc::new(Mutex::new(auth_service)),
         };
-        let router = create_handler(auth_handler, vault_handler, auth_middleware_state);
+        let router = create_handler(
+            auth_handler,
+            vault_handler,
+            session_handler,
+            auth_middleware_state,
+        );
 
         // healthcheck呼び出し
         let request = Request::builder()
@@ -55,18 +62,25 @@ fn auth_route() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
+        let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {
             auth_service: Arc::new(Mutex::new(auth_service)),
         };
-        let router = create_handler(auth_handler, vault_handler, auth_middleware_state);
+        let router = create_handler(
+            auth_handler,
+            vault_handler,
+            session_handler,
+            auth_middleware_state,
+        );
 
         // テスト実行
         let request = Request::builder()
@@ -84,18 +98,25 @@ fn vault_route() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
+        let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {
             auth_service: Arc::new(Mutex::new(auth_service)),
         };
-        let router = create_handler(auth_handler, vault_handler, auth_middleware_state);
+        let router = create_handler(
+            auth_handler,
+            vault_handler,
+            session_handler,
+            auth_middleware_state,
+        );
 
         // tokenあり
         let token_base64 = base64encode(b"token".to_vec());

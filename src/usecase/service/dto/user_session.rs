@@ -7,4 +7,5 @@ pub struct SessionInfo {
     pub session_token_hash: ByteArray,
     pub user_id: Uuid,
     pub passkey_id: Uuid,
+    pub passkey_cred_id: ByteArray,
 }

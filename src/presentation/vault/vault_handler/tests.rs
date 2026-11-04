@@ -299,6 +299,7 @@ fn create_vault() {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {
@@ -351,6 +352,7 @@ fn create_vault_validation() {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {
@@ -506,6 +508,7 @@ fn create_vault_service_error() {
                 user_id: Uuid::now_v7(),
                 session_token_hash: Vec::new(),
                 passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
             })
         });
         let auth_middleware_state = AuthMiddlewareState {

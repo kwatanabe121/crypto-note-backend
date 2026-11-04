@@ -94,6 +94,7 @@ impl<'tx, E: Executor> UserSessionRepository for ToastyUserSessionRepository<'tx
             user_id: user_record.id,
             session_token_hash: session_record.token_hash,
             passkey_id: passkey_record.id,
+            passkey_cred_id: passkey_record.credential_id,
         })
     }
 
