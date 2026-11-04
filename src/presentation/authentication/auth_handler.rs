@@ -9,7 +9,7 @@ use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
-use webauthn_rs::prelude::{CreationChallengeResponse, RegisterPublicKeyCredential};
+use webauthn_rs::prelude::CreationChallengeResponse;
 
 use crate::{
     presentation::authentication::{
@@ -102,11 +102,6 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
     let token = base64decode(req.token)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
-    let reg = serde_json::from_str::<RegisterPublicKeyCredential>(&req.reg).map_err(|err| {
-        tracing::error!("reg: {:?}, err: {:?}", req.reg, err);
-        UsecaseError::Validation(ValidationError::InvalidJsonFormat)
-    })?;
-
     let key_wrap = base64decode(req.key_wrap)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
@@ -117,7 +112,7 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
         .authentication_service
         .finish_signup(FinishSignupRequest {
             token,
-            reg,
+            reg: req.reg,
             key_wrap,
             encrypted_passkey_name,
         })
