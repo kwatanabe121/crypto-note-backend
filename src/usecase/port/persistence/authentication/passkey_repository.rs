@@ -19,7 +19,11 @@ pub trait PasskeyRepository {
         cred_data: PasskeyCredData,
     ) -> Result<Passkey>;
 
-    async fn get_active_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey>;
+    async fn get_active_by_credential_id_and_user_id(
+        &mut self,
+        credential_id: ByteArray,
+        user_id: Uuid,
+    ) -> Result<Passkey>;
 
     async fn update_credential(
         &mut self,
@@ -46,8 +50,17 @@ impl<T: PasskeyRepository + Send> PasskeyRepository for &mut T {
         .await
     }
 
-    async fn get_active_by_credential_id(&mut self, credential_id: ByteArray) -> Result<Passkey> {
-        <T as PasskeyRepository>::get_active_by_credential_id(&mut **self, credential_id).await
+    async fn get_active_by_credential_id_and_user_id(
+        &mut self,
+        credential_id: ByteArray,
+        user_id: Uuid,
+    ) -> Result<Passkey> {
+        <T as PasskeyRepository>::get_active_by_credential_id_and_user_id(
+            &mut **self,
+            credential_id,
+            user_id,
+        )
+        .await
     }
 
     async fn update_credential(

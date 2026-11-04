@@ -48,7 +48,7 @@ fn create_and_get_passkey() {
             eprintln!("{:?}", test_cred_data.cred_id().to_vec());
 
             // パスキーの取得
-            let passkey = passkey_repository.get_active_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+            let passkey = passkey_repository.get_active_by_credential_id_and_user_id(test_cred_data.cred_id().to_vec(), Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap()).await.unwrap();
             passkey
         };
         let end = Utc::now();
@@ -132,7 +132,10 @@ fn get_active_by_credential_id_filtered_by_revoked_at() {
         test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
 
         let is_error = ToastyPasskeyRepository::new(test_db.toasty_db().await)
-            .get_active_by_credential_id([0, 0, 0x22].to_vec())
+            .get_active_by_credential_id_and_user_id(
+                [0, 0, 0x22].to_vec(),
+                Uuid::try_from("00000000-0000-0000-0000-000000000002").unwrap(),
+            )
             .await
             .is_err();
         assert!(is_error);

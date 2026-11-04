@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::TimeDelta;
-use webauthn_rs::prelude::RequestChallengeResponse;
+use webauthn_rs::prelude::{DiscoverableAuthentication, DiscoverableKey, RequestChallengeResponse};
+use webauthn_rs_proto::ResidentKeyRequirement;
 
 use crate::{
     usecase::{
@@ -10,7 +11,7 @@ use crate::{
         port::{
             persistence::{
                 authentication::{
-                    passkey_repository::{PasskeyCredData, PasskeyRepository},
+                    passkey_repository::PasskeyRepository,
                     user_master_key_repository::TransactionalUserMasterKeyRepository,
                     user_repository::{
                         TransactionalUserRepository, UserIdentifierOption, UserRepository,
@@ -212,9 +213,19 @@ where
 
                     // 仮ユーザIDとチャレンジ発行
                     let user_id = generate_uuid();
-                    let (challenge, passkey_registration) = webauthn
+                    let (mut challenge, passkey_registration) = webauthn
                         .start_passkey_registration(user_id, &user_name, &display_name, None)
                         .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // discoverable credentialを必須にする
+                    challenge.public_key.authenticator_selection = challenge
+                        .public_key
+                        .authenticator_selection
+                        .map(|mut selection| {
+                            selection.resident_key = Some(ResidentKeyRequirement::Required);
+                            selection.require_resident_key = true;
+                            selection
+                        });
 
                     // ステータスとステートを更新
                     let state = serde_json::to_string(&SignupWaitingAuthenticationState {
@@ -362,7 +373,6 @@ where
 
     async fn start_authentication(
         &mut self,
-        user_info: UserIdentifierOption,
     ) -> Result<(WebAuthnRequestToken, RequestChallengeResponse)> {
         let webauthn = self.webauthn.clone();
 
@@ -370,28 +380,9 @@ where
             .transaction
             .run(|repository| {
                 Box::pin(async move {
-                    // ユーザの認証情報取得
-                    let user_auth_data = repository
-                        .user()
-                        .get_user_auth_data(user_info)
-                        .await
-                        .map_err(|_| {
-                            UsecaseError::Verification(VerificationError::PasskeyNotFound)
-                        })?;
-                    let creds = user_auth_data
-                        .passkeys
-                        .iter()
-                        .map(|passkey| passkey.cred_data.clone())
-                        .collect::<Vec<PasskeyCredData>>();
-                    if creds.len() == 0 {
-                        return Err(UsecaseError::Verification(
-                            VerificationError::PasskeyNotFound,
-                        ));
-                    }
-
                     // チャレンジ発行
                     let (response, auth_state) = webauthn
-                        .start_passkey_authentication(&creds)
+                        .start_discoverable_authentication()
                         .map_err(|_| UsecaseError::InternalServerError)?;
 
                     // トークン発行
@@ -448,14 +439,31 @@ where
                         ));
                     }
 
-                    let passkey_authentication = serde_json::from_slice(&webauthn_request.state)
+                    let discoverable_authentication = serde_json::from_slice::<
+                        DiscoverableAuthentication,
+                    >(&webauthn_request.state)
+                    .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+
+                    // regからユーザ情報とパスキー情報を抽出し、DB検索
+                    let (user_id, cred_id) = webauthn
+                        .identify_discoverable_authentication(&reg)
                         .map_err(|_| {
-                            UsecaseError::Application(ApplicationError::InconsistentData)
+                            UsecaseError::Verification(
+                                VerificationError::ChallengeVerificationFailed,
+                            )
                         })?;
+                    let passkey = repository
+                        .passkey()
+                        .get_active_by_credential_id_and_user_id(cred_id, user_id)
+                        .await?;
 
                     // 署名検証
                     let result = webauthn
-                        .finish_passkey_authentication(&reg, &passkey_authentication)
+                        .finish_discoverable_authentication(
+                            &reg,
+                            discoverable_authentication,
+                            &[DiscoverableKey::from(passkey.cred_data)],
+                        )
                         .map_err(|_| {
                             UsecaseError::Verification(
                                 VerificationError::ChallengeVerificationFailed,

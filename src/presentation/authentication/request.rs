@@ -13,14 +13,6 @@ pub struct GetSignupEmailRequestParameter {
     pub token: String,
 }
 
-/// ログイン開始リクエスト
-#[derive(Deserialize)]
-pub struct StartLoginRequestParameter {
-    pub email: Option<String>,
-    #[serde(rename = "userName")]
-    pub user_name: Option<String>,
-}
-
 /// ログイン完了リクエスト
 #[derive(Deserialize)]
 pub struct FinishLoginRequestParameter {

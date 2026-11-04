@@ -34,7 +34,6 @@ pub trait AuthenticationServiceInterface {
 
     async fn start_authentication(
         &mut self,
-        user_info: UserIdentifierOption,
     ) -> Result<(WebAuthnRequestToken, RequestChallengeResponse)>;
 
     async fn finish_authentication(

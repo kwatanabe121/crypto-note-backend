@@ -3,8 +3,9 @@ use std::sync::{Arc, Mutex};
 use chrono::Utc;
 use uuid::Uuid;
 use webauthn_rs::prelude::{
-    AuthenticationResult, CreationChallengeResponse, PasskeyAuthentication, PasskeyRegistration,
-    PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, WebauthnError,
+    AuthenticationResult, CreationChallengeResponse, DiscoverableAuthentication,
+    PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
+    RequestChallengeResponse, WebauthnError,
 };
 
 use crate::{
@@ -19,7 +20,7 @@ use crate::{
                 },
                 dto::{
                     passkey_dto::Passkey,
-                    user_dto::{User, UserAuthData},
+                    user_dto::User,
                     user_master_key_dto::{UserMasterKey, UserMasterKeyWrap},
                     webauthn_request::WebAuthnRequest,
                 },
@@ -1952,27 +1953,6 @@ fn finish_signup_request_update_error() {
 fn normal_start_authentication() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut repository = MockRepository::new();
-        repository.user.expect_get_user_auth_data().returning(|_| {
-            Ok(UserAuthData {
-                id: Uuid::now_v7(),
-                email: "test@test.com".to_string(),
-                name: "username".to_string(),
-                display_name: "display name".to_string(),
-                passkeys: [Passkey {
-                    id: Uuid::now_v7(),
-                    user_id: Uuid::now_v7(),
-                    encrypted_name: b"encrypted_name".to_vec(),
-                    name_encryption_user_master_key_id: Uuid::now_v7(),
-                    credential_id: b"credential_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
-                    created_at: Utc::now(),
-                    last_used_at: None,
-                    revoked_at: None,
-                }]
-                .to_vec(),
-            })
-        });
         repository
             .webauthn_request
             .expect_create_request()
@@ -1984,15 +1964,15 @@ fn normal_start_authentication() {
         let mut webauthn = MockWebAuthnServiceInterface::new();
 
         webauthn
-            .expect_start_passkey_authentication()
+            .expect_start_discoverable_authentication()
             .once()
-            .returning(|_| {
+            .returning(|| {
                 Ok((
                     serde_json::from_str::<RequestChallengeResponse>(
                         TEST_REQUEST_CHALLENGE_RESPONSE,
                     )
                     .unwrap(),
-                    serde_json::from_str::<PasskeyAuthentication>(TEST_PASSKEY_AUTHENTICATION)
+                    serde_json::from_str::<DiscoverableAuthentication>(TEST_PASSKEY_AUTHENTICATION)
                         .unwrap(),
                 ))
             });
@@ -2000,10 +1980,7 @@ fn normal_start_authentication() {
         let mut auth_service =
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
-        let (request_token, response) = auth_service
-            .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
-            .await
-            .unwrap();
+        let (request_token, response) = auth_service.start_authentication().await.unwrap();
 
         assert_eq!(request_token.len(), WEBAUTHN_TOKEN_SIZE_IN_BYTE);
         assert_eq!(response.public_key.allow_credentials.len(), 1);
@@ -2011,103 +1988,24 @@ fn normal_start_authentication() {
 }
 
 #[test]
-fn start_authentication_query_failed_error() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut repository = MockRepository::new();
-        repository
-            .user
-            .expect_get_user_auth_data()
-            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
-        let transaction = TestTransactionRunner::new(repository);
-        let mail = MockMailServiceInterface::new();
-        let repository = MockRepository::new();
-        let webauthn = MockWebAuthnServiceInterface::new();
-
-        let mut auth_service =
-            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
-
-        let is_passkey_not_found_error = auth_service
-            .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
-            .await
-            .is_err_and(|err| {
-                err == UsecaseError::Verification(VerificationError::PasskeyNotFound)
-            });
-        assert!(is_passkey_not_found_error);
-    });
-}
-
-#[test]
-fn start_authentication_passkey_not_found_error() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut repository = MockRepository::new();
-        repository.user.expect_get_user_auth_data().returning(|_| {
-            Ok(UserAuthData {
-                id: Uuid::now_v7(),
-                email: "test@test.com".to_string(),
-                name: "username".to_string(),
-                display_name: "display name".to_string(),
-                passkeys: [].to_vec(),
-            })
-        });
-        let transaction = TestTransactionRunner::new(repository);
-        let mail = MockMailServiceInterface::new();
-        let repository = MockRepository::new();
-        let webauthn = MockWebAuthnServiceInterface::new();
-
-        let mut auth_service =
-            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
-
-        let is_passkey_not_found = auth_service
-            .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
-            .await
-            .is_err_and(|err| {
-                err == UsecaseError::Verification(VerificationError::PasskeyNotFound)
-            });
-        assert!(is_passkey_not_found);
-    });
-}
-
-#[test]
 fn start_authentication_challenge_request_failed() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut repository = MockRepository::new();
-        repository.user.expect_get_user_auth_data().returning(|_| {
-            Ok(UserAuthData {
-                id: Uuid::now_v7(),
-                email: "test@test.com".to_string(),
-                name: "username".to_string(),
-                display_name: "display name".to_string(),
-                passkeys: [Passkey {
-                    id: Uuid::now_v7(),
-                    user_id: Uuid::now_v7(),
-                    encrypted_name: b"encrypted_name".to_vec(),
-                    name_encryption_user_master_key_id: Uuid::now_v7(),
-                    credential_id: b"credential_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
-                    created_at: Utc::now(),
-                    last_used_at: None,
-                    revoked_at: None,
-                }]
-                .to_vec(),
-            })
-        });
-
+        let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
         let mail = MockMailServiceInterface::new();
         let repository = MockRepository::new();
         let mut webauthn = MockWebAuthnServiceInterface::new();
 
         webauthn
-            .expect_start_passkey_authentication()
+            .expect_start_discoverable_authentication()
             .once()
-            .returning(|_| Err(WebauthnError::ChallengePersistenceError));
+            .returning(|| Err(WebauthnError::ChallengePersistenceError));
 
         let mut auth_service =
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         let is_internal_server_error = auth_service
-            .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
+            .start_authentication()
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
@@ -2118,27 +2016,6 @@ fn start_authentication_challenge_request_failed() {
 fn start_authentication_request_creation_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut repository = MockRepository::new();
-        repository.user.expect_get_user_auth_data().returning(|_| {
-            Ok(UserAuthData {
-                id: Uuid::now_v7(),
-                email: "test@test.com".to_string(),
-                name: "username".to_string(),
-                display_name: "display name".to_string(),
-                passkeys: [Passkey {
-                    id: Uuid::now_v7(),
-                    user_id: Uuid::now_v7(),
-                    encrypted_name: b"encrypted_name".to_vec(),
-                    name_encryption_user_master_key_id: Uuid::now_v7(),
-                    credential_id: b"credential_id".to_vec(),
-                    cred_data: serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY)
-                        .unwrap(),
-                    created_at: Utc::now(),
-                    last_used_at: None,
-                    revoked_at: None,
-                }]
-                .to_vec(),
-            })
-        });
         repository
             .webauthn_request
             .expect_create_request()
@@ -2150,15 +2027,15 @@ fn start_authentication_request_creation_error() {
         let mut webauthn = MockWebAuthnServiceInterface::new();
 
         webauthn
-            .expect_start_passkey_authentication()
+            .expect_start_discoverable_authentication()
             .once()
-            .returning(|_| {
+            .returning(|| {
                 Ok((
                     serde_json::from_str::<RequestChallengeResponse>(
                         TEST_REQUEST_CHALLENGE_RESPONSE,
                     )
                     .unwrap(),
-                    serde_json::from_str::<PasskeyAuthentication>(TEST_PASSKEY_AUTHENTICATION)
+                    serde_json::from_str::<DiscoverableAuthentication>(TEST_PASSKEY_AUTHENTICATION)
                         .unwrap(),
                 ))
             });
@@ -2167,7 +2044,7 @@ fn start_authentication_request_creation_error() {
             AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
 
         let is_query_failed = auth_service
-            .start_authentication(UserIdentifierOption::Email("test@test.com".to_string()))
+            .start_authentication()
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
         assert!(is_query_failed);
@@ -2215,6 +2092,24 @@ fn normal_finish_authentication() {
                     revoked_at: None,
                 })
             });
+        let cred_data = passkey.clone();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
 
         repository
             .user_session
@@ -2247,9 +2142,13 @@ fn normal_finish_authentication() {
             }))
             .unwrap();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Ok(test_authentication_result.clone()));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
@@ -2450,12 +2349,35 @@ fn finish_authentication_verification_error() {
                     updated_at: Utc::now(),
                 })
             });
+        let cred_data =
+            serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
 
         let mut webauthn = MockWebAuthnServiceInterface::new();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Err(WebauthnError::InvalidExtensions));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Err(WebauthnError::InvalidExtensions));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
@@ -2512,6 +2434,26 @@ fn finish_authentication_user_unverified() {
                 })
             });
 
+        let cred_data =
+            serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
+
         let mut webauthn = MockWebAuthnServiceInterface::new();
         let passkey = serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
         let test_authentication_result =
@@ -2526,9 +2468,13 @@ fn finish_authentication_user_unverified() {
             }))
             .unwrap();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Ok(test_authentication_result.clone()));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
@@ -2584,6 +2530,25 @@ fn finish_authentication_passkey_update_error() {
                 })
             });
 
+        let cred_data =
+            serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
         repository
             .passkey
             .expect_update_credential()
@@ -2604,9 +2569,13 @@ fn finish_authentication_passkey_update_error() {
             }))
             .unwrap();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Ok(test_authentication_result.clone()));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
@@ -2679,6 +2648,26 @@ fn finish_authentication_session_issuance_error() {
                 })
             });
 
+        let cred_data =
+            serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
+
         repository
             .user_session
             .expect_issue_session()
@@ -2699,9 +2688,13 @@ fn finish_authentication_session_issuance_error() {
             }))
             .unwrap();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Ok(test_authentication_result.clone()));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
@@ -2774,6 +2767,26 @@ fn finish_authentication_update_request_error() {
                 })
             });
 
+        let cred_data =
+            serde_json::from_str::<webauthn_rs::prelude::Passkey>(TEST_PASSKEY).unwrap();
+        repository
+            .passkey
+            .expect_get_active_by_credential_id_and_user_id()
+            .once()
+            .returning(move |_, _| {
+                Ok(Passkey {
+                    id: Uuid::now_v7(),
+                    user_id: Uuid::now_v7(),
+                    encrypted_name: b"encrypted_name".to_vec(),
+                    name_encryption_user_master_key_id: Uuid::now_v7(),
+                    credential_id: b"cred_id".to_vec(),
+                    cred_data: cred_data.clone(),
+                    created_at: Utc::now(),
+                    last_used_at: None,
+                    revoked_at: None,
+                })
+            });
+
         repository
             .user_session
             .expect_issue_session()
@@ -2800,9 +2813,13 @@ fn finish_authentication_update_request_error() {
             }))
             .unwrap();
         webauthn
-            .expect_finish_passkey_authentication()
+            .expect_identify_discoverable_authentication()
             .once()
-            .returning(move |_, _| Ok(test_authentication_result.clone()));
+            .returning(|_| Ok((Uuid::now_v7(), Vec::new())));
+        webauthn
+            .expect_finish_discoverable_authentication()
+            .once()
+            .returning(move |_, _, _| Ok(test_authentication_result.clone()));
 
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
