@@ -18,6 +18,12 @@ pub struct KeyService<R> {
     repository: R,
 }
 
+impl<R> KeyService<R> {
+    pub fn new(repository: R) -> Self {
+        Self { repository }
+    }
+}
+
 #[async_trait]
 impl<R> KeyServiceInterface for KeyService<R>
 where

@@ -25,6 +25,7 @@ use crate::{
 fn healthcheck() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
+        let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
@@ -41,6 +42,7 @@ fn healthcheck() {
         };
         let router = create_handler(
             auth_handler,
+            key_handler,
             vault_handler,
             session_handler,
             auth_middleware_state,
@@ -61,6 +63,7 @@ fn healthcheck() {
 fn auth_route() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
+        let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
@@ -77,6 +80,7 @@ fn auth_route() {
         };
         let router = create_handler(
             auth_handler,
+            key_handler,
             vault_handler,
             session_handler,
             auth_middleware_state,
@@ -97,6 +101,7 @@ fn auth_route() {
 fn vault_route() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
+        let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
@@ -113,6 +118,7 @@ fn vault_route() {
         };
         let router = create_handler(
             auth_handler,
+            key_handler,
             vault_handler,
             session_handler,
             auth_middleware_state,
@@ -145,6 +151,7 @@ fn vault_route() {
 fn session_route() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
+        let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
@@ -161,6 +168,7 @@ fn session_route() {
         };
         let router = create_handler(
             auth_handler,
+            key_handler,
             vault_handler,
             session_handler,
             auth_middleware_state,
@@ -182,6 +190,56 @@ fn session_route() {
         let request = Request::builder()
             .method("GET")
             .uri("/session/test")
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    });
+}
+
+#[test]
+fn key_route() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let auth_handler = Router::new().route("/test", get(|| async { "auth test" }));
+        let key_handler = Router::new().route("/test", get(|| async { "key test" }));
+        let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
+        let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let mut auth_service = MockAuthenticationServiceInterface::new();
+        auth_service.expect_get_session_info().returning(|_| {
+            Ok(SessionInfo {
+                user_id: Uuid::now_v7(),
+                session_token: Vec::new(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+        });
+        let auth_middleware_state = AuthMiddlewareState {
+            auth_service: Arc::new(Mutex::new(auth_service)),
+        };
+        let router = create_handler(
+            auth_handler,
+            key_handler,
+            vault_handler,
+            session_handler,
+            auth_middleware_state,
+        );
+
+        // tokenあり
+        let token_base64 = base64encode(b"token".to_vec());
+        let cookie_value = format!("session_token={token_base64}");
+        let request = Request::builder()
+            .method("GET")
+            .uri("/key/test")
+            .header(header::COOKIE, cookie_value)
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+
+        // token無し
+        let request = Request::builder()
+            .method("GET")
+            .uri("/key/test")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
