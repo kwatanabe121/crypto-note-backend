@@ -7,7 +7,6 @@ pub type Result<T> = std::result::Result<T, UsecaseError>;
 #[derive(Debug, PartialEq)]
 pub enum UsecaseError {
     Db(DbError),
-    Notes(NotesServiceError),
     Validation(ValidationError),
     Application(ApplicationError),
     Verification(VerificationError),
@@ -22,12 +21,6 @@ pub enum DbError {
     RecordNotFound,
     QueryFailed,
     NotModified,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum NotesServiceError {
-    NoteNotFound,
-    Unauthorized,
 }
 
 #[derive(Debug, PartialEq)]
@@ -87,14 +80,6 @@ impl IntoResponse for UsecaseError {
                     (StatusCode::INTERNAL_SERVER_ERROR, "query failed").into_response()
                 }
                 DbError::NotModified => (StatusCode::BAD_REQUEST, "not modified").into_response(),
-            },
-            UsecaseError::Notes(e) => match e {
-                NotesServiceError::NoteNotFound => {
-                    (StatusCode::NOT_FOUND, "note not found").into_response()
-                }
-                NotesServiceError::Unauthorized => {
-                    (StatusCode::UNAUTHORIZED, "access denied").into_response()
-                }
             },
             UsecaseError::Validation(e) => match e {
                 ValidationError::OctetStreamParseError => {

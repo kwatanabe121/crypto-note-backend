@@ -11,5 +11,6 @@ pub struct GetSignupEmailResponse {
 #[derive(Serialize, Deserialize)]
 pub struct PostLoginStartResponse {
     pub token: String,
+    #[serde(rename = "requestChallengeResponse")]
     pub request_challenge_response: RequestChallengeResponse,
 }

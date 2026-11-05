@@ -30,7 +30,7 @@ pub struct PasskeysRecord {
 
     #[unique]
     #[index]
-    credential_id: Vec<u8>,
+    pub credential_id: Vec<u8>,
 
     pub cred_data: String,
 

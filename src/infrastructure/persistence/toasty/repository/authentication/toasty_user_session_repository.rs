@@ -78,7 +78,7 @@ impl<'tx, E: Executor> UserSessionRepository for ToastyUserSessionRepository<'tx
     }
 
     async fn confirm_session(&mut self, token: UserSessionToken) -> Result<SessionInfo> {
-        let session_record = self.get_valid_session(token).await?;
+        let session_record = self.get_valid_session(token.clone()).await?;
         let passkey_record = session_record
             .passkey()
             .exec(self.executor)
@@ -92,8 +92,9 @@ impl<'tx, E: Executor> UserSessionRepository for ToastyUserSessionRepository<'tx
 
         Ok(SessionInfo {
             user_id: user_record.id,
-            session_token_hash: session_record.token_hash,
+            session_token: token,
             passkey_id: passkey_record.id,
+            passkey_cred_id: passkey_record.credential_id,
         })
     }
 

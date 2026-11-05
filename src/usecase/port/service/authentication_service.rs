@@ -43,4 +43,6 @@ pub trait AuthenticationServiceInterface {
     ) -> Result<UserSessionToken>;
 
     async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo>;
+
+    async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()>;
 }

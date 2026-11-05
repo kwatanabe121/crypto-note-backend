@@ -12,6 +12,7 @@ use crate::{
 pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 'static>(
     auth_handler: Router,
     vault_handler: Router,
+    session_handler: Router,
     auth_middleware_state: AuthMiddlewareState<A>,
 ) -> Router {
     // ログ設定
@@ -26,6 +27,7 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
 
     Router::new()
         .nest("/vault", vault_handler)
+        .nest("/session", session_handler)
         .route_layer(require_authenticated_middleware)
         .nest("/auth", auth_handler)
         .route("/healthcheck", get(health_check))

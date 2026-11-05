@@ -9,9 +9,7 @@ use axum::{
 use axum_extra::extract::cookie::Cookie;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
-use webauthn_rs::prelude::{
-    CreationChallengeResponse, PublicKeyCredential, RequestChallengeResponse,
-};
+use webauthn_rs::prelude::{CreationChallengeResponse, RequestChallengeResponse};
 
 use crate::{
     presentation::authentication::{
@@ -91,6 +89,10 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
 
     async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo> {
         self.lock().await.get_session_info(session_token).await
+    }
+
+    async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()> {
+        self.lock().await.revoke_session(session_token).await
     }
 }
 
@@ -269,8 +271,8 @@ fn post_verify_email() {
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
                     "email": "test@test.com",
-                    "user_name": "user_name",
-                    "display_name": "display name"
+                    "userName": "user_name",
+                    "displayName": "display name"
                 })
                 .to_string(),
             ))
@@ -295,8 +297,8 @@ fn post_verify_email_validation() {
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
                     "email": "test@test.com",
-                    "user_name": "user_name",
-                    "display_name": "display name"
+                    "userName": "user_name",
+                    "displayName": "display name"
                 })
                 .to_string(),
             ))
@@ -313,8 +315,8 @@ fn post_verify_email_validation() {
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
                     "email": "test@test.com",
-                    "user_name": "user_name",
-                    "display_name": "display name"
+                    "userName": "user_name",
+                    "displayName": "display name"
                 })
                 .to_string(),
             ))
@@ -331,8 +333,8 @@ fn post_verify_email_validation() {
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
                     "email": "test@test.com",
-                    "user_name": "user_name",
-                    "display_name": "display name"
+                    "userName": "user_name",
+                    "displayName": "display name"
                 })
                 .to_string(),
             ))
@@ -349,8 +351,8 @@ fn post_verify_email_validation() {
                 serde_json::json!({
                     "token": "aaa",
                     "email": "test@test.com",
-                    "user_name": "user_name",
-                    "display_name": "display name"
+                    "userName": "user_name",
+                    "displayName": "display name"
                 })
                 .to_string(),
             ))
@@ -372,6 +374,8 @@ fn post_signup_complete() {
             .returning(move |_| Ok(session_token_ret.clone()));
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
+        let reg = serde_json::from_str::<serde_json::Value>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap();
+
         let request = Request::builder()
             .method("POST")
             .uri("/signup/complete")
@@ -379,9 +383,9 @@ fn post_signup_complete() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -415,6 +419,8 @@ fn post_signup_complete_validation() {
         auth_service.expect_finish_signup().never();
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
+        let reg = serde_json::from_str::<serde_json::Value>(TEST_PUBLIC_KEY_CREDENTIAL).unwrap();
+
         // メソッド不正
         let request = Request::builder()
             .method("GET")
@@ -423,9 +429,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -441,9 +447,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -459,9 +465,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -477,9 +483,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "aaa",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -496,8 +502,8 @@ fn post_signup_complete_validation() {
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
                     "reg": serde_json::json!({"test": "test"}),
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -513,9 +519,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": b"key_wrap".to_vec(),
-                    "encrypted_passkey_name": base64encode(b"encrypted_passkey_name".to_vec())
+                    "reg": reg,
+                    "keyWrap": b"key_wrap".to_vec(),
+                    "encryptedPasskeyName": base64encode(b"encrypted_passkey_name".to_vec())
                 })
                 .to_string(),
             ))
@@ -531,9 +537,9 @@ fn post_signup_complete_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "token": "jTI4n3PM4zP-B0OpqUwijmd5-Y4xUX0cNLslvkI7yLI",
-                    "reg": TEST_PUBLIC_KEY_CREDENTIAL,
-                    "key_wrap": base64encode(b"key_wrap".to_vec()),
-                    "encrypted_passkey_name": b"encrypted_passkey_name".to_vec()
+                    "reg": reg,
+                    "keyWrap": base64encode(b"key_wrap".to_vec()),
+                    "encryptedPasskeyName": b"encrypted_passkey_name".to_vec()
                 })
                 .to_string(),
             ))
@@ -608,7 +614,7 @@ fn post_login_start_by_username() {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 serde_json::json!({
-                    "user_name": "test00"
+                    "userName": "test00"
                 })
                 .to_string(),
             ))
@@ -691,7 +697,7 @@ fn post_login_start_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "email": "test@test.com",
-                    "user_name": "test00"
+                    "userName": "test00"
                 })
                 .to_string(),
             ))
@@ -714,7 +720,7 @@ fn post_finish_login() {
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
         let public_key_credential =
-            serde_json::from_value::<PublicKeyCredential>(serde_json::json!({
+            serde_json::json!({
                 "id": "AQID",
                 "rawId": "AQID",
                 "type": "public-key",
@@ -724,8 +730,7 @@ fn post_finish_login() {
                     "signature": "AQID",
                     "userHandle": null
                 }
-            }))
-            .unwrap();
+            });
         let request = Request::builder()
             .method("POST")
             .header(header::CONTENT_TYPE, "application/json")
@@ -768,7 +773,7 @@ fn post_finish_login_validation() {
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
         let public_key_credential =
-            serde_json::from_value::<PublicKeyCredential>(serde_json::json!({
+            serde_json::json!({
                 "id": "AQID",
                 "rawId": "AQID",
                 "type": "public-key",
@@ -778,8 +783,7 @@ fn post_finish_login_validation() {
                     "signature": "AQID",
                     "userHandle": null
                 }
-            }))
-            .unwrap();
+            });
 
         // メソッド不正
         let request = Request::builder()
