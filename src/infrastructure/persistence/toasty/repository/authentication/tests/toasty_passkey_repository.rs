@@ -12,7 +12,7 @@ use crate::{
         test_db::TestDb,
     },
     usecase::{
-        error::{DbError, UsecaseError},
+        error::{DbError, UsecaseError, VerificationError},
         port::persistence::authentication::passkey_repository::{
             PasskeyCredData, PasskeyRepository,
         },
@@ -48,7 +48,7 @@ fn create_and_get_passkey() {
             eprintln!("{:?}", test_cred_data.cred_id().to_vec());
 
             // パスキーの取得
-            let passkey = passkey_repository.get_active_by_credential_id(test_cred_data.cred_id().to_vec()).await.unwrap();
+            let passkey = passkey_repository.get_active_by_credential_id_and_user_id(test_cred_data.cred_id().to_vec(), Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap()).await.unwrap();
             passkey
         };
         let end = Utc::now();
@@ -125,17 +125,40 @@ fn check_passkeys_forign_key_constraint() {
 }
 
 #[test]
-fn get_active_by_credential_id_filtered_by_revoked_at() {
+fn get_active_by_credential_id_and_user_id_filtered_by_revoked_at() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut test_db = TestDb::new().await;
         test_db.execute_sql(SEED_TEST_USER_SQL).await;
         test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
 
         let is_error = ToastyPasskeyRepository::new(test_db.toasty_db().await)
-            .get_active_by_credential_id([0, 0, 0x22].to_vec())
+            .get_active_by_credential_id_and_user_id(
+                [0, 0, 0x22].to_vec(),
+                Uuid::try_from("00000000-0000-0000-0000-000000000002").unwrap(),
+            )
             .await
             .is_err();
         assert!(is_error);
+    });
+}
+
+#[test]
+fn get_active_by_credential_id_and_user_id_passkey_not_found() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
+
+        let is_passkey_not_found_error = ToastyPasskeyRepository::new(test_db.toasty_db().await)
+            .get_active_by_credential_id_and_user_id(
+                [0, 0, 0x21].to_vec(),
+                Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
+            )
+            .await
+            .is_err_and(|err| {
+                err == UsecaseError::Verification(VerificationError::PasskeyNotFound)
+            });
+        assert!(is_passkey_not_found_error);
     });
 }
 

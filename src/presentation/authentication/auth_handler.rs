@@ -16,16 +16,13 @@ use crate::{
         request::{
             FinishLoginRequestParameter, GetSignupEmailRequestParameter,
             SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter,
-            SignupRequestParameter, StartLoginRequestParameter,
+            SignupRequestParameter,
         },
         response::{GetSignupEmailResponse, PostLoginStartResponse},
     },
     usecase::{
         error::{UsecaseError, ValidationError},
-        port::{
-            persistence::authentication::user_repository::UserIdentifierOption,
-            service::authentication_service::AuthenticationServiceInterface,
-        },
+        port::service::authentication_service::AuthenticationServiceInterface,
         service::dto::webauthn_request::{
             FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
         },
@@ -130,22 +127,9 @@ async fn complete_signup<A: AuthenticationServiceInterface>(
 
 async fn start_login<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
-    Json(req): Json<StartLoginRequestParameter>,
-) -> impl IntoResponse {
-    let option = match (req.email, req.user_name) {
-        (Some(email), None) => UserIdentifierOption::Email(email),
-        (None, Some(user_name)) => UserIdentifierOption::UserName(user_name),
-        (None, None) | (Some(_), Some(_)) => {
-            return Err(UsecaseError::Validation(
-                ValidationError::InvalidRequestParameter,
-            ));
-        }
-    };
-
-    let (token, request_challenge_response) = state
-        .authentication_service
-        .start_authentication(option)
-        .await?;
+) -> Result<Json<PostLoginStartResponse>, UsecaseError> {
+    let (token, request_challenge_response) =
+        state.authentication_service.start_authentication().await?;
 
     let response = Json(PostLoginStartResponse {
         token: base64encode(token),

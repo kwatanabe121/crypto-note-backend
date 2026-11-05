@@ -75,9 +75,8 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
 
     async fn start_authentication(
         &mut self,
-        user_info: UserIdentifierOption,
     ) -> Result<(WebAuthnRequestToken, RequestChallengeResponse)> {
-        self.lock().await.start_authentication(user_info).await
+        self.lock().await.start_authentication().await
     }
 
     async fn finish_authentication(
@@ -558,7 +557,7 @@ fn post_login_start_by_email() {
         auth_service
             .expect_start_authentication()
             .once()
-            .returning(move |_| {
+            .returning(move || {
                 Ok((
                     request_token_ret.clone(),
                     serde_json::from_str::<RequestChallengeResponse>(
@@ -597,7 +596,7 @@ fn post_login_start_by_username() {
         auth_service
             .expect_start_authentication()
             .once()
-            .returning(move |_| {
+            .returning(move || {
                 Ok((
                     request_token_ret.clone(),
                     serde_json::from_str::<RequestChallengeResponse>(
@@ -663,47 +662,6 @@ fn post_login_start_validation() {
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-        // content-type不正
-        let request = Request::builder()
-            .method("POST")
-            .uri("/login/start")
-            .header(header::CONTENT_TYPE, "plain/text")
-            .body(Body::from(
-                serde_json::json!({
-                    "email": "test@test.com"
-                })
-                .to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
-
-        // ユーザ識別子無し
-        let request = Request::builder()
-            .method("POST")
-            .uri("/login/start")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({}).to_string()))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // ユーザ識別子重複
-        let request = Request::builder()
-            .method("POST")
-            .uri("/login/start")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(
-                serde_json::json!({
-                    "email": "test@test.com",
-                    "userName": "test00"
-                })
-                .to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     });
 }
 

@@ -1,8 +1,8 @@
 use uuid::Uuid;
 use webauthn_rs::prelude::{
-    AuthenticationResult, CreationChallengeResponse, CredentialID, Passkey, PasskeyAuthentication,
-    PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
-    RequestChallengeResponse, WebauthnResult,
+    AuthenticationResult, CreationChallengeResponse, CredentialID, DiscoverableAuthentication,
+    DiscoverableKey, Passkey, PasskeyRegistration, PublicKeyCredential,
+    RegisterPublicKeyCredential, RequestChallengeResponse, WebauthnResult,
 };
 
 // テスト用にwebauthn_rs::Webauthnの必要なメソッドをトレイト化
@@ -22,15 +22,20 @@ pub trait WebAuthnServiceInterface {
         state: &PasskeyRegistration,
     ) -> WebauthnResult<Passkey>;
 
-    fn start_passkey_authentication(
+    fn start_discoverable_authentication(
         &self,
-        creds: &[Passkey],
-    ) -> WebauthnResult<(RequestChallengeResponse, PasskeyAuthentication)>;
+    ) -> WebauthnResult<(RequestChallengeResponse, DiscoverableAuthentication)>;
 
-    fn finish_passkey_authentication(
+    fn identify_discoverable_authentication(
         &self,
         reg: &PublicKeyCredential,
-        state: &PasskeyAuthentication,
+    ) -> WebauthnResult<(Uuid, Vec<u8>)>;
+
+    fn finish_discoverable_authentication(
+        &self,
+        reg: &PublicKeyCredential,
+        state: DiscoverableAuthentication,
+        creds: &[DiscoverableKey],
     ) -> WebauthnResult<AuthenticationResult>;
 }
 
@@ -58,18 +63,26 @@ impl WebAuthnServiceInterface for webauthn_rs::Webauthn {
         self.finish_passkey_registration(reg, state)
     }
 
-    fn start_passkey_authentication(
+    fn start_discoverable_authentication(
         &self,
-        creds: &[Passkey],
-    ) -> WebauthnResult<(RequestChallengeResponse, PasskeyAuthentication)> {
-        self.start_passkey_authentication(creds)
+    ) -> WebauthnResult<(RequestChallengeResponse, DiscoverableAuthentication)> {
+        self.start_discoverable_authentication()
     }
 
-    fn finish_passkey_authentication(
+    fn identify_discoverable_authentication(
         &self,
         reg: &PublicKeyCredential,
-        state: &PasskeyAuthentication,
+    ) -> WebauthnResult<(Uuid, Vec<u8>)> {
+        self.identify_discoverable_authentication(reg)
+            .map(|(id, cred_id)| (id, cred_id.to_vec()))
+    }
+
+    fn finish_discoverable_authentication(
+        &self,
+        reg: &PublicKeyCredential,
+        state: DiscoverableAuthentication,
+        creds: &[DiscoverableKey],
     ) -> WebauthnResult<AuthenticationResult> {
-        self.finish_passkey_authentication(reg, state)
+        self.finish_discoverable_authentication(reg, state, creds)
     }
 }
