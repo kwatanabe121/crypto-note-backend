@@ -1,7 +1,9 @@
 use crate::usecase::port::persistence::{
     authentication::{
         passkey_repository::PasskeyRepository,
-        user_master_key_repository::TransactionalUserMasterKeyRepository,
+        user_master_key_repository::{
+            TransactionalUserMasterKeyRepository, UserMasterKeyRepository,
+        },
         user_repository::{TransactionalUserRepository, UserRepository},
         user_session_repository::UserSessionRepository,
         webauthn_request_repository::WebAuthnRequestRepository,
@@ -47,6 +49,13 @@ pub trait HasUserSessionRepository {
     where
         Self: 'a;
     fn user_session<'a>(&'a mut self) -> Self::USR<'a>;
+}
+
+pub trait HasUserMasterKeyRepository {
+    type UMKR<'a>: UserMasterKeyRepository + Send
+    where
+        Self: 'a;
+    fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a>;
 }
 
 pub trait HasTransactionalUserMasterKeyRepository {
@@ -98,6 +107,7 @@ pub trait HasNonTransactionalRepository:
     + HasPasskeyRepository
     + HasWebAuthnRequestRepository
     + HasUserSessionRepository
+    + HasUserMasterKeyRepository
     + HasVaultRepository
     + HasNodeRepository
 {

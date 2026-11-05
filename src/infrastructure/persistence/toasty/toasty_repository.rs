@@ -22,8 +22,9 @@ use crate::{
         HasAllRepository, HasNodeRepository, HasNonTransactionalRepository, HasPasskeyRepository,
         HasTransactionalNodeRepository, HasTransactionalRepository,
         HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
-        HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository, HasUserRepository,
-        HasUserSessionRepository, HasVaultRepository, HasWebAuthnRequestRepository,
+        HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
+        HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
+        HasVaultRepository, HasWebAuthnRequestRepository,
     },
 };
 
@@ -101,11 +102,23 @@ impl<E: Executor, S: S3ClientServiceInterface> HasUserSessionRepository for Toas
 }
 
 // ユーザマスターキーリポジトリ
+impl<E: Executor, S: S3ClientServiceInterface> HasUserMasterKeyRepository
+    for ToastyRepository<E, S>
+{
+    type UMKR<'a>
+        = ToastyUserMasterKeyRepository<'a, E>
+    where
+        Self: 'a;
+    fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a> {
+        Self::UMKR::new(&mut self.executor)
+    }
+}
+
 impl<'tx, S: S3ClientServiceInterface> HasTransactionalUserMasterKeyRepository
     for ToastyRepository<Transaction<'tx>, S>
 {
     type TUMKR<'a>
-        = ToastyUserMasterKeyRepository<'tx, 'a>
+        = ToastyUserMasterKeyRepository<'a, Transaction<'tx>>
     where
         Self: 'a;
     fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a> {
