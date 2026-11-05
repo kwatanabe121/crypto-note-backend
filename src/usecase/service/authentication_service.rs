@@ -376,38 +376,41 @@ where
     ) -> Result<(WebAuthnRequestToken, RequestChallengeResponse)> {
         let webauthn = self.webauthn.clone();
 
-        let response = self
-            .transaction
-            .run(|repository| {
-                Box::pin(async move {
-                    // チャレンジ発行
-                    let (response, auth_state) = webauthn
-                        .start_discoverable_authentication()
-                        .map_err(|_| UsecaseError::InternalServerError)?;
+        let response =
+            self.transaction
+                .run(|repository| {
+                    Box::pin(async move {
+                        // チャレンジ発行
+                        let (mut response, auth_state) = webauthn
+                            .start_discoverable_authentication()
+                            .map_err(|_| UsecaseError::InternalServerError)?;
 
-                    // トークン発行
-                    let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
-                        .map_err(|_| UsecaseError::InternalServerError)?;
+                        // mediationを削除
+                        response.mediation = None;
 
-                    // 登録
-                    let state = serde_json::to_string(&auth_state)
-                        .map_err(|_| UsecaseError::InternalServerError)?
-                        .into_bytes();
+                        // トークン発行
+                        let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
+                            .map_err(|_| UsecaseError::InternalServerError)?;
 
-                    repository
-                        .webauthn_request()
-                        .create_request(
-                            token.clone(),
-                            AUTHENTICATION_INITIAL_STATUS,
-                            state,
-                            TimeDelta::minutes(15),
-                        )
-                        .await?;
+                        // 登録
+                        let state = serde_json::to_string(&auth_state)
+                            .map_err(|_| UsecaseError::InternalServerError)?
+                            .into_bytes();
 
-                    Ok((token, response))
+                        repository
+                            .webauthn_request()
+                            .create_request(
+                                token.clone(),
+                                AUTHENTICATION_INITIAL_STATUS,
+                                state,
+                                TimeDelta::minutes(15),
+                            )
+                            .await?;
+
+                        Ok((token, response))
+                    })
                 })
-            })
-            .await?;
+                .await?;
 
         Ok(response)
     }
