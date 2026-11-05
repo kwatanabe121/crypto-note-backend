@@ -90,6 +90,10 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
     async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo> {
         self.lock().await.get_session_info(session_token).await
     }
+
+    async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()> {
+        self.lock().await.revoke_session(session_token).await
+    }
 }
 
 #[test]

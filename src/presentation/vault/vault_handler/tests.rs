@@ -297,7 +297,7 @@ fn create_vault() {
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
-                session_token_hash: Vec::new(),
+                session_token: Vec::new(),
                 passkey_id: Uuid::now_v7(),
                 passkey_cred_id: Vec::new(),
             })
@@ -350,7 +350,7 @@ fn create_vault_validation() {
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
-                session_token_hash: Vec::new(),
+                session_token: Vec::new(),
                 passkey_id: Uuid::now_v7(),
                 passkey_cred_id: Vec::new(),
             })
@@ -506,7 +506,7 @@ fn create_vault_service_error() {
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
                 user_id: Uuid::now_v7(),
-                session_token_hash: Vec::new(),
+                session_token: Vec::new(),
                 passkey_id: Uuid::now_v7(),
                 passkey_cred_id: Vec::new(),
             })

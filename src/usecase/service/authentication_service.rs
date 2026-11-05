@@ -503,6 +503,13 @@ where
             .confirm_session(session_token)
             .await
     }
+
+    async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()> {
+        self.repository
+            .user_session()
+            .revoke_session(session_token)
+            .await
+    }
 }
 
 #[cfg(test)]

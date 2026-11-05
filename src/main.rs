@@ -112,9 +112,9 @@ async fn main() {
     };
 
     // run server
-    let auth_handler = create_auth_handler(auth_service);
+    let auth_handler = create_auth_handler(auth_service.clone());
     let vault_handler = create_vault_handler(vault_service);
-    let session_handler = create_session_handler();
+    let session_handler = create_session_handler(auth_service);
     let app = Router::new().nest(
         "/api",
         create_handler(
