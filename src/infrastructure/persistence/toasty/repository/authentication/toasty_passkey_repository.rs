@@ -8,7 +8,7 @@ use crate::{
         chrono_to_jiff, passkeys::PasskeysRecord,
     },
     usecase::{
-        error::{ApplicationError, DbError, Result, UsecaseError},
+        error::{ApplicationError, DbError, Result, UsecaseError, VerificationError},
         port::persistence::{
             authentication::passkey_repository::{PasskeyCredData, PasskeyRepository},
             dto::{ByteArray, passkey_dto::Passkey},
@@ -61,13 +61,19 @@ impl<'tx, E: Executor> PasskeyRepository for ToastyPasskeyRepository<'tx, E> {
         credential_id: ByteArray,
         user_id: Uuid,
     ) -> Result<Passkey> {
-        let passkey = PasskeysRecord::filter_by_credential_id(credential_id)
+        let passkey_record = PasskeysRecord::filter_by_credential_id(credential_id)
             .filter(PasskeysRecord::fields().revoked_at().is_none())
             .filter(PasskeysRecord::fields().user().id().eq(user_id))
-            .get(self.executor)
+            .first()
+            .exec(self.executor)
             .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))
-            .map(Passkey::try_from)??;
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Some(passkey_record) = passkey_record else {
+            return Err(UsecaseError::Verification(
+                VerificationError::PasskeyNotFound,
+            ));
+        };
+        let passkey = Passkey::try_from(passkey_record)?;
 
         Ok(passkey)
     }
