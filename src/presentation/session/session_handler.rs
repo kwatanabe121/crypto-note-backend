@@ -51,7 +51,7 @@ async fn revoke_session<A: AuthenticationServiceInterface>(
         .revoke_session(session_info.session_token.clone())
         .await?;
 
-    let jar = jar.remove(Cookie::build("session_token"));
+    let jar = jar.remove(Cookie::build("session_token").path("/"));
 
     Ok((jar, StatusCode::NO_CONTENT))
 }
