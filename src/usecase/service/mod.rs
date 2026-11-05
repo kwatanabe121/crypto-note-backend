@@ -1,5 +1,6 @@
 pub mod authentication_service;
 pub mod dto;
+pub mod key_service;
 pub mod vault_service;
 
 #[cfg(test)]
