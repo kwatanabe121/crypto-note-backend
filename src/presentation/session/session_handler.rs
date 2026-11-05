@@ -21,3 +21,6 @@ async fn get_session(
 
     Ok(response)
 }
+
+#[cfg(test)]
+pub mod tests;
