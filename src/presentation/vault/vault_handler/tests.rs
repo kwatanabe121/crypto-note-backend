@@ -41,6 +41,10 @@ use crate::{
 
 #[async_trait]
 impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
+    async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
+        self.lock().await.get_vault_list(user_id).await
+    }
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

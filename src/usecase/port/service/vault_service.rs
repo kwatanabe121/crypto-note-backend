@@ -15,6 +15,8 @@ use crate::usecase::{
 #[mockall::automock]
 #[async_trait]
 pub trait VaultServiceInterface {
+    async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>>;
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

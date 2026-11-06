@@ -37,14 +37,27 @@ where
     V: VaultServiceInterface + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/", get(get_vault_directory::<V>))
-        .route("/", post(create_vault::<V>))
+        .route("/node/payload", get(get_node_payload::<V>))
+        .route("/node/revisions", post(add_new_revision::<V>))
+        .route("/node/revisions", get(get_revisions::<V>))
         .route("/node", get(get_node::<V>))
         .route("/node", post(create_node::<V>))
-        .route("/node/revisions", get(get_revisions::<V>))
-        .route("/node/revisions", post(add_new_revision::<V>))
-        .route("/node/payload", get(get_node_payload::<V>))
+        .route("/", get(get_vault_directory::<V>))
+        .route("/", post(create_vault::<V>))
+        .route("/list", get(get_vault_list::<V>))
         .with_state(VaultHandlerState { vault_service })
+}
+
+async fn get_vault_list<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
+    State(mut state): State<VaultHandlerState<V>>,
+) -> Result<Json<Vec<Vault>>, UsecaseError> {
+    let vaults = state
+        .vault_service
+        .get_vault_list(session_info.user_id)
+        .await?;
+
+    Ok(Json(vaults))
 }
 
 async fn create_vault<V: VaultServiceInterface>(
