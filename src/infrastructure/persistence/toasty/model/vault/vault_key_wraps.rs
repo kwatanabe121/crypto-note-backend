@@ -28,7 +28,7 @@ pub struct VaultKeyWrapsRecord {
 
     // relatioins
     #[belongs_to(key = vault_key_id, references = id)]
-    vault_key: toasty::Deferred<VaultKeysRecord>,
+    pub vault_key: toasty::Deferred<VaultKeysRecord>,
 
     #[belongs_to(key = wrapper_user_master_key_id, references = id)]
     wrapper_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,

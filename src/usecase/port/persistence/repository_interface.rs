@@ -10,7 +10,7 @@ use crate::usecase::port::persistence::{
     },
     vault::{
         node_repository::{NodeRepository, TransactionalNodeRepository},
-        vault_key_repository::TransactionalVaultKeyRepository,
+        vault_key_repository::{TransactionalVaultKeyRepository, VaultKeyRepository},
         vault_repository::{TransactionalVaultRepository, VaultRepository},
     },
 };
@@ -66,6 +66,12 @@ pub trait HasTransactionalUserMasterKeyRepository {
 }
 
 // 保管庫系リポジトリ
+pub trait HasVaultKeyRepository {
+    type VKR<'a>: VaultKeyRepository + Send
+    where
+        Self: 'a;
+    fn vault_key<'a>(&'a mut self) -> Self::VKR<'a>;
+}
 pub trait HasTransactionalVaultKeyRepository {
     type TVKR<'a>: TransactionalVaultKeyRepository + Send
     where
@@ -108,6 +114,7 @@ pub trait HasNonTransactionalRepository:
     + HasWebAuthnRequestRepository
     + HasUserSessionRepository
     + HasUserMasterKeyRepository
+    + HasVaultKeyRepository
     + HasVaultRepository
     + HasNodeRepository
 {

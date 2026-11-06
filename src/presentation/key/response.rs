@@ -9,3 +9,15 @@ pub struct GetUserMasterKeyResponseParameter {
     #[serde(rename = "keyWrap")]
     pub key_wrap: String,
 }
+
+#[derive(Serialize)]
+pub struct GetVaultKeyResponseParameter {
+    #[serde(rename = "vaultKeyId")]
+    pub vault_key_id: Uuid,
+
+    #[serde(rename = "keyWrap")]
+    pub key_wrap: String,
+
+    #[serde(rename = "vaultName")]
+    pub vault_name: String,
+}

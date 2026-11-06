@@ -1,10 +1,11 @@
 use async_trait::async_trait;
-use toasty::Transaction;
+use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    infrastructure::persistence::toasty::model::vault::{
-        vault_key_wraps::VaultKeyWrapsRecord, vault_keys::VaultKeysRecord,
+    infrastructure::persistence::toasty::model::{
+        authentication::users::UsersRecord,
+        vault::{vault_key_wraps::VaultKeyWrapsRecord, vault_keys::VaultKeysRecord},
     },
     usecase::{
         error::{DbError, Result, UsecaseError},
@@ -12,30 +13,54 @@ use crate::{
             dto::ByteArray,
             vault::{
                 dto::vault_key_dto::{VaultKey, VaultKeyWrap},
-                vault_key_repository::TransactionalVaultKeyRepository,
+                vault_key_repository::{TransactionalVaultKeyRepository, VaultKeyRepository},
             },
         },
     },
 };
 
-pub struct ToastyVaultKeyRepository<'tx, 'a>
-where
-    'tx: 'a,
-{
-    executor: &'a mut Transaction<'tx>,
+pub struct ToastyVaultKeyRepository<'a, E: Executor> {
+    executor: &'a mut E,
 }
 
-impl<'tx, 'a> ToastyVaultKeyRepository<'tx, 'a>
-where
-    'tx: 'a,
-{
-    pub fn new(executor: &'a mut Transaction<'tx>) -> Self {
+impl<'a, E: Executor> ToastyVaultKeyRepository<'a, E> {
+    pub fn new(executor: &'a mut E) -> Self {
         Self { executor }
     }
 }
 
 #[async_trait]
-impl<'tx, 'a> TransactionalVaultKeyRepository for ToastyVaultKeyRepository<'tx, 'a> {
+impl<'a, E: Executor> VaultKeyRepository for ToastyVaultKeyRepository<'a, E> {
+    async fn get_vault_key_wrap(
+        &mut self,
+        vault_key_id: Uuid,
+        user_id: Uuid,
+    ) -> Result<(VaultKey, VaultKeyWrap)> {
+        let user_record = UsersRecord::get_by_id(self.executor, user_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let key_wrap_record = VaultKeyWrapsRecord::filter_by_vault_key_id(vault_key_id)
+            .filter(
+                VaultKeyWrapsRecord::fields()
+                    .wrapper_user_master_key()
+                    .id()
+                    .eq(user_record.current_user_master_key_id),
+            )
+            .include(VaultKeyWrapsRecord::fields().vault_key())
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok((
+            key_wrap_record.vault_key.get().clone().into(),
+            key_wrap_record.try_into()?,
+        ))
+    }
+}
+
+#[async_trait]
+impl<'tx, 'a> TransactionalVaultKeyRepository for ToastyVaultKeyRepository<'a, Transaction<'tx>> {
     async fn create_vault_key(
         &mut self,
         vault_id: Uuid,

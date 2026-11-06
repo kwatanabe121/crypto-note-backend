@@ -21,11 +21,11 @@ pub mod mock_repository {
             HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
             HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
             HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
-            HasVaultRepository, HasWebAuthnRequestRepository,
+            HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
         },
         vault::{
             node_repository::{MockNodeRepository, MockTransactionalNodeRepository},
-            vault_key_repository::MockTransactionalVaultKeyRepository,
+            vault_key_repository::{MockTransactionalVaultKeyRepository, MockVaultKeyRepository},
             vault_repository::{MockTransactionalVaultRepository, MockVaultRepository},
         },
     };
@@ -38,6 +38,7 @@ pub mod mock_repository {
         pub(super) user_session: MockUserSessionRepository,
         pub(super) user_master_key: MockUserMasterKeyRepository,
         pub(super) trn_user_master_key: MockTransactionalUserMasterKeyRepository,
+        pub(super) vault_key: MockVaultKeyRepository,
         pub(super) trn_vault_key: MockTransactionalVaultKeyRepository,
         pub(super) vault: MockVaultRepository,
         pub(super) trn_vault: MockTransactionalVaultRepository,
@@ -55,6 +56,7 @@ pub mod mock_repository {
                 user_session: MockUserSessionRepository::new(),
                 user_master_key: MockUserMasterKeyRepository::new(),
                 trn_user_master_key: MockTransactionalUserMasterKeyRepository::new(),
+                vault_key: MockVaultKeyRepository::new(),
                 trn_vault_key: MockTransactionalVaultKeyRepository::new(),
                 vault: MockVaultRepository::new(),
                 trn_vault: MockTransactionalVaultRepository::new(),
@@ -131,6 +133,16 @@ pub mod mock_repository {
             Self: 'a;
         fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a> {
             &mut self.trn_user_master_key
+        }
+    }
+
+    impl HasVaultKeyRepository for MockRepository {
+        type VKR<'a>
+            = &'a mut MockVaultKeyRepository
+        where
+            Self: 'a;
+        fn vault_key<'a>(&'a mut self) -> Self::VKR<'a> {
+            &mut self.vault_key
         }
     }
 

@@ -24,7 +24,7 @@ use crate::{
         HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
         HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
         HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
-        HasVaultRepository, HasWebAuthnRequestRepository,
+        HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
     },
 };
 
@@ -127,11 +127,21 @@ impl<'tx, S: S3ClientServiceInterface> HasTransactionalUserMasterKeyRepository
 }
 
 // 保管庫鍵リポジトリ
+impl<E: Executor, S: S3ClientServiceInterface> HasVaultKeyRepository for ToastyRepository<E, S> {
+    type VKR<'a>
+        = ToastyVaultKeyRepository<'a, E>
+    where
+        Self: 'a;
+    fn vault_key<'a>(&'a mut self) -> Self::VKR<'a> {
+        Self::VKR::new(&mut self.executor)
+    }
+}
+
 impl<'tx, S: S3ClientServiceInterface> HasTransactionalVaultKeyRepository
     for ToastyRepository<Transaction<'tx>, S>
 {
     type TVKR<'a>
-        = ToastyVaultKeyRepository<'tx, 'a>
+        = ToastyVaultKeyRepository<'a, Transaction<'tx>>
     where
         Self: 'a;
     fn trn_vault_key<'a>(&'a mut self) -> Self::TVKR<'a> {

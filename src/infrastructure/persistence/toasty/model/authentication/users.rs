@@ -29,7 +29,7 @@ pub struct UsersRecord {
     pub display_name: String,
 
     #[index]
-    current_user_master_key_id: Uuid,
+    pub current_user_master_key_id: Uuid,
 
     #[auto]
     created_at: jiff::Timestamp,
