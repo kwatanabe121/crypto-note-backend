@@ -5,16 +5,15 @@ use axum::{
 };
 
 use crate::{
-    presentation::key::request::GetUserMasterKeyRequestParameter,
+    presentation::key::{
+        request::GetUserMasterKeyRequestParameter, response::GetUserMasterKeyResponseParameter,
+    },
     usecase::{
         error::{UsecaseError, ValidationError},
-        port::{
-            persistence::dto::user_master_key_dto::UserMasterKeyWrap,
-            service::key_service::KeyServiceInterface,
-        },
+        port::service::key_service::KeyServiceInterface,
         service::dto::user_session::SessionInfo,
     },
-    utility::base64::base64decode,
+    utility::base64::{base64decode, base64encode},
 };
 
 #[derive(Clone)]
@@ -34,7 +33,7 @@ async fn get_user_master_key_wrap<K: KeyServiceInterface>(
     session_info: Extension<SessionInfo>,
     State(mut state): State<KeyHandlerState<K>>,
     Query(req): Query<GetUserMasterKeyRequestParameter>,
-) -> Result<Json<UserMasterKeyWrap>, UsecaseError> {
+) -> Result<Json<GetUserMasterKeyResponseParameter>, UsecaseError> {
     let GetUserMasterKeyRequestParameter { passkey_cred_id } = req;
 
     let passkey_cred_id = base64decode(passkey_cred_id)
@@ -45,5 +44,8 @@ async fn get_user_master_key_wrap<K: KeyServiceInterface>(
         .get_user_master_key_wrap(session_info.user_id, passkey_cred_id)
         .await?;
 
-    Ok(Json(key_wrap))
+    Ok(Json(GetUserMasterKeyResponseParameter {
+        user_master_key_id: key_wrap.user_master_key_id,
+        key_wrap: base64encode(key_wrap.key_wrap),
+    }))
 }

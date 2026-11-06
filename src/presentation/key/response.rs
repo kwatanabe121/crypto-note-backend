@@ -1,0 +1,11 @@
+use serde::Serialize;
+use uuid::Uuid;
+
+#[derive(Serialize)]
+pub struct GetUserMasterKeyResponseParameter {
+    #[serde(rename = "userMasterKeyId")]
+    pub user_master_key_id: Uuid,
+
+    #[serde(rename = "keyWrap")]
+    pub key_wrap: String,
+}
