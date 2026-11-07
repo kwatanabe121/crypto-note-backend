@@ -22,17 +22,17 @@ pub struct PostCreateVaultRequest {
 }
 
 #[derive(Deserialize)]
-pub struct GetVaultDirectoryRequest {
-    #[serde(rename = "vaultId")]
-    pub vault_id: Option<Uuid>,
+pub struct GetVaultContentRequest {
+    pub vault_id: Uuid,
+}
 
-    #[serde(rename = "directoryNodeId")]
-    pub directory_node_id: Option<Uuid>,
+#[derive(Deserialize)]
+pub struct GetDirectoryNodeContentRequest {
+    pub node_id: Uuid,
 }
 
 #[derive(Deserialize)]
 pub struct GetNodeRequest {
-    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
 }
 
@@ -84,7 +84,6 @@ impl TryFrom<&[u8]> for PostCreateNodeRequest {
 
 #[derive(Deserialize)]
 pub struct GetNodeRevisionRequest {
-    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
 }
 
@@ -127,12 +126,7 @@ impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
 
 #[derive(Deserialize)]
 pub struct GetNodePayloadRequest {
-    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
-
-    #[serde(rename = "serialNumber")]
     pub serial_number: u64,
-
-    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
 }

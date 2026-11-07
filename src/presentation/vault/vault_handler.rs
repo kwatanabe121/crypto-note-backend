@@ -1,14 +1,15 @@
 use axum::{
     Extension, Json, Router,
     body::Bytes,
-    extract::{Query, State},
+    extract::{Path, State},
     routing::{get, post},
 };
 
 use crate::{
     presentation::vault::request::{
-        GetNodePayloadRequest, GetNodeRequest, GetNodeRevisionRequest, GetVaultDirectoryRequest,
-        PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+        GetDirectoryNodeContentRequest, GetNodePayloadRequest, GetNodeRequest,
+        GetNodeRevisionRequest, GetVaultContentRequest, PostAddNewRevisionRequeste,
+        PostCreateNodeRequest, PostCreateVaultRequest,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -37,14 +38,21 @@ where
     V: VaultServiceInterface + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/node/payload", get(get_node_payload::<V>))
+        .route(
+            "/node/{node_id}/{serial_number}/payload/{vault_key_id}",
+            get(get_node_payload::<V>),
+        )
         .route("/node/revisions", post(add_new_revision::<V>))
-        .route("/node/revisions", get(get_revisions::<V>))
-        .route("/node", get(get_node::<V>))
+        .route("/node/{node_id}/revisions", get(get_revisions::<V>))
+        .route(
+            "/node/{node_id}/children",
+            get(get_directory_node_content::<V>),
+        )
+        .route("/node/{node_id}", get(get_node::<V>))
         .route("/node", post(create_node::<V>))
-        .route("/", get(get_vault_directory::<V>))
+        .route("/{vault_id}/children", get(get_vault_content::<V>))
         .route("/", post(create_vault::<V>))
-        .route("/list", get(get_vault_list::<V>))
+        .route("/", get(get_vault_list::<V>))
         .with_state(VaultHandlerState { vault_service })
 }
 
@@ -90,36 +98,32 @@ async fn create_vault<V: VaultServiceInterface>(
     Ok(Json(vault))
 }
 
-async fn get_vault_directory<V: VaultServiceInterface>(
+async fn get_vault_content<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
-    Query(req): Query<GetVaultDirectoryRequest>,
+    Path(req): Path<GetVaultContentRequest>,
 ) -> Result<Json<Vec<LatestNodeRevision>>, UsecaseError> {
-    let GetVaultDirectoryRequest {
-        vault_id,
-        directory_node_id,
-    } = req;
-
-    let directory = match (vault_id, directory_node_id) {
-        (None, None) | (Some(_), Some(_)) => {
-            return Err(UsecaseError::Validation(
-                ValidationError::InvalidRequestParameter,
-            ));
-        }
-        (Some(vault_id), None) => DirectoryTarget::VaultRoot(vault_id),
-        (None, Some(directory_node_id)) => DirectoryTarget::DirectoryNode(directory_node_id),
-    };
-
     let children = state
         .vault_service
-        .get_children_nodes_with_latest_revision(directory)
+        .get_children_nodes_with_latest_revision(DirectoryTarget::VaultRoot(req.vault_id))
         .await?;
 
     Ok(Json(children))
 }
 
+async fn get_directory_node_content<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Path(req): Path<GetDirectoryNodeContentRequest>,
+) -> Result<Json<Vec<LatestNodeRevision>>, UsecaseError> {
+    let children = state
+        .vault_service
+        .get_children_nodes_with_latest_revision(DirectoryTarget::DirectoryNode(req.node_id))
+        .await?;
+
+    Ok(Json(children))
+}
 async fn get_node<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
-    Query(req): Query<GetNodeRequest>,
+    Path(req): Path<GetNodeRequest>,
 ) -> Result<Json<LatestNodeRevision>, UsecaseError> {
     let latest_node_revision = state
         .vault_service
@@ -167,7 +171,7 @@ async fn create_node<V: VaultServiceInterface>(
 
 async fn get_revisions<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
-    Query(req): Query<GetNodeRevisionRequest>,
+    Path(req): Path<GetNodeRevisionRequest>,
 ) -> Result<Json<Vec<NodeRevision>>, UsecaseError> {
     let revisions = state.vault_service.get_node_revisions(req.node_id).await?;
     Ok(Json(revisions))
@@ -209,7 +213,7 @@ async fn add_new_revision<V: VaultServiceInterface>(
 
 async fn get_node_payload<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
-    Query(req): Query<GetNodePayloadRequest>,
+    Path(req): Path<GetNodePayloadRequest>,
 ) -> Result<ByteArray, UsecaseError> {
     state
         .vault_service
