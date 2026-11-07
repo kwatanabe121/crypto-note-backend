@@ -9,9 +9,17 @@ use crate::usecase::port::persistence::{
 #[derive(Clone, Serialize)]
 pub struct Vault {
     pub id: Uuid,
+
+    #[serde(rename = "ownerUserId")]
     pub owner_user_id: Uuid,
+
+    #[serde(rename = "currentVaultKeyId")]
     pub current_vault_key_id: Uuid,
+
+    #[serde(rename = "createdAt")]
     pub created_at: AppDateTime,
+
+    #[serde(rename = "updatedAt")]
     pub updated_at: AppDateTime,
 }
 

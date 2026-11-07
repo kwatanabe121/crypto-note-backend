@@ -64,6 +64,7 @@ async fn get_vault_key_wrap<K: KeyServiceInterface>(
 
     Ok(Json(GetVaultKeyResponseParameter {
         vault_key_id: vault_key.id,
+        wrapper_user_master_key_id: key_wrap.wrapper_user_master_key_id,
         key_wrap: base64encode(key_wrap.key_wrap),
         vault_name: base64encode(vault_key.vault_name),
     }))

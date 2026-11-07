@@ -15,6 +15,9 @@ pub struct GetVaultKeyResponseParameter {
     #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
 
+    #[serde(rename = "wrapperUserMasterKeyId")]
+    pub wrapper_user_master_key_id: Uuid,
+
     #[serde(rename = "keyWrap")]
     pub key_wrap: String,
 

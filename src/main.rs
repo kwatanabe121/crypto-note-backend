@@ -25,6 +25,7 @@ use crypto_note::{
         vault_service::VaultService,
     },
 };
+#[cfg(debug_assertions)]
 use dotenvy::dotenv;
 use resend_rs::Resend;
 use tracing::info;
