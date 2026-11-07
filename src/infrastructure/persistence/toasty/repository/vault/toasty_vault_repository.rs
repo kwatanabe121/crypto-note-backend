@@ -36,6 +36,14 @@ impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
         Ok(vaults)
     }
 
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        let vault_record = VaultsRecord::get_by_id(self.executor, vault_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(vault_record.into())
+    }
+
     async fn create_vault(
         &mut self,
         vault_id: Uuid,

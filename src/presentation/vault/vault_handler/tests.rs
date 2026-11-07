@@ -45,6 +45,10 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
         self.lock().await.get_vault_list(user_id).await
     }
 
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        self.lock().await.get_vault(vault_id).await
+    }
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

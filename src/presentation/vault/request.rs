@@ -22,6 +22,11 @@ pub struct PostCreateVaultRequest {
 }
 
 #[derive(Deserialize)]
+pub struct GetVaultRequest {
+    pub vault_id: Uuid,
+}
+
+#[derive(Deserialize)]
 pub struct GetVaultContentRequest {
     pub vault_id: Uuid,
 }

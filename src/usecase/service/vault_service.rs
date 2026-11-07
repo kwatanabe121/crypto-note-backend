@@ -57,6 +57,10 @@ where
         self.repository.vault().get_vault_list(user_id).await
     }
 
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        self.repository.vault().get_vault(vault_id).await
+    }
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

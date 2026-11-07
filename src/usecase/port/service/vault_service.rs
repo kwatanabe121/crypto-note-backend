@@ -17,6 +17,8 @@ use crate::usecase::{
 pub trait VaultServiceInterface {
     async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>>;
 
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault>;
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

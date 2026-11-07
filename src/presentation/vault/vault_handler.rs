@@ -8,8 +8,8 @@ use axum::{
 use crate::{
     presentation::vault::request::{
         GetDirectoryNodeContentRequest, GetNodePayloadRequest, GetNodeRequest,
-        GetNodeRevisionRequest, GetVaultContentRequest, PostAddNewRevisionRequeste,
-        PostCreateNodeRequest, PostCreateVaultRequest,
+        GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
+        PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -51,6 +51,7 @@ where
         .route("/node/{node_id}", get(get_node::<V>))
         .route("/node", post(create_node::<V>))
         .route("/{vault_id}/children", get(get_vault_content::<V>))
+        .route("/{vault_id}", get(get_vault::<V>))
         .route("/", post(create_vault::<V>))
         .route("/", get(get_vault_list::<V>))
         .with_state(VaultHandlerState { vault_service })
@@ -94,6 +95,15 @@ async fn create_vault<V: VaultServiceInterface>(
             wrapper_user_master_key_id,
         )
         .await?;
+
+    Ok(Json(vault))
+}
+
+async fn get_vault<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+    Path(req): Path<GetVaultRequest>,
+) -> Result<Json<Vault>, UsecaseError> {
+    let vault = state.vault_service.get_vault(req.vault_id).await?;
 
     Ok(Json(vault))
 }
