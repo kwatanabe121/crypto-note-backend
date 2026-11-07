@@ -388,7 +388,7 @@ fn create_vault_validation() {
             ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 
         // content-type不正
         let request = Request::builder()
@@ -792,7 +792,7 @@ fn create_node_validation() {
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 
         // content_payload形式不正
         let request_body = [
