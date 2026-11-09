@@ -92,6 +92,10 @@ pub struct LatestNodeRevision {
 
     #[serde(rename = "serialNumber")]
     pub serial_number: u64,
+
+    #[serde(rename = "metadataPayload")]
+    #[serde(serialize_with = "crate::presentation::serde::option_bytearray_base64::serialize")]
+    pub metadata_payload: Option<ByteArray>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

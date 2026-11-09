@@ -146,6 +146,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 11,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
             LatestNodeRevision {
                 node_id: Uuid::now_v7(),
@@ -156,6 +157,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 13,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
             LatestNodeRevision {
                 node_id: Uuid::now_v7(),
@@ -166,6 +168,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 131,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
         ]
         .to_vec();
@@ -539,6 +542,7 @@ fn get_node() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 113,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1085,6 +1089,7 @@ fn add_new_revision() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1148,6 +1153,7 @@ fn add_new_revision_update_metadata_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1207,6 +1213,7 @@ fn add_new_revision_update_content_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
