@@ -211,6 +211,7 @@ fn get_node_with_latest_revision() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 113,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let latest_node_revision_to_be_returned_clone = latest_node_revision_to_be_returned.clone();
@@ -272,6 +273,7 @@ fn get_directory_content() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 54,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         }]
         .to_vec();
 
@@ -654,6 +656,7 @@ fn update_node_metadata_and_content() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 154,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -724,6 +727,7 @@ fn update_node_content_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 154,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();
@@ -789,6 +793,7 @@ fn update_node_metadata_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 154,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let node_id_to_be_passed = Uuid::now_v7();

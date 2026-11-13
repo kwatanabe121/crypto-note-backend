@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::usecase::port::persistence::dto::{AppDateTime, ByteArray};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UserMasterKeyWrap {
     pub id: Uuid,
     pub user_master_key_id: Uuid,

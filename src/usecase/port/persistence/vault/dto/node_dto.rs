@@ -52,41 +52,80 @@ impl TryFrom<&str> for NodeKind {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Node {
     pub id: Uuid,
+
+    #[serde(rename = "vaultId")]
     pub vault_id: Uuid,
+
+    #[serde(rename = "parentId")]
     pub parent_id: Option<Uuid>,
+
     pub kind: String,
+
+    #[serde(rename = "createdAt")]
     pub created_at: AppDateTime,
+
+    #[serde(rename = "updatedAt")]
     pub updated_at: AppDateTime,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LatestNodeRevision {
+    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
+
+    #[serde(rename = "vaultId")]
     pub vault_id: Uuid,
+
+    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
+
+    #[serde(rename = "parentId")]
     pub parent_id: Option<Uuid>,
+
     pub kind: NodeKind,
+
+    #[serde(rename = "createdAt")]
     pub created_at: AppDateTime,
+
+    #[serde(rename = "updatedAt")]
     pub updated_at: Option<AppDateTime>,
+
+    #[serde(rename = "serialNumber")]
     pub serial_number: u64,
+
+    #[serde(rename = "metadataPayload")]
+    #[serde(serialize_with = "crate::presentation::serde::option_bytearray_base64::serialize")]
+    pub metadata_payload: Option<ByteArray>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct MetadataPayload {
+    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
+
     pub payload: ByteArray,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ContentPayload {
+    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct NodeRevision {
+    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
+
+    #[serde(rename = "serialNumber")]
     pub serial_number: u64,
+
+    #[serde(rename = "revisedAt")]
     pub revised_at: AppDateTime,
+
+    #[serde(rename = "metadataPayloads")]
     pub metadata_payloads: Vec<MetadataPayload>,
+
+    #[serde(rename = "contentPayloads")]
     pub content_payloads: Vec<ContentPayload>,
 }

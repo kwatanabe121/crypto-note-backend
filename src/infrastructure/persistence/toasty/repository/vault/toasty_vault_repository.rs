@@ -25,6 +25,28 @@ impl<'a, E: Executor> ToastyVaultRepository<'a, E> {
 
 #[async_trait]
 impl<'a, E: Executor> VaultRepository for ToastyVaultRepository<'a, E> {
+    async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
+        let vault_records = VaultsRecord::filter_by_owner_user_id(user_id)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let vaults = vault_records.into_iter().map(Vault::from).collect();
+
+        Ok(vaults)
+    }
+
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        let vault_record = VaultsRecord::filter_by_id(vault_id)
+            .first()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?
+            .ok_or(UsecaseError::Db(DbError::RecordNotFound))?;
+
+        Ok(vault_record.into())
+    }
+
     async fn create_vault(
         &mut self,
         vault_id: Uuid,

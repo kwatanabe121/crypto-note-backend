@@ -1,14 +1,16 @@
 use crate::usecase::port::persistence::{
     authentication::{
         passkey_repository::PasskeyRepository,
-        user_master_key_repository::TransactionalUserMasterKeyRepository,
+        user_master_key_repository::{
+            TransactionalUserMasterKeyRepository, UserMasterKeyRepository,
+        },
         user_repository::{TransactionalUserRepository, UserRepository},
         user_session_repository::UserSessionRepository,
         webauthn_request_repository::WebAuthnRequestRepository,
     },
     vault::{
         node_repository::{NodeRepository, TransactionalNodeRepository},
-        vault_key_repository::TransactionalVaultKeyRepository,
+        vault_key_repository::{TransactionalVaultKeyRepository, VaultKeyRepository},
         vault_repository::{TransactionalVaultRepository, VaultRepository},
     },
 };
@@ -49,6 +51,13 @@ pub trait HasUserSessionRepository {
     fn user_session<'a>(&'a mut self) -> Self::USR<'a>;
 }
 
+pub trait HasUserMasterKeyRepository {
+    type UMKR<'a>: UserMasterKeyRepository + Send
+    where
+        Self: 'a;
+    fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a>;
+}
+
 pub trait HasTransactionalUserMasterKeyRepository {
     type TUMKR<'a>: TransactionalUserMasterKeyRepository + Send
     where
@@ -57,6 +66,12 @@ pub trait HasTransactionalUserMasterKeyRepository {
 }
 
 // 保管庫系リポジトリ
+pub trait HasVaultKeyRepository {
+    type VKR<'a>: VaultKeyRepository + Send
+    where
+        Self: 'a;
+    fn vault_key<'a>(&'a mut self) -> Self::VKR<'a>;
+}
 pub trait HasTransactionalVaultKeyRepository {
     type TVKR<'a>: TransactionalVaultKeyRepository + Send
     where
@@ -98,6 +113,8 @@ pub trait HasNonTransactionalRepository:
     + HasPasskeyRepository
     + HasWebAuthnRequestRepository
     + HasUserSessionRepository
+    + HasUserMasterKeyRepository
+    + HasVaultKeyRepository
     + HasVaultRepository
     + HasNodeRepository
 {

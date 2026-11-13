@@ -719,6 +719,13 @@ name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
+[[schema.tables.columns]]
+id = { table = 12, index = 5 }
+name = "revoked_at"
+ty = "Timestamp"
+storage_ty = { Timestamp = 6 }
+nullable = true
+
 [[schema.tables.indices]]
 id = { table = 12, index = 0 }
 name = "index_vault_key_wraps_by_id"

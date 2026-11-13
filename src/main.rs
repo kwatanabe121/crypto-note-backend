@@ -15,14 +15,17 @@ use crypto_note::{
     },
     presentation::{
         authentication::auth_handler::create_auth_handler, handler::create_handler,
+        key::key_handler::create_key_handler,
         middleware::authentication_middleware::AuthMiddlewareState,
         session::session_handler::create_session_handler,
         vault::vault_handler::create_vault_handler,
     },
     usecase::service::{
-        authentication_service::AuthenticationService, vault_service::VaultService,
+        authentication_service::AuthenticationService, key_service::KeyService,
+        vault_service::VaultService,
     },
 };
+#[cfg(debug_assertions)]
 use dotenvy::dotenv;
 use resend_rs::Resend;
 use tracing::info;
@@ -104,6 +107,7 @@ async fn main() {
         transaction_runner.clone(),
         webauthn.clone(),
     );
+    let key_service = KeyService::new(repository.clone());
     let vault_service = VaultService::new(repository.clone(), transaction_runner.clone());
 
     // middlware state
@@ -113,12 +117,14 @@ async fn main() {
 
     // run server
     let auth_handler = create_auth_handler(auth_service.clone());
+    let key_handler = create_key_handler(key_service);
     let vault_handler = create_vault_handler(vault_service);
     let session_handler = create_session_handler(auth_service);
     let app = Router::new().nest(
         "/api",
         create_handler(
             auth_handler,
+            key_handler,
             vault_handler,
             session_handler,
             auth_middleware_state,

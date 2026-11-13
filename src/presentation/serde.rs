@@ -21,3 +21,19 @@ pub mod bytearray_base64 {
         base64decode(encoded).map_err(serde::de::Error::custom)
     }
 }
+
+pub mod option_bytearray_base64 {
+    use serde::Serializer;
+
+    use crate::{usecase::port::persistence::dto::ByteArray, utility::base64::base64encode};
+
+    pub fn serialize<S>(bytes: &Option<ByteArray>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match bytes {
+            Some(bytes) => serializer.serialize_str(&base64encode(bytes.clone())),
+            None => serializer.serialize_none(),
+        }
+    }
+}

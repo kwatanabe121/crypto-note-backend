@@ -53,6 +53,14 @@ where
     TR: TransactionRunner + Send + Sync,
     for<'a> TR::R<'a>: HasAllRepository + Send + Sync,
 {
+    async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
+        self.repository.vault().get_vault_list(user_id).await
+    }
+
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        self.repository.vault().get_vault(vault_id).await
+    }
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,

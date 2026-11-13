@@ -11,15 +11,29 @@ use crate::{
 
 #[derive(Deserialize)]
 pub struct PostCreateVaultRequest {
+    #[serde(rename = "vaultNameBase64")]
     pub vault_name_base64: String,
+
+    #[serde(rename = "vaultKeyWrapBase64")]
     pub vault_key_wrap_base64: String,
+
+    #[serde(rename = "wrapperUserMasterKeyId")]
     pub wrapper_user_master_key_id: Uuid,
 }
 
 #[derive(Deserialize)]
-pub struct GetVaultDirectoryRequest {
-    pub vault_id: Option<Uuid>,
-    pub directory_node_id: Option<Uuid>,
+pub struct GetVaultRequest {
+    pub vault_id: Uuid,
+}
+
+#[derive(Deserialize)]
+pub struct GetVaultContentRequest {
+    pub vault_id: Uuid,
+}
+
+#[derive(Deserialize)]
+pub struct GetDirectoryNodeContentRequest {
+    pub node_id: Uuid,
 }
 
 #[derive(Deserialize)]
@@ -38,10 +52,18 @@ pub struct PostCreateNodeRequest {
 
 #[derive(Deserialize)]
 struct PostCreateNodeRequestWithoutContent {
+    #[serde(rename = "vaultId")]
     pub vault_id: Uuid,
+
     pub kind: NodeKind,
+
+    #[serde(rename = "parentId")]
     pub parent_id: Option<Uuid>,
+
+    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
+
+    #[serde(rename = "metadataBase64")]
     pub metadata_base64: String,
 }
 
@@ -79,8 +101,13 @@ pub struct PostAddNewRevisionRequeste {
 
 #[derive(Deserialize)]
 struct PostAddNewRevisionRequestWithoutContent {
+    #[serde(rename = "nodeId")]
     pub node_id: Uuid,
+
+    #[serde(rename = "vaultKeyId")]
     pub vault_key_id: Uuid,
+
+    #[serde(rename = "metadataBase64")]
     pub metadata_base64: Option<String>,
 }
 

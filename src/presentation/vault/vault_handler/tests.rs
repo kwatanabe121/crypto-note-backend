@@ -41,6 +41,14 @@ use crate::{
 
 #[async_trait]
 impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
+    async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
+        self.lock().await.get_vault_list(user_id).await
+    }
+
+    async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault> {
+        self.lock().await.get_vault(vault_id).await
+    }
+
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,
@@ -138,6 +146,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 11,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
             LatestNodeRevision {
                 node_id: Uuid::now_v7(),
@@ -148,6 +157,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 13,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
             LatestNodeRevision {
                 node_id: Uuid::now_v7(),
@@ -158,6 +168,7 @@ fn get_vault_directory() {
                 created_at: Utc::now(),
                 updated_at: Some(Utc::now()),
                 serial_number: 131,
+                metadata_payload: Some(b"metadata_payload".to_vec()),
             },
         ]
         .to_vec();
@@ -172,7 +183,7 @@ fn get_vault_directory() {
         // 保管庫IDによる検索
         let request = Request::builder()
             .method("GET")
-            .uri("/?vault_id=00000000-0000-0000-0000-000000000000")
+            .uri("/00000000-0000-0000-0000-000000000000/children")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -187,7 +198,7 @@ fn get_vault_directory() {
         // ノードIDによる検索
         let request = Request::builder()
             .method("GET")
-            .uri("/?directory_node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/00000000-0000-0000-0000-000000000000/children")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -213,43 +224,16 @@ fn get_vault_directory_validation() {
         // メソッド不正
         let request = Request::builder()
             .method("PUT")
-            .uri("/?vault_id=00000000-0000-0000-0000-000000000000")
+            .uri("/00000000-0000-0000-0000-000000000000/children")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 
-        // URIタイポ
+        // パスパラメータ不正
         let request = Request::builder()
             .method("GET")
-            .uri("/xxx?vault_id=00000000-0000-0000-0000-000000000000")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-        // クエリパラメータ不足
-        let request = Request::builder()
-            .method("GET")
-            .uri("/")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // クエリパラメータ不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/?vaults_id=00000000-0000-0000-0000-000000000000")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // クエリパラメータ不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/?vault_id=00000000-0000-0000-0000-000000000000-xx")
+            .uri("/00000000-0000-0000-0000-000000000000-xx/children")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -269,7 +253,7 @@ fn get_vault_directory_service_error() {
         // 保管庫IDによる検索
         let request = Request::builder()
             .method("GET")
-            .uri("/?vault_id=00000000-0000-0000-0000-000000000000")
+            .uri("/00000000-0000-0000-0000-000000000000/children")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -323,9 +307,9 @@ fn create_vault() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -378,9 +362,9 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -399,15 +383,15 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 
         // content-type不正
         let request = Request::builder()
@@ -420,9 +404,9 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -441,9 +425,9 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": "vault_name_base64_error",
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": "vault_name_base64_error",
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -462,9 +446,9 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": "vault_key_wrap_base64_error",
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": "vault_key_wrap_base64_error",
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -483,9 +467,9 @@ fn create_vault_validation() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "wrapper_user_master_key_id": "00000000-0000-0000-0000-000000000000-xx"
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000-xx"
                 })
                 .to_string(),
             ))
@@ -533,10 +517,10 @@ fn create_vault_service_error() {
             )
             .body(Body::from(
                 serde_json::json!({
-                    "vault_name_base64": vault_name_base64,
-                    "vault_key_wrap_base64": vault_key_wrap_base64,
-                    "user_id": &Uuid::now_v7(),
-                    "wrapper_user_master_key_id": &Uuid::now_v7()
+                    "vaultNameBase64": vault_name_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "userId": &Uuid::now_v7(),
+                    "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
                 .to_string(),
             ))
@@ -558,6 +542,7 @@ fn get_node() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 113,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -569,7 +554,7 @@ fn get_node() {
 
         let request = Request::builder()
             .method("GET")
-            .uri("/node?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -596,7 +581,7 @@ fn get_node_validation() {
         // メソッド不正
         let request = Request::builder()
             .method("PUT")
-            .uri("/node?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -605,34 +590,16 @@ fn get_node_validation() {
         // uri不正
         let request = Request::builder()
             .method("GET")
-            .uri("/nodde?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/nodde/00000000-0000-0000-0000-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
-        // クエリパラメータ不足
-        let request = Request::builder()
-            .method("GET")
-            .uri("/node")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // クエリパラメータ名不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/node?nodes_id=00000000-0000-0000-0000-000000000000")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
         // node_id UUID形式不正
         let request = Request::builder()
             .method("GET")
-            .uri("/node?node_id=00000000-0000-0000-0000-000000000000-xx")
+            .uri("/node/00000000-0000-0000-0000-000000000000-xx")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -651,7 +618,7 @@ fn get_node_service_error() {
 
         let request = Request::builder()
             .method("GET")
-            .uri("/node?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -680,11 +647,11 @@ fn create_node() {
 
         // リクエスト作成
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "file",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -742,11 +709,11 @@ fn create_directory_node() {
 
         // リクエスト作成
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "directory",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -788,11 +755,11 @@ fn create_node_validation() {
 
         // リクエスト作成
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "file",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -829,7 +796,7 @@ fn create_node_validation() {
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 
         // content_payload形式不正
         let request_body = [
@@ -869,11 +836,11 @@ fn create_node_validation() {
 
         // ディレクトリノードにcontentは不要
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "directory",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -902,11 +869,11 @@ fn create_node_validation() {
 
         // kindパースエラー
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "alias",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -946,11 +913,11 @@ fn create_node_service_error() {
 
         // リクエスト作成
         let json = serde_json::json!({
-            "vault_id": Uuid::now_v7(),
+            "vaultId": Uuid::now_v7(),
             "kind": "file",
-            "parent_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": base64encode(b"metadata".to_vec())
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
         })
         .to_string()
         .as_bytes()
@@ -1038,7 +1005,7 @@ fn get_revisions() {
         // テスト実行
         let request = Request::builder()
             .method("GET")
-            .uri("/node/revisions?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1064,7 +1031,7 @@ fn get_revisions_validation() {
         // メソッド不正
         let request = Request::builder()
             .method("PUT")
-            .uri("/node/revisions?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1073,34 +1040,16 @@ fn get_revisions_validation() {
         // uri不正
         let request = Request::builder()
             .method("GET")
-            .uri("/node/revissions?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000/revissions")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
-        // クエリパラメータ不足
-        let request = Request::builder()
-            .method("GET")
-            .uri("/node/revisions")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // クエリパラメータ不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/node/revisions?nodes_id=00000000-0000-0000-0000-000000000000")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
         // node_id UUID形式不正
         let request = Request::builder()
             .method("GET")
-            .uri("/node/revisions?node_id=00000000-0000-0000-0000-000000000000-xx")
+            .uri("/node/00000000-0000-0000-0000-000000000000-xx/revisions")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1120,7 +1069,7 @@ fn get_revisions_service_error() {
         // テスト実行
         let request = Request::builder()
             .method("GET")
-            .uri("/node/revisions?node_id=00000000-0000-0000-0000-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1140,6 +1089,7 @@ fn add_new_revision() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1153,9 +1103,9 @@ fn add_new_revision() {
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1203,6 +1153,7 @@ fn add_new_revision_update_metadata_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1216,9 +1167,9 @@ fn add_new_revision_update_metadata_only() {
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1262,6 +1213,7 @@ fn add_new_revision_update_content_only() {
             created_at: Utc::now(),
             updated_at: Some(Utc::now()),
             serial_number: 11,
+            metadata_payload: Some(b"metadata_payload".to_vec()),
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1275,9 +1227,9 @@ fn add_new_revision_update_content_only() {
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1319,9 +1271,9 @@ fn add_new_revision_validation() {
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1363,9 +1315,9 @@ fn add_new_revision_validation() {
         // リクエストパラメータ不正
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "nodde_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "noddeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1394,9 +1346,9 @@ fn add_new_revision_validation() {
 
         // リクエストパラメータ不正
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": "metadata_base64****"
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": "metadata_base64****"
         })
         .to_string()
         .as_bytes()
@@ -1425,8 +1377,8 @@ fn add_new_revision_validation() {
 
         // メタデータもコンテンツも無し
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
         })
         .to_string()
         .as_bytes()
@@ -1464,9 +1416,9 @@ fn add_new_revision_service_error() {
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "node_id": Uuid::now_v7(),
-            "vault_key_id": Uuid::now_v7(),
-            "metadata_base64": metadata_base64
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
         })
         .to_string()
         .as_bytes()
@@ -1513,8 +1465,7 @@ fn get_node_payload() {
         // テスト実行
         let request = Request::builder()
             .method("GET")
-            .uri("/node/payload?node_id=00000000-0000-0000-0000-000000000000&serial_number=13&vault_key_id=00000000-0000-0000-0001-000000000000")
-            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1536,8 +1487,7 @@ fn get_node_payload_validation() {
         // メソッド不正
         let request = Request::builder()
             .method("POST")
-            .uri("/node/payload?node_id=00000000-0000-0000-0000-000000000000&serial_number=13&vault_key_id=00000000-0000-0000-0001-000000000000")
-            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1546,32 +1496,20 @@ fn get_node_payload_validation() {
         // uri不正
         let request = Request::builder()
             .method("GET")
-            .uri("/nodde/payload?node_id=00000000-0000-0000-0000-000000000000&serial_number=13&vault_key_id=00000000-0000-0000-0001-000000000000")
-            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .uri("/nodde/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
-        // クエリパラメータ不正
+        // パスパラメータ不正
         let request = Request::builder()
             .method("GET")
-            .uri("/node/payload?nodde_id=00000000-0000-0000-0000-000000000000&serial_number=13&vault_key_id=00000000-0000-0000-0001-000000000000")
-            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .uri("/node/00000000-0000-0000-0000-000000000000/13/payload")
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-
-        // クエリパラメータ不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/node/payload?node_id=00000000-0000-0000-0000-000000000000&serial_number=13")
-            .header(header::CONTENT_TYPE, "application/octet-stream")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     });
 }
 
@@ -1588,7 +1526,7 @@ fn get_node_payload_service_error() {
         // テスト実行
         let request = Request::builder()
             .method("GET")
-            .uri("/node/payload?node_id=00000000-0000-0000-0000-000000000000&serial_number=13&vault_key_id=00000000-0000-0000-0001-000000000000")
+            .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
             .header(header::CONTENT_TYPE, "application/octet-stream")
             .body(Body::empty())
             .unwrap();

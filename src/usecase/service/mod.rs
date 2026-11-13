@@ -1,5 +1,6 @@
 pub mod authentication_service;
 pub mod dto;
+pub mod key_service;
 pub mod vault_service;
 
 #[cfg(test)]
@@ -7,7 +8,9 @@ pub mod mock_repository {
     use crate::usecase::port::persistence::{
         authentication::{
             passkey_repository::MockPasskeyRepository,
-            user_master_key_repository::MockTransactionalUserMasterKeyRepository,
+            user_master_key_repository::{
+                MockTransactionalUserMasterKeyRepository, MockUserMasterKeyRepository,
+            },
             user_repository::{MockTransactionalUserRepository, MockUserRepository},
             user_session_repository::MockUserSessionRepository,
             webauthn_request_repository::MockWebAuthnRequestRepository,
@@ -16,12 +19,13 @@ pub mod mock_repository {
             HasAllRepository, HasNodeRepository, HasNonTransactionalRepository,
             HasPasskeyRepository, HasTransactionalNodeRepository, HasTransactionalRepository,
             HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
-            HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository, HasUserRepository,
-            HasUserSessionRepository, HasVaultRepository, HasWebAuthnRequestRepository,
+            HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
+            HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
+            HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
         },
         vault::{
             node_repository::{MockNodeRepository, MockTransactionalNodeRepository},
-            vault_key_repository::MockTransactionalVaultKeyRepository,
+            vault_key_repository::{MockTransactionalVaultKeyRepository, MockVaultKeyRepository},
             vault_repository::{MockTransactionalVaultRepository, MockVaultRepository},
         },
     };
@@ -32,7 +36,9 @@ pub mod mock_repository {
         pub(super) passkey: MockPasskeyRepository,
         pub(super) webauthn_request: MockWebAuthnRequestRepository,
         pub(super) user_session: MockUserSessionRepository,
+        pub(super) user_master_key: MockUserMasterKeyRepository,
         pub(super) trn_user_master_key: MockTransactionalUserMasterKeyRepository,
+        pub(super) vault_key: MockVaultKeyRepository,
         pub(super) trn_vault_key: MockTransactionalVaultKeyRepository,
         pub(super) vault: MockVaultRepository,
         pub(super) trn_vault: MockTransactionalVaultRepository,
@@ -48,7 +54,9 @@ pub mod mock_repository {
                 passkey: MockPasskeyRepository::new(),
                 webauthn_request: MockWebAuthnRequestRepository::new(),
                 user_session: MockUserSessionRepository::new(),
+                user_master_key: MockUserMasterKeyRepository::new(),
                 trn_user_master_key: MockTransactionalUserMasterKeyRepository::new(),
+                vault_key: MockVaultKeyRepository::new(),
                 trn_vault_key: MockTransactionalVaultKeyRepository::new(),
                 vault: MockVaultRepository::new(),
                 trn_vault: MockTransactionalVaultRepository::new(),
@@ -108,6 +116,16 @@ pub mod mock_repository {
         }
     }
 
+    impl HasUserMasterKeyRepository for MockRepository {
+        type UMKR<'a>
+            = &'a mut MockUserMasterKeyRepository
+        where
+            Self: 'a;
+        fn user_master_key<'a>(&'a mut self) -> Self::UMKR<'a> {
+            &mut self.user_master_key
+        }
+    }
+
     impl HasTransactionalUserMasterKeyRepository for MockRepository {
         type TUMKR<'a>
             = &'a mut MockTransactionalUserMasterKeyRepository
@@ -115,6 +133,16 @@ pub mod mock_repository {
             Self: 'a;
         fn trn_user_master_key<'a>(&'a mut self) -> Self::TUMKR<'a> {
             &mut self.trn_user_master_key
+        }
+    }
+
+    impl HasVaultKeyRepository for MockRepository {
+        type VKR<'a>
+            = &'a mut MockVaultKeyRepository
+        where
+            Self: 'a;
+        fn vault_key<'a>(&'a mut self) -> Self::VKR<'a> {
+            &mut self.vault_key
         }
     }
 

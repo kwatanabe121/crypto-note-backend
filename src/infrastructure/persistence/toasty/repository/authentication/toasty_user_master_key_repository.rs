@@ -1,6 +1,5 @@
 use async_trait::async_trait;
-use toasty::Transaction;
-use tracing::{error, info};
+use toasty::{Executor, Transaction};
 use uuid::Uuid;
 
 use crate::{
@@ -10,7 +9,9 @@ use crate::{
     usecase::{
         error::{DbError, Result, UsecaseError},
         port::persistence::{
-            authentication::user_master_key_repository::TransactionalUserMasterKeyRepository,
+            authentication::user_master_key_repository::{
+                TransactionalUserMasterKeyRepository, UserMasterKeyRepository,
+            },
             dto::{
                 ByteArray,
                 user_master_key_dto::{UserMasterKey, UserMasterKeyWrap},
@@ -19,24 +20,54 @@ use crate::{
     },
 };
 
-pub struct ToastyUserMasterKeyRepository<'tx, 'a>
-where
-    'tx: 'a,
-{
-    executor: &'a mut Transaction<'tx>,
+pub struct ToastyUserMasterKeyRepository<'a, E: Executor> {
+    executor: &'a mut E,
 }
 
-impl<'tx, 'a> ToastyUserMasterKeyRepository<'tx, 'a>
-where
-    'tx: 'a,
-{
-    pub fn new(executor: &'a mut Transaction<'tx>) -> Self {
+impl<'a, E: Executor> ToastyUserMasterKeyRepository<'a, E> {
+    pub fn new(executor: &'a mut E) -> Self {
         Self { executor }
     }
 }
 
 #[async_trait]
-impl<'tx, 'a> TransactionalUserMasterKeyRepository for ToastyUserMasterKeyRepository<'tx, 'a>
+impl<'a, E: Executor> UserMasterKeyRepository for ToastyUserMasterKeyRepository<'a, E> {
+    async fn get_user_master_key_wrap(
+        &mut self,
+        user_id: Uuid,
+        passkey_cred_id: ByteArray,
+    ) -> Result<UserMasterKeyWrap> {
+        let key_wrap = UserMasterKeyWrapsRecord::all()
+            .filter(UserMasterKeyWrapsRecord::fields().revoked_at().is_none())
+            .filter(
+                UserMasterKeyWrapsRecord::fields()
+                    .user_master_key()
+                    .user()
+                    .id()
+                    .eq(user_id),
+            )
+            .filter(
+                UserMasterKeyWrapsRecord::fields()
+                    .passkey()
+                    .credential_id()
+                    .eq(passkey_cred_id),
+            )
+            .first()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        let Some(key_wrap) = key_wrap else {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        };
+
+        Ok(key_wrap.into())
+    }
+}
+
+#[async_trait]
+impl<'tx, 'a> TransactionalUserMasterKeyRepository
+    for ToastyUserMasterKeyRepository<'a, Transaction<'tx>>
 where
     'tx: 'a,
 {
@@ -51,7 +82,6 @@ where
             .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-        info!("debug: user_master_key inserted.");
 
         let now = jiff::Timestamp::now();
         let user_master_key_wrap = toasty::create!(UserMasterKeyWrapsRecord {
@@ -63,11 +93,7 @@ where
         })
         .exec(self.executor)
         .await
-        .map_err(|e| {
-            error!("{e:?}");
-            UsecaseError::Db(DbError::QueryFailed)
-        })?;
-        info!("debug: user_master_key_wrap inserted.");
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok((user_master_key.into(), user_master_key_wrap.into()))
     }

@@ -10,7 +10,12 @@ use crate::{
         },
         test_db::{TestDb, pg_error_code_check},
     },
-    usecase::port::persistence::authentication::user_master_key_repository::TransactionalUserMasterKeyRepository,
+    usecase::{
+        error::{DbError, UsecaseError},
+        port::persistence::authentication::user_master_key_repository::{
+            TransactionalUserMasterKeyRepository, UserMasterKeyRepository,
+        },
+    },
 };
 
 #[test]
@@ -153,5 +158,67 @@ fn check_user_master_key_foreign_key_constraint() {
                 .is_err_and(|e| pg_error_code_check(Some(&e), SqlState::FOREIGN_KEY_VIOLATION));
             assert!(is_fk_constraint_violated);
         }
+    });
+}
+
+#[test]
+fn get_user_master_key_wrap() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
+
+        let created_key_wrap = {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut user_master_key_repository = ToastyUserMasterKeyRepository::new(&mut tx);
+
+            // 作成
+            let (_user_master_key, user_master_key_wrap) = user_master_key_repository
+                .create_user_master_key(
+                    Uuid::try_from("00000000-0000-0000-0001-000000000021").unwrap(),
+                    Uuid::try_from("00000000-0000-0000-0000-000000000002").unwrap(),
+                    Uuid::try_from("00000000-0000-0000-0002-000000000020").unwrap(),
+                    b"key_wrap".to_vec(),
+                )
+                .await
+                .unwrap();
+
+            tx.commit().await.unwrap();
+
+            user_master_key_wrap
+        };
+
+        let mut user_master_key_repository =
+            ToastyUserMasterKeyRepository::new(test_db.toasty_db().await);
+
+        // 成功パターン
+        let key_wrap = user_master_key_repository
+            .get_user_master_key_wrap(
+                Uuid::try_from("00000000-0000-0000-0000-000000000002").unwrap(),
+                vec![0x00, 0x00, 0x20].to_vec(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(key_wrap.id, created_key_wrap.id);
+        assert_eq!(
+            key_wrap.user_master_key_id,
+            created_key_wrap.user_master_key_id
+        );
+        assert_eq!(
+            key_wrap.wrapper_passkey_id,
+            created_key_wrap.wrapper_passkey_id
+        );
+        assert_eq!(key_wrap.key_wrap, created_key_wrap.key_wrap);
+        assert_eq!(key_wrap.revoked_at, created_key_wrap.revoked_at);
+
+        // not foundパターン
+        let is_not_found_error = user_master_key_repository
+            .get_user_master_key_wrap(
+                Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
+                vec![0x00, 0x00, 0x20].to_vec(),
+            )
+            .await
+            .is_err_and(|err| err == UsecaseError::Db(DbError::RecordNotFound));
+        assert!(is_not_found_error);
     });
 }
