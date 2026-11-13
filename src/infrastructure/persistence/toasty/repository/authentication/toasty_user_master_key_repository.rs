@@ -38,6 +38,7 @@ impl<'a, E: Executor> UserMasterKeyRepository for ToastyUserMasterKeyRepository<
         passkey_cred_id: ByteArray,
     ) -> Result<UserMasterKeyWrap> {
         let key_wrap = UserMasterKeyWrapsRecord::all()
+            .filter(UserMasterKeyWrapsRecord::fields().revoked_at().is_none())
             .filter(
                 UserMasterKeyWrapsRecord::fields()
                     .user_master_key()

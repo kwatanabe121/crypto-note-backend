@@ -41,6 +41,7 @@ impl<'a, E: Executor> VaultKeyRepository for ToastyVaultKeyRepository<'a, E> {
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         let key_wrap_record = VaultKeyWrapsRecord::filter_by_vault_key_id(vault_key_id)
+            .filter(VaultKeyWrapsRecord::fields().revoked_at().is_none())
             .filter(
                 VaultKeyWrapsRecord::fields()
                     .wrapper_user_master_key()

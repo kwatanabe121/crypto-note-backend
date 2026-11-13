@@ -26,6 +26,9 @@ pub struct VaultKeyWrapsRecord {
     #[auto]
     created_at: jiff::Timestamp,
 
+    #[default(None)]
+    revoked_at: Option<jiff::Timestamp>,
+
     // relatioins
     #[belongs_to(key = vault_key_id, references = id)]
     pub vault_key: toasty::Deferred<VaultKeysRecord>,
