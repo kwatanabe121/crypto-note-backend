@@ -49,9 +49,11 @@ impl<'a, E: Executor> VaultKeyRepository for ToastyVaultKeyRepository<'a, E> {
                     .eq(user_record.current_user_master_key_id),
             )
             .include(VaultKeyWrapsRecord::fields().vault_key())
-            .get(self.executor)
+            .first()
+            .exec(self.executor)
             .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?
+            .ok_or(UsecaseError::Db(DbError::RecordNotFound))?;
 
         Ok((
             key_wrap_record.vault_key.get().clone().into(),
