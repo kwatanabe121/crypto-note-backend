@@ -154,14 +154,107 @@ fn get_signup_email_validation() {
     });
 }
 
+// #[test]
+// fn post_signup_request() {
+//     tokio::runtime::Runtime::new().unwrap().block_on(async {
+//         let mut auth_service = MockAuthenticationServiceInterface::new();
+//         auth_service
+//             .expect_start_signup()
+//             .once()
+//             .returning(|_| Ok(()));
+//         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+//         // リクエストを送信
+//         let request = Request::builder()
+//             .method("POST")
+//             .uri("/signup/request")
+//             .header(header::CONTENT_TYPE, "application/json")
+//             .body(Body::from(
+//                 serde_json::json!({"email": "test@test.com"}).to_string(),
+//             ))
+//             .unwrap();
+//         let response = router.oneshot(request).await.unwrap();
+
+//         // レスポンスチェック
+//         assert_eq!(response.status(), StatusCode::OK);
+//         assert!(response.headers().get(header::CONTENT_TYPE).is_none());
+//         let body = to_bytes(response.into_body(), 1024).await.unwrap();
+//         assert!(body.is_empty());
+//     });
+// }
+
+// #[test]
+// fn post_signup_request_validation_error() {
+//     tokio::runtime::Runtime::new().unwrap().block_on(async {
+//         let mut auth_service = MockAuthenticationServiceInterface::new();
+//         auth_service.expect_start_signup().never();
+//         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
+
+//         // メソッド不正
+//         let request = Request::builder()
+//             .method("GET")
+//             .uri("/signup/request")
+//             .header(header::CONTENT_TYPE, "application/json")
+//             .body(Body::from(
+//                 serde_json::json!({"email": "test@test.com"}).to_string(),
+//             ))
+//             .unwrap();
+//         let response = router.clone().oneshot(request).await.unwrap();
+//         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+//         // URLスペルミス
+//         let request = Request::builder()
+//             .method("POST")
+//             .uri("/signup_/request")
+//             .header(header::CONTENT_TYPE, "application/json")
+//             .body(Body::from(
+//                 serde_json::json!({"email": "test@test.com"}).to_string(),
+//             ))
+//             .unwrap();
+//         let response = router.clone().oneshot(request).await.unwrap();
+//         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+//         // content-type不正
+//         let request = Request::builder()
+//             .method("POST")
+//             .uri("/signup/request")
+//             .header(header::CONTENT_TYPE, "plain/text")
+//             .body(Body::from(
+//                 serde_json::json!({"email": "test@test.com"}).to_string(),
+//             ))
+//             .unwrap();
+//         let response = router.clone().oneshot(request).await.unwrap();
+//         assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+//         // 空json
+//         let request = Request::builder()
+//             .method("POST")
+//             .uri("/signup/request")
+//             .header(header::CONTENT_TYPE, "application/json")
+//             .body(Body::from(serde_json::json!({}).to_string()))
+//             .unwrap();
+//         let response = router.clone().oneshot(request).await.unwrap();
+//         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+//         // json形式不正
+//         let request = Request::builder()
+//             .method("POST")
+//             .uri("/signup/request")
+//             .header(header::CONTENT_TYPE, "application/json")
+//             .body(Body::from(
+//                 serde_json::json!({"email_address": "test@test.com"}).to_string(),
+//             ))
+//             .unwrap();
+//         let response = router.clone().oneshot(request).await.unwrap();
+//         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+//     });
+// }
+
 #[test]
-fn post_signup_request() {
+fn post_signup_request_not_found() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut auth_service = MockAuthenticationServiceInterface::new();
-        auth_service
-            .expect_start_signup()
-            .once()
-            .returning(|_| Ok(()));
+        auth_service.expect_start_signup().never();
         let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
 
         // リクエストを送信
@@ -176,77 +269,7 @@ fn post_signup_request() {
         let response = router.oneshot(request).await.unwrap();
 
         // レスポンスチェック
-        assert_eq!(response.status(), StatusCode::OK);
-        assert!(response.headers().get(header::CONTENT_TYPE).is_none());
-        let body = to_bytes(response.into_body(), 1024).await.unwrap();
-        assert!(body.is_empty());
-    });
-}
-
-#[test]
-fn post_signup_request_validation_error() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let mut auth_service = MockAuthenticationServiceInterface::new();
-        auth_service.expect_start_signup().never();
-        let router = create_auth_handler(Arc::new(Mutex::new(auth_service)));
-
-        // メソッド不正
-        let request = Request::builder()
-            .method("GET")
-            .uri("/signup/request")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(
-                serde_json::json!({"email": "test@test.com"}).to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-
-        // URLスペルミス
-        let request = Request::builder()
-            .method("POST")
-            .uri("/signup_/request")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(
-                serde_json::json!({"email": "test@test.com"}).to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-        // content-type不正
-        let request = Request::builder()
-            .method("POST")
-            .uri("/signup/request")
-            .header(header::CONTENT_TYPE, "plain/text")
-            .body(Body::from(
-                serde_json::json!({"email": "test@test.com"}).to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
-
-        // 空json
-        let request = Request::builder()
-            .method("POST")
-            .uri("/signup/request")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(serde_json::json!({}).to_string()))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-
-        // json形式不正
-        let request = Request::builder()
-            .method("POST")
-            .uri("/signup/request")
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(
-                serde_json::json!({"email_address": "test@test.com"}).to_string(),
-            ))
-            .unwrap();
-        let response = router.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     });
 }
 

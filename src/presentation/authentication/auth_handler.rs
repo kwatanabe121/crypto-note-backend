@@ -1,8 +1,9 @@
 use axum::{
-    Json, Router,
+    Json,
+    Router,
     extract::{Query, State},
     http::StatusCode,
-    response::IntoResponse,
+    // response::IntoResponse,
     routing::{get, post},
 };
 use axum_extra::extract::{
@@ -14,9 +15,11 @@ use webauthn_rs::prelude::CreationChallengeResponse;
 use crate::{
     presentation::authentication::{
         request::{
-            FinishLoginRequestParameter, GetSignupEmailRequestParameter,
-            SignupCompleteRequestParameter, SignupEmailVerifyRequestParameter,
-            SignupRequestParameter,
+            FinishLoginRequestParameter,
+            GetSignupEmailRequestParameter,
+            SignupCompleteRequestParameter,
+            SignupEmailVerifyRequestParameter,
+            // SignupRequestParameter,
         },
         response::{GetSignupEmailResponse, PostLoginStartResponse},
     },
@@ -40,7 +43,7 @@ where
     A: AuthenticationServiceInterface + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/signup/request", post(request_signup::<A>))
+        // .route("/signup/request", post(request_signup::<A>))
         .route("/signup/get_email", get(get_signup_email::<A>))
         .route("/signup/verify_email", post(verify_email::<A>))
         .route("/signup/complete", post(complete_signup::<A>))
@@ -64,12 +67,12 @@ async fn get_signup_email<A: AuthenticationServiceInterface>(
     Ok(Json(response))
 }
 
-async fn request_signup<A: AuthenticationServiceInterface>(
-    State(mut state): State<AuthHandlerState<A>>,
-    Json(req): Json<SignupRequestParameter>,
-) -> impl IntoResponse {
-    state.authentication_service.start_signup(req.email).await
-}
+// async fn request_signup<A: AuthenticationServiceInterface>(
+//     State(mut state): State<AuthHandlerState<A>>,
+//     Json(req): Json<SignupRequestParameter>,
+// ) -> impl IntoResponse {
+//     state.authentication_service.start_signup(req.email).await
+// }
 
 async fn verify_email<A: AuthenticationServiceInterface>(
     State(mut state): State<AuthHandlerState<A>>,
