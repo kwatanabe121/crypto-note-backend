@@ -13,6 +13,7 @@ pub enum UsecaseError {
     Session(SessionError),
     RequestSession(RequestSessionError),
     InternalServerError,
+    Forbidden,
 }
 
 #[derive(Debug, PartialEq)]
@@ -154,6 +155,7 @@ impl IntoResponse for UsecaseError {
             UsecaseError::InternalServerError => {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal server error").into_response()
             }
+            UsecaseError::Forbidden => (StatusCode::FORBIDDEN, "forbidden").into_response(),
         }
     }
 }

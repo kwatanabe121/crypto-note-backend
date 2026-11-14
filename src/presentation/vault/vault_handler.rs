@@ -100,18 +100,38 @@ async fn create_vault<V: VaultServiceInterface>(
 }
 
 async fn get_vault<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetVaultRequest>,
 ) -> Result<Json<Vault>, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_vault(session_info.user_id, req.vault_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let vault = state.vault_service.get_vault(req.vault_id).await?;
 
     Ok(Json(vault))
 }
 
 async fn get_vault_content<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetVaultContentRequest>,
 ) -> Result<Json<Vec<LatestNodeRevision>>, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_vault(session_info.user_id, req.vault_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let children = state
         .vault_service
         .get_children_nodes_with_latest_revision(DirectoryTarget::VaultRoot(req.vault_id))
@@ -121,9 +141,19 @@ async fn get_vault_content<V: VaultServiceInterface>(
 }
 
 async fn get_directory_node_content<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetDirectoryNodeContentRequest>,
 ) -> Result<Json<Vec<LatestNodeRevision>>, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let children = state
         .vault_service
         .get_children_nodes_with_latest_revision(DirectoryTarget::DirectoryNode(req.node_id))
@@ -132,9 +162,19 @@ async fn get_directory_node_content<V: VaultServiceInterface>(
     Ok(Json(children))
 }
 async fn get_node<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetNodeRequest>,
 ) -> Result<Json<LatestNodeRevision>, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let latest_node_revision = state
         .vault_service
         .get_node_with_latest_revision(req.node_id)
@@ -144,6 +184,7 @@ async fn get_node<V: VaultServiceInterface>(
 }
 
 async fn create_node<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     body: Bytes,
 ) -> Result<Json<Node>, UsecaseError> {
@@ -171,6 +212,15 @@ async fn create_node<V: VaultServiceInterface>(
     let metadata = base64decode(metadata_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_vault(session_info.user_id, vault_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let node = state
         .vault_service
         .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
@@ -180,14 +230,26 @@ async fn create_node<V: VaultServiceInterface>(
 }
 
 async fn get_revisions<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetNodeRevisionRequest>,
 ) -> Result<Json<Vec<NodeRevision>>, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let revisions = state.vault_service.get_node_revisions(req.node_id).await?;
+
     Ok(Json(revisions))
 }
 
 async fn add_new_revision<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     body: Bytes,
 ) -> Result<Json<LatestNodeRevision>, UsecaseError> {
@@ -213,6 +275,15 @@ async fn add_new_revision<V: VaultServiceInterface>(
         None
     };
 
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     let latest_node_revision = state
         .vault_service
         .add_new_revision(node_id, vault_key_id, metadata, content)
@@ -222,9 +293,19 @@ async fn add_new_revision<V: VaultServiceInterface>(
 }
 
 async fn get_node_payload<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
     State(mut state): State<VaultHandlerState<V>>,
     Path(req): Path<GetNodePayloadRequest>,
 ) -> Result<ByteArray, UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
     state
         .vault_service
         .get_content_payload(req.node_id, req.serial_number, req.vault_key_id)

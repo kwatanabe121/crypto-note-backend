@@ -41,6 +41,20 @@ use crate::{
 
 #[async_trait]
 impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
+    async fn is_authorized_to_vault(&mut self, user_id: Uuid, vault_id: Uuid) -> Result<bool> {
+        self.lock()
+            .await
+            .is_authorized_to_vault(user_id, vault_id)
+            .await
+    }
+
+    async fn is_authorized_to_node(&mut self, user_id: Uuid, node_id: Uuid) -> Result<bool> {
+        self.lock()
+            .await
+            .is_authorized_to_node(user_id, node_id)
+            .await
+    }
+
     async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
         self.lock().await.get_vault_list(user_id).await
     }
@@ -174,6 +188,9 @@ fn get_vault_directory() {
         .to_vec();
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .returning(|_, _| Ok(true));
         let response_to_be_returned_clone = response_to_be_returned.clone();
         vault_service
             .expect_get_children_nodes_with_latest_revision()
@@ -184,6 +201,12 @@ fn get_vault_directory() {
         let request = Request::builder()
             .method("GET")
             .uri("/00000000-0000-0000-0000-000000000000/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -199,6 +222,12 @@ fn get_vault_directory() {
         let request = Request::builder()
             .method("GET")
             .uri("/00000000-0000-0000-0000-000000000000/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -216,6 +245,7 @@ fn get_vault_directory() {
 fn get_vault_directory_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_vault().never();
         vault_service
             .expect_get_children_nodes_with_latest_revision()
             .never();
@@ -225,6 +255,12 @@ fn get_vault_directory_validation() {
         let request = Request::builder()
             .method("PUT")
             .uri("/00000000-0000-0000-0000-000000000000/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -234,6 +270,12 @@ fn get_vault_directory_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/00000000-0000-0000-0000-000000000000-xx/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -546,6 +588,10 @@ fn get_node() {
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         let latest_node_revision_to_be_returned_clone = latest_node_revision_to_be_returned.clone();
         vault_service
             .expect_get_node_with_latest_revision()
@@ -555,6 +601,12 @@ fn get_node() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -575,6 +627,7 @@ fn get_node() {
 fn get_node_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_node().never();
         vault_service.expect_get_node_with_latest_revision().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
@@ -582,6 +635,12 @@ fn get_node_validation() {
         let request = Request::builder()
             .method("PUT")
             .uri("/node/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -591,6 +650,12 @@ fn get_node_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/nodde/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -600,6 +665,12 @@ fn get_node_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000-xx")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -612,6 +683,10 @@ fn get_node_service_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
+        vault_service
             .expect_get_node_with_latest_revision()
             .returning(move |_| Err(UsecaseError::InternalServerError));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -619,6 +694,12 @@ fn get_node_service_error() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -639,6 +720,10 @@ fn create_node() {
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(|_, _| Ok(true));
         let node_to_be_returned_clone = node_to_be_returned.clone();
         vault_service
             .expect_create_node()
@@ -674,6 +759,12 @@ fn create_node() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
 
@@ -701,6 +792,10 @@ fn create_directory_node() {
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(|_, _| Ok(true));
         let node_to_be_returned_clone = node_to_be_returned.clone();
         vault_service
             .expect_create_node()
@@ -732,6 +827,12 @@ fn create_directory_node() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
 
@@ -750,6 +851,7 @@ fn create_directory_node() {
 fn create_node_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_vault().never();
         vault_service.expect_create_node().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
@@ -783,6 +885,12 @@ fn create_node_validation() {
             .method("PUT")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -793,6 +901,12 @@ fn create_node_validation() {
             .method("POST")
             .uri("/nodde")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -812,6 +926,12 @@ fn create_node_validation() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -829,6 +949,12 @@ fn create_node_validation() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -862,6 +988,12 @@ fn create_node_validation() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -895,6 +1027,12 @@ fn create_node_validation() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -906,6 +1044,10 @@ fn create_node_validation() {
 fn create_node_service_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(|_, _| Ok(true));
         vault_service
             .expect_create_node()
             .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
@@ -940,6 +1082,12 @@ fn create_node_service_error() {
             .method("POST")
             .uri("/node")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
 
@@ -996,6 +1144,10 @@ fn get_revisions() {
         .to_vec();
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         let revisions_to_be_returned_clone = revisions_to_be_returned.clone();
         vault_service
             .expect_get_node_revisions()
@@ -1006,6 +1158,12 @@ fn get_revisions() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1025,6 +1183,7 @@ fn get_revisions() {
 fn get_revisions_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_node().never();
         vault_service.expect_get_node_revisions().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
@@ -1032,6 +1191,12 @@ fn get_revisions_validation() {
         let request = Request::builder()
             .method("PUT")
             .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1041,6 +1206,12 @@ fn get_revisions_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/revissions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1050,6 +1221,12 @@ fn get_revisions_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000-xx/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1062,6 +1239,10 @@ fn get_revisions_service_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
+        vault_service
             .expect_get_node_revisions()
             .returning(move |_| Err(UsecaseError::InternalServerError));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -1070,6 +1251,12 @@ fn get_revisions_service_error() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1094,6 +1281,10 @@ fn add_new_revision() {
 
         let mut vault_service = MockVaultServiceInterface::new();
         let revision_to_be_returned_clone = revision_to_be_returned.clone();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         vault_service
             .expect_add_new_revision()
             .once()
@@ -1129,6 +1320,12 @@ fn add_new_revision() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1157,6 +1354,10 @@ fn add_new_revision_update_metadata_only() {
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         let revision_to_be_returned_clone = revision_to_be_returned.clone();
         vault_service
             .expect_add_new_revision()
@@ -1189,6 +1390,12 @@ fn add_new_revision_update_metadata_only() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1217,6 +1424,10 @@ fn add_new_revision_update_content_only() {
         };
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         let revision_to_be_returned_clone = revision_to_be_returned.clone();
         vault_service
             .expect_add_new_revision()
@@ -1249,6 +1460,12 @@ fn add_new_revision_update_content_only() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1265,6 +1482,7 @@ fn add_new_revision_update_content_only() {
 fn add_new_revision_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_node().never();
         vault_service.expect_add_new_revision().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
@@ -1297,6 +1515,12 @@ fn add_new_revision_validation() {
             .method("PUT")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1307,6 +1531,12 @@ fn add_new_revision_validation() {
             .method("POST")
             .uri("/nodde/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1339,6 +1569,12 @@ fn add_new_revision_validation() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1348,7 +1584,7 @@ fn add_new_revision_validation() {
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": "metadata_base64****"
+            "metadataBase64": "テスト"
         })
         .to_string()
         .as_bytes()
@@ -1370,6 +1606,12 @@ fn add_new_revision_validation() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1396,6 +1638,12 @@ fn add_new_revision_validation() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body.clone()))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1407,6 +1655,10 @@ fn add_new_revision_validation() {
 fn add_new_revision_service_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         vault_service
             .expect_add_new_revision()
             .once()
@@ -1442,6 +1694,12 @@ fn add_new_revision_service_error() {
             .method("POST")
             .uri("/node/revisions")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::from(request_body))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1455,6 +1713,10 @@ fn get_node_payload() {
         let payload_to_be_returned = b"content_payload".to_vec();
 
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
         let payload_to_be_returned_clone = payload_to_be_returned.clone();
         vault_service
             .expect_get_content_payload()
@@ -1466,6 +1728,12 @@ fn get_node_payload() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1479,6 +1747,7 @@ fn get_node_payload() {
 fn get_node_payload_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
+        vault_service.expect_is_authorized_to_node().never();
         vault_service
             .expect_get_content_payload()
             .never();
@@ -1488,6 +1757,12 @@ fn get_node_payload_validation() {
         let request = Request::builder()
             .method("POST")
             .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1497,6 +1772,12 @@ fn get_node_payload_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/nodde/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1506,6 +1787,12 @@ fn get_node_payload_validation() {
         let request = Request::builder()
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/13/payload")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
@@ -1518,6 +1805,10 @@ fn get_node_payload_service_error() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(true));
+        vault_service
             .expect_get_content_payload()
             .once()
             .returning(move |_, _, _| Err(UsecaseError::InternalServerError));
@@ -1528,6 +1819,12 @@ fn get_node_payload_service_error() {
             .method("GET")
             .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
             .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
             .body(Body::empty())
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();

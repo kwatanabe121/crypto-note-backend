@@ -15,6 +15,10 @@ use crate::usecase::{
 #[mockall::automock]
 #[async_trait]
 pub trait VaultServiceInterface {
+    async fn is_authorized_to_vault(&mut self, user_id: Uuid, vault_id: Uuid) -> Result<bool>;
+
+    async fn is_authorized_to_node(&mut self, user_id: Uuid, node_id: Uuid) -> Result<bool>;
+
     async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>>;
 
     async fn get_vault(&mut self, vault_id: Uuid) -> Result<Vault>;
