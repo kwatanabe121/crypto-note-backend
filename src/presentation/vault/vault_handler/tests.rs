@@ -148,6 +148,32 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
 }
 
 #[test]
+fn get_vault_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // 保管庫IDによる検索
+        let request = Request::builder()
+            .method("GET")
+            .uri("/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
 fn get_vault_directory() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let response_to_be_returned = vec![
@@ -241,6 +267,57 @@ fn get_vault_directory() {
     });
 }
 
+#[test]
+fn get_vault_content_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // 保管庫IDによる検索
+        let request = Request::builder()
+            .method("GET")
+            .uri("/00000000-0000-0000-0000-000000000000/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn get_vault_directory_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // 保管庫IDによる検索
+        let request = Request::builder()
+            .method("GET")
+            .uri("/node/00000000-0000-0000-0000-000000000000/children")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
 #[test]
 fn get_vault_directory_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
@@ -624,6 +701,33 @@ fn get_node() {
 }
 
 #[test]
+fn get_node_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("GET")
+            .uri("/node/00000000-0000-0000-0000-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
 fn get_node_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
@@ -776,6 +880,56 @@ fn create_node() {
         )
         .unwrap();
         assert_eq!(json, serde_json::to_value(node_to_be_returned).unwrap());
+    });
+}
+
+#[test]
+fn create_node_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let json = serde_json::json!({
+            "vaultId": Uuid::now_v7(),
+            "kind": "file",
+            "parentId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": base64encode(b"metadata".to_vec())
+        })
+        .to_string()
+        .as_bytes()
+        .to_vec();
+        let payload = b"content_payload".to_vec();
+        let json_size = u64::try_from(json.len()).unwrap();
+        let payload_size = u64::try_from(payload.len()).unwrap();
+        let chunk_num = 2u64;
+        let request_body = [
+            vec![0u8].to_vec(),                  // バージョン(8bit)
+            chunk_num.to_be_bytes().to_vec(),    // チャンク数(64bit)
+            json_size.to_be_bytes().to_vec(),    // チャンクサイズ(64bit)
+            json,                                // チャンク本体
+            payload_size.to_be_bytes().to_vec(), // チャンクサイズ(64bit)
+            payload,                             // チャンク本体
+        ]
+        .concat();
+        let request = Request::builder()
+            .method("POST")
+            .uri("/node")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(request_body))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     });
 }
 
@@ -1180,6 +1334,32 @@ fn get_revisions() {
 }
 
 #[test]
+fn get_revisions_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // テスト実行
+        let request = Request::builder()
+            .method("GET")
+            .uri("/node/00000000-0000-0000-0000-000000000000/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+#[test]
 fn get_revisions_validation() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let mut vault_service = MockVaultServiceInterface::new();
@@ -1338,6 +1518,57 @@ fn add_new_revision() {
     });
 }
 
+#[test]
+fn add_new_revision_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // リクエストボディ作成
+        let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let json = serde_json::json!({
+            "nodeId": Uuid::now_v7(),
+            "vaultKeyId": Uuid::now_v7(),
+            "metadataBase64": metadata_base64
+        })
+        .to_string()
+        .as_bytes()
+        .to_vec();
+        let payload = b"content_payload".to_vec();
+        let json_size = u64::try_from(json.len()).unwrap();
+        let payload_size = u64::try_from(payload.len()).unwrap();
+        let chunk_num = 2u64;
+        let request_body = [
+            vec![0u8].to_vec(),
+            chunk_num.to_be_bytes().to_vec(),
+            json_size.to_be_bytes().to_vec(),
+            json,
+            payload_size.to_be_bytes().to_vec(),
+            payload,
+        ]
+        .concat();
+
+        // テスト実行
+        let request = Request::builder()
+            .method("POST")
+            .uri("/node/revisions")
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(request_body))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
 #[test]
 fn add_new_revision_update_metadata_only() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
@@ -1740,6 +1971,33 @@ fn get_node_payload() {
         assert_eq!(response.status(), StatusCode::OK);
         let body = to_bytes(response.into_body(), 1024*1024).await.unwrap().to_vec();
         assert_eq!(body, payload_to_be_returned);
+    });
+}
+
+#[test]
+fn get_node_payload_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(|_, _| Ok(false));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        // テスト実行
+        let request = Request::builder()
+            .method("GET")
+            .uri("/node/00000000-0000-0000-0000-000000000000/13/payload/00000000-0000-0000-0001-000000000000")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id: Uuid::now_v7(),
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     });
 }
 
