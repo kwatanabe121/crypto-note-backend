@@ -53,6 +53,22 @@ where
     TR: TransactionRunner + Send + Sync,
     for<'a> TR::R<'a>: HasAllRepository + Send + Sync,
 {
+    async fn is_authorized_to_vault(&mut self, user_id: Uuid, vault_id: Uuid) -> Result<bool> {
+        let vault = self.repository.vault().get_vault(vault_id).await?;
+
+        Ok(user_id == vault.owner_user_id)
+    }
+
+    async fn is_authorized_to_node(&mut self, user_id: Uuid, node_id: Uuid) -> Result<bool> {
+        let node = self
+            .repository
+            .node()
+            .get_node_with_latest_revision(node_id)
+            .await?;
+
+        self.is_authorized_to_vault(user_id, node.vault_id).await
+    }
+
     async fn get_vault_list(&mut self, user_id: Uuid) -> Result<Vec<Vault>> {
         self.repository.vault().get_vault_list(user_id).await
     }
