@@ -30,7 +30,8 @@ async fn main() {
     let mut args = env::args();
 
     let Some(email) = &args.nth(1) else {
-        return;
+        eprintln!("usage: invite <email>");
+        std::process::exit(2);
     };
 
     // s3 client
