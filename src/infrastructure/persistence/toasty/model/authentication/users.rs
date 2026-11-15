@@ -21,13 +21,6 @@ pub struct UsersRecord {
     #[column(type = varchar(256))]
     pub email: String,
 
-    #[unique]
-    #[column(type = varchar(256))]
-    pub name: String,
-
-    #[column(type = varchar(256))]
-    pub display_name: String,
-
     #[index]
     pub current_user_master_key_id: Uuid,
 
@@ -56,8 +49,6 @@ impl From<UsersRecord> for User {
         let UsersRecord {
             id,
             email,
-            name,
-            display_name,
             current_user_master_key_id,
             created_at,
             updated_at,
@@ -67,8 +58,6 @@ impl From<UsersRecord> for User {
         Self {
             id,
             email,
-            name,
-            display_name,
             current_user_master_key_id,
             created_at: jiff_to_chrono(&created_at),
             updated_at: jiff_to_chrono(&updated_at),

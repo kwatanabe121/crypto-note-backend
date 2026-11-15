@@ -109,36 +109,24 @@ storage_ty = { VarChar = 256 }
 
 [[schema.tables.columns]]
 id = { table = 1, index = 2 }
-name = "name"
-ty = "String"
-storage_ty = { VarChar = 256 }
-
-[[schema.tables.columns]]
-id = { table = 1, index = 3 }
-name = "display_name"
-ty = "String"
-storage_ty = { VarChar = 256 }
-
-[[schema.tables.columns]]
-id = { table = 1, index = 4 }
 name = "current_user_master_key_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
-id = { table = 1, index = 5 }
+id = { table = 1, index = 3 }
 name = "data_limit"
 ty = "U64"
 storage_ty = { UnsignedInteger = 8 }
 
 [[schema.tables.columns]]
-id = { table = 1, index = 6 }
+id = { table = 1, index = 4 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.columns]]
-id = { table = 1, index = 7 }
+id = { table = 1, index = 5 }
 name = "updated_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -160,16 +148,9 @@ unique = true
 
 [[schema.tables.indices]]
 id = { table = 1, index = 2 }
-name = "index_users_by_name"
-on = 1
-columns = [{ column = { table = 1, index = 2 }, op = "Eq", scope = "Partition" }]
-unique = true
-
-[[schema.tables.indices]]
-id = { table = 1, index = 3 }
 name = "index_users_by_current_user_master_key_id"
 on = 1
-columns = [{ column = { table = 1, index = 4 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 1, index = 2 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables]]
 id = 2

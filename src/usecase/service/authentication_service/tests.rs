@@ -569,8 +569,6 @@ fn normal_verify_email() {
                 };
 
                 assert_eq!(state.email, "test@test.com");
-                assert_eq!(state.user_name, "user_name");
-                assert_eq!(state.display_name, "display name");
 
                 Ok(())
             });
@@ -579,8 +577,6 @@ fn normal_verify_email() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .unwrap();
@@ -611,8 +607,6 @@ fn verify_email_query_failed() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
@@ -627,20 +621,10 @@ fn verify_email_query_failed() {
             .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
             .returning(|_| Ok(true));
 
-        auth_service
-            .transaction
-            .repository
-            .user
-            .expect_is_user_identifier_available()
-            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
-            .returning(|_| Err(UsecaseError::Db(DbError::QueryFailed)));
-
         let is_query_failed = auth_service
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::QueryFailed));
@@ -668,65 +652,14 @@ fn verify_email_user_email_duplicate() {
             .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
             .returning(|_| Ok(false));
 
-        auth_service
-            .transaction
-            .repository
-            .user
-            .expect_is_user_identifier_available()
-            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
-            .returning(|_| Ok(true));
-
         let is_email_duplicate = auth_service
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
         assert!(is_email_duplicate);
-    });
-}
-
-#[test]
-fn verify_email_user_name_duplicate() {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let repository = MockRepository::new();
-        let transaction = TestTransactionRunner::new(repository);
-        let mail = MockMailServiceInterface::new();
-        let repository = MockRepository::new();
-        let webauthn = MockWebAuthnServiceInterface::new();
-        let mut auth_service =
-            AuthenticationService::new(repository, mail, transaction, Arc::new(webauthn));
-
-        // メールアドレスは既存ユーザと重複無し、ユーザ名重複あり
-        auth_service
-            .transaction
-            .repository
-            .user
-            .expect_is_user_identifier_available()
-            .withf(|user_info| matches!(user_info, UserIdentifierOption::Email(_)))
-            .returning(|_| Ok(true));
-
-        auth_service
-            .transaction
-            .repository
-            .user
-            .expect_is_user_identifier_available()
-            .withf(|user_info| matches!(user_info, UserIdentifierOption::UserName(_)))
-            .returning(|_| Ok(false));
-
-        let is_username_duplicate = auth_service
-            .verify_email(VerifyEmailRequest {
-                token: Vec::new(),
-                email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
-            })
-            .await
-            .is_err_and(|err| err == UsecaseError::Validation(ValidationError::UserAlreadyExists));
-        assert!(is_username_duplicate);
     });
 }
 
@@ -759,8 +692,6 @@ fn verify_email_request_search_error() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Db(DbError::ConnectionFailed));
@@ -807,8 +738,6 @@ fn verify_email_request_status_inconsistent() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Application(ApplicationError::InconsistentData));
@@ -857,8 +786,6 @@ fn verify_email_extraction_error() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test@test.com".to_string(),
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
@@ -907,8 +834,6 @@ fn verify_email_inconsistent_email_error() {
             .verify_email(VerifyEmailRequest {
                 token: Vec::new(),
                 email: "test2@test.com".to_string(), // メール不整合
-                user_name: "user_name".to_string(),
-                display_name: "display name".to_string(),
             })
             .await
             .is_err_and(|err| err == UsecaseError::Validation(ValidationError::EmailUnmatched));
@@ -1053,21 +978,17 @@ fn normal_finish_signup() {
             .trn_user
             .expect_create_user()
             .once()
-            .returning(
-                move |user_id, email, user_name, display_name, user_master_key_id| {
-                    user_id_to_users.lock().unwrap().3 = Some(user_id);
-                    user_master_key_id_to_users.lock().unwrap().2 = Some(user_master_key_id);
-                    Ok(User {
-                        id: user_id,
-                        email,
-                        name: user_name,
-                        display_name,
-                        current_user_master_key_id: user_master_key_id,
-                        created_at: Utc::now(),
-                        updated_at: Utc::now(),
-                    })
-                },
-            );
+            .returning(move |user_id, email, user_master_key_id| {
+                user_id_to_users.lock().unwrap().3 = Some(user_id);
+                user_master_key_id_to_users.lock().unwrap().2 = Some(user_master_key_id);
+                Ok(User {
+                    id: user_id,
+                    email,
+                    current_user_master_key_id: user_master_key_id,
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
 
         let passkey_id_to_user_sessions = passkey_id.clone();
         auth_service
@@ -1642,7 +1563,7 @@ fn finish_signup_user_registration_error() {
             .trn_user
             .expect_create_user()
             .once()
-            .returning(|_, _, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+            .returning(|_, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
 
         // サインアップ完了処理
         let is_query_failed = auth_service
@@ -1760,19 +1681,15 @@ fn finish_signup_user_session_issuance_error() {
             .trn_user
             .expect_create_user()
             .once()
-            .returning(
-                move |user_id, email, user_name, display_name, user_master_key_id| {
-                    Ok(User {
-                        id: user_id,
-                        email,
-                        name: user_name,
-                        display_name,
-                        current_user_master_key_id: user_master_key_id,
-                        created_at: Utc::now(),
-                        updated_at: Utc::now(),
-                    })
-                },
-            );
+            .returning(move |user_id, email, user_master_key_id| {
+                Ok(User {
+                    id: user_id,
+                    email,
+                    current_user_master_key_id: user_master_key_id,
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
 
         auth_service
             .transaction
@@ -1898,19 +1815,15 @@ fn finish_signup_request_update_error() {
             .trn_user
             .expect_create_user()
             .once()
-            .returning(
-                move |user_id, email, user_name, display_name, user_master_key_id| {
-                    Ok(User {
-                        id: user_id,
-                        email,
-                        name: user_name,
-                        display_name,
-                        current_user_master_key_id: user_master_key_id,
-                        created_at: Utc::now(),
-                        updated_at: Utc::now(),
-                    })
-                },
-            );
+            .returning(move |user_id, email, user_master_key_id| {
+                Ok(User {
+                    id: user_id,
+                    email,
+                    current_user_master_key_id: user_master_key_id,
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
 
         auth_service
             .transaction

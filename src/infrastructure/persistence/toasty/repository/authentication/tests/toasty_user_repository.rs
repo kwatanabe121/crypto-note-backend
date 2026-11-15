@@ -60,8 +60,6 @@ fn create_user() {
                 .create_user(
                     user_id,
                     "test0@test.com".to_string(),
-                    "test0".to_string(),
-                    "test user 0".to_string(),
                     user_master_key_id,
                 )
                 .await
@@ -75,8 +73,6 @@ fn create_user() {
         let row = test_db.query_one("SELECT * FROM \"users\" WHERE \"id\" = $1", &[&user_id]).await.unwrap();
         assert_eq!(row.get::<&str, Uuid>("id"), user_id);
         assert_eq!(row.get::<&str, &str>("email"), "test0@test.com");
-        assert_eq!(row.get::<&str, &str>("name"), "test0");
-        assert_eq!(row.get::<&str, &str>("display_name"), "test user 0");
         assert_eq!(row.get::<&str, Uuid>("current_user_master_key_id"), user_master_key_id);
         assert!(start <= row.get::<&str, DateTime<Utc>>("created_at"));
         assert!(row.get::<&str, DateTime<Utc>>("created_at") <= end);
@@ -97,13 +93,7 @@ fn check_users_foreign_key_constraint() {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
 
             let _user = ToastyUserRepository::new(&mut tx)
-                .create_user(
-                    user_id,
-                    "test0@test.com".to_string(),
-                    "test0".to_string(),
-                    "test user 0".to_string(),
-                    user_master_key_id,
-                )
+                .create_user(user_id, "test0@test.com".to_string(), user_master_key_id)
                 .await
                 .unwrap();
 
@@ -122,7 +112,6 @@ fn check_users_foreign_key_constraint() {
             let _user = ToastyUserRepository::new(&mut tx)
                 .update_user(
                     Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
-                    None,
                     None,
                     Some(Uuid::try_from("00000000-0000-0000-0001-111111111111").unwrap()),
                 )
@@ -146,7 +135,7 @@ fn get_user_auth_data() {
         test_db.execute_sql(SEED_TEST_PASSKEY_SQL).await;
 
         let user_auth_data = ToastyUserRepository::new(test_db.toasty_db().await)
-            .get_user_auth_data(UserIdentifierOption::UserName("test2".to_string()))
+            .get_user_auth_data(UserIdentifierOption::Email("test2@test.com".to_string()))
             .await
             .unwrap();
 
@@ -155,8 +144,6 @@ fn get_user_auth_data() {
             Uuid::try_from("00000000-0000-0000-0000-000000000002").unwrap()
         );
         assert_eq!(user_auth_data.email, "test2@test.com".to_string());
-        assert_eq!(user_auth_data.name, "test2".to_string());
-        assert_eq!(user_auth_data.display_name, "test2 user".to_string());
 
         let passkey = user_auth_data
             .passkeys
@@ -210,7 +197,6 @@ fn update_user() {
                 Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
                 Some("test_mod@test.com".to_string()),
                 None,
-                None,
             )
             .await;
         let end = Utc::now();
@@ -224,8 +210,6 @@ fn update_user() {
             .await
             .unwrap();
         assert_eq!(row.get::<&str, &str>("email"), "test_mod@test.com"); // 変更点
-        assert_eq!(row.get::<&str, &str>("name"), "test0");
-        assert_eq!(row.get::<&str, &str>("display_name"), "test0 user");
         assert_eq!(
             row.get::<&str, DateTime<Utc>>("created_at"),
             "2026-01-01T00:00:00.000000Z"
@@ -245,13 +229,12 @@ fn update_user() {
             .unwrap();
         assert_eq!(row.get::<&str, &str>("email"), "test1@test.com");
 
-        // 表示名とマスターキーIDを変更
+        // マスターキーIDを変更
         let start = Utc::now();
         let _user = ToastyUserRepository::new(test_db.toasty_db().await)
             .update_user(
                 Uuid::try_from("00000000-0000-0000-0000-000000000001").unwrap(),
                 None,
-                Some("test1 mod".to_string()),
                 Some(Uuid::try_from("00000000-0000-0000-0001-000000000002").unwrap()),
             )
             .await;
@@ -266,8 +249,6 @@ fn update_user() {
             .await
             .unwrap();
         assert_eq!(row.get::<&str, &str>("email"), "test1@test.com");
-        assert_eq!(row.get::<&str, &str>("name"), "test1");
-        assert_eq!(row.get::<&str, &str>("display_name"), "test1 mod"); // 変更点
         assert_eq!(
             row.get::<&str, Uuid>("current_user_master_key_id"),
             Uuid::try_from("00000000-0000-0000-0001-000000000002").unwrap()
@@ -289,7 +270,6 @@ fn update_user() {
             )
             .await
             .unwrap();
-        assert_eq!(row.get::<&str, &str>("display_name"), "test0 user");
         assert_eq!(
             row.get::<&str, Uuid>("current_user_master_key_id"),
             Uuid::try_from("00000000-0000-0000-0001-000000000000").unwrap()
@@ -306,7 +286,6 @@ fn not_modified_validation() {
         let is_not_modified = ToastyUserRepository::new(test_db.toasty_db().await)
             .update_user(
                 Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
-                None,
                 None,
                 None,
             )
@@ -337,19 +316,5 @@ fn user_already_exists_error() {
             .await
             .unwrap();
         assert!(is_email_available);
-
-        // ユーザ名重複
-        let is_username_available = ToastyUserRepository::new(test_db.toasty_db().await)
-            .is_user_identifier_available(UserIdentifierOption::UserName("test0".to_string()))
-            .await
-            .unwrap();
-        assert!(!is_username_available);
-
-        // 新規ユーザ名
-        let is_username_available = ToastyUserRepository::new(test_db.toasty_db().await)
-            .is_user_identifier_available(UserIdentifierOption::UserName("new_test0".to_string()))
-            .await
-            .unwrap();
-        assert!(is_username_available);
     });
 }
