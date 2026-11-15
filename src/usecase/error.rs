@@ -44,7 +44,7 @@ pub enum ValidationError {
 #[derive(Debug, PartialEq)]
 pub enum ApplicationError {
     InconsistentData,
-    StorageQuotaExeeded,
+    StorageQuotaExceeded,
 }
 
 #[derive(Debug, PartialEq)]
@@ -128,7 +128,7 @@ impl IntoResponse for UsecaseError {
                 ApplicationError::InconsistentData => {
                     (StatusCode::INTERNAL_SERVER_ERROR, "inconsistent data").into_response()
                 }
-                ApplicationError::StorageQuotaExeeded => {
+                ApplicationError::StorageQuotaExceeded => {
                     (StatusCode::BAD_REQUEST, "storage quota exceeded").into_response()
                 }
             },

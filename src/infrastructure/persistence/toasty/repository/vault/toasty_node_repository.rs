@@ -453,7 +453,7 @@ WHERE "s3_upload_tasks"."owner_user_id" = $1;
         // contentのサイズはs3_upload_tasksのサイズ計算に含まれるためスキップ
         if Decimal::from(owner.data_limit) < current_total_size + new_metadata_size {
             return Err(UsecaseError::Application(
-                ApplicationError::StorageQuotaExeeded,
+                ApplicationError::StorageQuotaExceeded,
             ));
         }
 

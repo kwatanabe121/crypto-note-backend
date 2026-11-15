@@ -844,7 +844,7 @@ fn add_new_revision_storage_limit() {
                 )
                 .await
                 .is_err_and(|err| {
-                    err == UsecaseError::Application(ApplicationError::StorageQuotaExeeded)
+                    err == UsecaseError::Application(ApplicationError::StorageQuotaExceeded)
                 });
             assert!(is_storage_limit_error);
         }
