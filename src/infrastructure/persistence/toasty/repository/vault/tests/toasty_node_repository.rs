@@ -43,7 +43,10 @@ fn create_node() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         )
-        .issue_content_payload_id()
+        .issue_content_payload_id(
+            Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+            7,
+        )
         .await
         .unwrap();
 
@@ -128,8 +131,20 @@ fn create_node_validation() {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
-            let content_payload_id2 = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
+            let content_payload_id2 = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
             let parent_node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -174,7 +189,13 @@ fn create_node_validation() {
                 )
                 .await
                 .unwrap();
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
             let is_parent_node_is_not_in_same_vault_error = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -217,7 +238,13 @@ fn check_nodes_constraints() {
             )
             .await
             .unwrap();
-        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+        let content_payload_id = repository
+            .issue_content_payload_id(
+                Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                0,
+            )
+            .await
+            .unwrap();
         let _test_file_in_vault0 = repository
             .create_node(
                 Uuid::try_parse("11111111-0000-0000-0000-000000000000").unwrap(),
@@ -595,7 +622,10 @@ fn create_new_file_and_update_file() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         )
-        .issue_content_payload_id()
+        .issue_content_payload_id(
+            Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+            0,
+        )
         .await
         .unwrap();
         let node = {
@@ -704,7 +734,10 @@ fn create_new_file_and_update_file() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         )
-        .issue_content_payload_id()
+        .issue_content_payload_id(
+            Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+            0,
+        )
         .await
         .unwrap();
         {
@@ -775,7 +808,10 @@ fn add_new_revision_storage_limit() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         )
-        .issue_content_payload_id()
+        .issue_content_payload_id(
+            Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+            0,
+        )
         .await
         .unwrap();
         {
@@ -828,7 +864,7 @@ fn add_new_revision_validation() {
             s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository.issue_content_payload_id(Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(), 0).await.unwrap();
             let node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -859,7 +895,7 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository.issue_content_payload_id(Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(), 0).await.unwrap();
             let is_no_metadata_error = repository
                 .add_new_revision(
                     Uuid::try_from("11111111-0000-0000-0002-000000000000").unwrap(),
@@ -878,7 +914,7 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
             s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository.issue_content_payload_id(Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(), 0).await.unwrap();
             let node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -908,7 +944,7 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
             s3_client.expect_put().returning(|_, _, _| Ok(()));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository.issue_content_payload_id(Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(), 0).await.unwrap();
             let node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -920,7 +956,7 @@ VALUES ('11111111-0000-0000-0002-000000000000', '11111111-0000-0000-0000-0000000
                 )
                 .await
                 .unwrap();
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository.issue_content_payload_id(Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(), 0).await.unwrap();
             let is_vault_key_id_unmatched_error = repository
                 .add_new_revision(
                     node.id,
@@ -966,7 +1002,13 @@ fn s3_upload_failed() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         );
-        let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+        let content_payload_id = repository
+            .issue_content_payload_id(
+                Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                0,
+            )
+            .await
+            .unwrap();
         {
             let mut s3_client = MockS3ClientServiceInterface::new();
             s3_client.expect_put().times(1).returning(|_, _, _| Ok(()));
@@ -976,7 +1018,13 @@ fn s3_upload_failed() {
                 .returning(|_, _, _| Err(UsecaseError::InternalServerError));
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
-            let first_content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let first_content_payload_id = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
             let node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -1024,8 +1072,20 @@ fn delete_revision() {
             test_db.toasty_db().await,
             MockS3ClientServiceInterface::new(),
         );
-        let content_payload_id_0 = repository.issue_content_payload_id().await.unwrap();
-        let content_payload_id_1 = repository.issue_content_payload_id().await.unwrap();
+        let content_payload_id_0 = repository
+            .issue_content_payload_id(
+                Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                0,
+            )
+            .await
+            .unwrap();
+        let content_payload_id_1 = repository
+            .issue_content_payload_id(
+                Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                0,
+            )
+            .await
+            .unwrap();
         let node_id = {
             let mut s3_client = MockS3ClientServiceInterface::new();
             s3_client.expect_put().returning(|_, _, _| Ok(()));
@@ -1483,7 +1543,13 @@ fn get_revisions() {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
 
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
             let node = repository
                 .create_node(
                     TEST_VAULT_ID,
@@ -1506,7 +1572,13 @@ fn get_revisions() {
                 .await
                 .unwrap();
 
-            let content_payload_id = repository.issue_content_payload_id().await.unwrap();
+            let content_payload_id = repository
+                .issue_content_payload_id(
+                    Uuid::try_parse("00000000-0000-0000-0000-000000000000").unwrap(),
+                    0,
+                )
+                .await
+                .unwrap();
             let _ = repository
                 .add_new_revision(
                     node.id,

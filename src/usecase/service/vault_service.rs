@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     usecase::{
-        error::Result,
+        error::{Result, UsecaseError},
         port::{
             persistence::{
                 dto::ByteArray,
@@ -174,11 +174,18 @@ where
         metadata: ByteArray,
         content: Option<ByteArray>,
     ) -> Result<Node> {
+        let vault = self.repository.vault().get_vault(vault_id).await?;
         let content = match content {
             None => None,
             Some(content_payload) => {
                 // S3アップロードタスク登録
-                let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+                let data_size = u64::try_from(content_payload.len())
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                let content_payload_id = self
+                    .repository
+                    .node()
+                    .issue_content_payload_id(vault.owner_user_id, data_size)
+                    .await?;
                 Some((content_payload_id, content_payload))
             }
         };
@@ -202,11 +209,23 @@ where
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
     ) -> Result<LatestNodeRevision> {
+        let node = self
+            .repository
+            .node()
+            .get_node_with_latest_revision(node_id)
+            .await?;
+        let vault = self.repository.vault().get_vault(node.vault_id).await?;
         let content = match content {
             None => None,
             Some(content_payload) => {
                 // S3アップロードタスク登録
-                let content_payload_id = self.repository.node().issue_content_payload_id().await?;
+                let data_size = u64::try_from(content_payload.len())
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                let content_payload_id = self
+                    .repository
+                    .node()
+                    .issue_content_payload_id(vault.owner_user_id, data_size)
+                    .await?;
                 Some((content_payload_id, content_payload))
             }
         };

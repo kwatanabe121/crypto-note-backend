@@ -500,13 +500,43 @@ fn create_file_node() {
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
 
+        vault_service
+            .repository
+            .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
         let content_payload_id_to_be_issued = Uuid::now_v7();
         vault_service
             .repository
             .node
             .expect_issue_content_payload_id()
             .once()
-            .returning(move || Ok(content_payload_id_to_be_issued));
+            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         let node_to_be_returned = Node {
             id: Uuid::now_v7(),
@@ -572,6 +602,36 @@ fn create_directory_node() {
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
 
+        vault_service
+            .repository
+            .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
         vault_service
             .repository
             .node
@@ -643,9 +703,39 @@ fn update_node_metadata_and_content() {
         vault_service
             .repository
             .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+        vault_service
+            .repository
+            .node
             .expect_issue_content_payload_id()
             .once()
-            .returning(move || Ok(content_payload_id_to_be_issued));
+            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
@@ -714,9 +804,39 @@ fn update_node_content_only() {
         vault_service
             .repository
             .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+        vault_service
+            .repository
+            .node
             .expect_issue_content_payload_id()
             .once()
-            .returning(move || Ok(content_payload_id_to_be_issued));
+            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
@@ -781,6 +901,36 @@ fn update_node_metadata_only() {
         vault_service
             .repository
             .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+        vault_service
+            .repository
+            .node
             .expect_issue_content_payload_id()
             .never();
 
@@ -841,8 +991,38 @@ fn update_node_failed_to_issue_content_payload_id() {
         vault_service
             .repository
             .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+        vault_service
+            .repository
+            .node
             .expect_issue_content_payload_id()
-            .returning(|| Err(UsecaseError::InternalServerError));
+            .returning(|_, _| Err(UsecaseError::InternalServerError));
 
         vault_service
             .transaction
@@ -877,9 +1057,39 @@ fn update_node_failed_to_add_new_revision() {
         vault_service
             .repository
             .node
+            .expect_get_node_with_latest_revision()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 111,
+                    metadata_payload: Some(b"metadata".to_vec()),
+                })
+            });
+        vault_service
+            .repository
+            .vault
+            .expect_get_vault()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+        vault_service
+            .repository
+            .node
             .expect_issue_content_payload_id()
             .once()
-            .returning(move || Ok(content_payload_id_to_be_issued));
+            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         vault_service
             .transaction

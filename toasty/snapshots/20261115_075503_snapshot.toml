@@ -927,6 +927,18 @@ storage_ty = "Text"
 
 [[schema.tables.columns]]
 id = { table = 15, index = 3 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 15, index = 4 }
+name = "owner_user_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 15, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -971,6 +983,18 @@ storage_ty = "Text"
 
 [[schema.tables.columns]]
 id = { table = 16, index = 3 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 16, index = 4 }
+name = "owner_user_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 16, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }

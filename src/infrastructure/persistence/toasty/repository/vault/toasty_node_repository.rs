@@ -188,19 +188,22 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         Ok(payload)
     }
 
-    async fn issue_content_payload_id(&mut self) -> Result<Uuid> {
+    async fn issue_content_payload_id(
+        &mut self,
+        owner_user_id: Uuid,
+        payload_size: u64,
+    ) -> Result<Uuid> {
         let content_payload_id = Uuid::now_v7();
 
         let _ = toasty::create!(S3UploadTasksRecord {
             bucket: CONTENT_PAYLOAD_BUCKET,
-            object_key: content_payload_id.to_string()
+            object_key: content_payload_id.to_string(),
+            owner_user_id,
+            payload_size,
         })
         .exec(self.executor)
         .await
-        .map_err(|err| {
-            eprintln!("{err:?}");
-            UsecaseError::Db(DbError::QueryFailed)
-        })?;
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(content_payload_id)
     }
@@ -390,7 +393,44 @@ WHERE "vaults"."owner_user_id" = $1;
             return Err(UsecaseError::InternalServerError);
         };
 
-        let current_total_size = total_metadata_size + total_content_size;
+        let total_deletion_task_size_query = toasty::sql::query(
+            r#"
+SELECT COALESCE(SUM("s3_deletion_tasks"."payload_size"), 0) FROM "s3_deletion_tasks"
+WHERE "s3_deletion_tasks"."owner_user_id" = $1;
+"#,
+        )
+        .bind(vault_record.owner_user_id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Value::Record(row) = &total_deletion_task_size_query[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+        let Value::Decimal(total_deletion_task_size) = row[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+
+        let total_upload_task_size_query = toasty::sql::query(
+            r#"
+SELECT COALESCE(SUM("s3_upload_tasks"."payload_size"), 0) FROM "s3_upload_tasks"
+WHERE "s3_upload_tasks"."owner_user_id" = $1;
+"#,
+        )
+        .bind(vault_record.owner_user_id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Value::Record(row) = &total_upload_task_size_query[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+        let Value::Decimal(total_upload_task_size) = row[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+
+        let current_total_size = total_metadata_size
+            + total_content_size
+            + total_deletion_task_size
+            + total_upload_task_size;
 
         let new_metadata_size = match &metadata {
             Some(metadata) => Decimal::from(metadata.len()),
@@ -474,6 +514,10 @@ WHERE "vaults"."owner_user_id" = $1;
         self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;
 
+        let vault_record = VaultsRecord::get_by_id(self.executor, node_record.vault_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
         let revision_record =
             NodeRevisionsRecord::filter_by_node_id_and_serial_number(node_id, serial_number)
                 .include(NodeRevisionsRecord::fields().metadata().payloads())
@@ -501,7 +545,9 @@ WHERE "vaults"."owner_user_id" = $1;
                 for content_payload_record in content_record.payloads.get().to_vec() {
                     let _ = toasty::create!(S3DeletionTasksRecord {
                         bucket: CONTENT_PAYLOAD_BUCKET,
-                        object_key: content_payload_record.id.to_string()
+                        object_key: content_payload_record.id.to_string(),
+                        owner_user_id: vault_record.owner_user_id,
+                        payload_size: content_payload_record.payload_size
                     })
                     .exec(self.executor)
                     .await

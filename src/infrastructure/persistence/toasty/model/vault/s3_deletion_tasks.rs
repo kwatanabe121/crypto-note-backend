@@ -9,6 +9,8 @@ pub struct S3DeletionTasksRecord {
     pub id: Uuid,
     pub bucket: String,
     pub object_key: String,
+    pub payload_size: u64,
+    pub owner_user_id: Uuid,
     #[auto]
     pub created_at: jiff::Timestamp,
 }
