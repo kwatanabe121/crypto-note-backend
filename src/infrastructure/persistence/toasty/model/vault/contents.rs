@@ -2,6 +2,7 @@ use uuid::Uuid;
 
 use crate::infrastructure::persistence::toasty::model::vault::{
     content_payloads::ContentPayloadsRecord, node_revisions::NodeRevisionsRecord,
+    nodes::NodesRecord,
 };
 
 #[derive(Debug, Clone, toasty::Model)]
@@ -18,8 +19,11 @@ pub struct ContentsRecord {
     pub created_at: jiff::Timestamp,
 
     // relations
+    #[belongs_to(key = node_id, references = id)]
+    pub node: toasty::Deferred<NodesRecord>,
+
     #[has_many(pair = content)]
-    pub paylods: toasty::Deferred<Vec<ContentPayloadsRecord>>,
+    pub payloads: toasty::Deferred<Vec<ContentPayloadsRecord>>,
 
     #[has_many(pair = content)]
     pub revisions: toasty::Deferred<Vec<NodeRevisionsRecord>>,

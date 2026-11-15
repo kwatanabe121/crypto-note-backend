@@ -208,7 +208,7 @@ pub async fn seed_node_structure(
         node.content_id, node.node_id, TEST_DATE
     );
     let insert_content_payload_sql = format!(
-        "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"created_at\") VALUES ('{}', '{}', '{}', '{}');",
+        "INSERT INTO \"content_payloads\" (\"id\", \"content_id\", \"vault_key_id\", \"payload_size\", \"created_at\") VALUES ('{}', '{}', '{}', 1, '{}');",
         node.content_payload_id, node.content_id, TEST_VAULT_KEY_ID, TEST_DATE
     );
     let insert_metadata_sql = format!(
@@ -216,7 +216,7 @@ pub async fn seed_node_structure(
         node.metadata_id, node.node_id, TEST_DATE
     );
     let insert_metadata_payload_sql = format!(
-        "INSERT INTO \"metadata_payloads\" (\"id\", \"metadata_id\", \"vault_key_id\", \"payload\", \"created_at\") VALUES ('{}', '{}', '{}', '\\x000000', '{}');",
+        "INSERT INTO \"metadata_payloads\" (\"id\", \"metadata_id\", \"vault_key_id\", \"payload\", \"payload_size\", \"created_at\") VALUES ('{}', '{}', '{}', '\\x000000', 1, '{}');",
         node.metadata_payload_id, node.metadata_id, TEST_VAULT_KEY_ID, TEST_DATE
     );
 

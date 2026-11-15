@@ -31,6 +31,9 @@ pub struct UsersRecord {
     #[index]
     pub current_user_master_key_id: Uuid,
 
+    #[default(10485760)] // 10MB
+    pub data_limit: u64,
+
     #[auto]
     created_at: jiff::Timestamp,
 
@@ -42,7 +45,7 @@ pub struct UsersRecord {
     pub passkeys: toasty::Deferred<Vec<PasskeysRecord>>,
 
     #[has_many(pair = owner)]
-    vaults: toasty::Deferred<Vec<VaultsRecord>>,
+    pub vaults: toasty::Deferred<Vec<VaultsRecord>>,
 
     #[has_one(pair = user)]
     current_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,

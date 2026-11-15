@@ -127,12 +127,18 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 1, index = 5 }
+name = "data_limit"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 1, index = 6 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.columns]]
-id = { table = 1, index = 6 }
+id = { table = 1, index = 7 }
 name = "updated_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -327,7 +333,7 @@ columns = [{ column = { table = 4, index = 2 }, op = "Eq", scope = "Partition" }
 
 [[schema.tables]]
 id = 5
-name = "node_revisions"
+name = "metadata"
 primary_key = { columns = [{ table = 5, index = 0 }], index = { table = 5, index = 0 } }
 
 [[schema.tables.columns]]
@@ -344,32 +350,13 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 5, index = 2 }
-name = "serial_number"
-ty = "U64"
-storage_ty = { UnsignedInteger = 8 }
-
-[[schema.tables.columns]]
-id = { table = 5, index = 3 }
-name = "metadata_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 5, index = 4 }
-name = "content_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-nullable = true
-
-[[schema.tables.columns]]
-id = { table = 5, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.indices]]
 id = { table = 5, index = 0 }
-name = "index_node_revisions_by_id"
+name = "index_metadata_by_id"
 on = 5
 columns = [{ column = { table = 5, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -377,39 +364,13 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 5, index = 1 }
-name = "index_node_revisions_by_node_id_and_serial_number"
-on = 5
-columns = [{ column = { table = 5, index = 1 }, op = "Eq", scope = "Partition" }, { column = { table = 5, index = 2 }, op = "Eq", scope = "Local" }]
-unique = true
-
-[[schema.tables.indices]]
-id = { table = 5, index = 2 }
-name = "index_node_revisions_by_metadata_id_and_content_id"
-on = 5
-columns = [{ column = { table = 5, index = 3 }, op = "Eq", scope = "Partition" }, { column = { table = 5, index = 4 }, op = "Eq", scope = "Local" }]
-unique = true
-
-[[schema.tables.indices]]
-id = { table = 5, index = 3 }
-name = "index_node_revisions_by_node_id"
+name = "index_metadata_by_node_id"
 on = 5
 columns = [{ column = { table = 5, index = 1 }, op = "Eq", scope = "Partition" }]
 
-[[schema.tables.indices]]
-id = { table = 5, index = 4 }
-name = "index_node_revisions_by_metadata_id"
-on = 5
-columns = [{ column = { table = 5, index = 3 }, op = "Eq", scope = "Partition" }]
-
-[[schema.tables.indices]]
-id = { table = 5, index = 5 }
-name = "index_node_revisions_by_content_id"
-on = 5
-columns = [{ column = { table = 5, index = 4 }, op = "Eq", scope = "Partition" }]
-
 [[schema.tables]]
 id = 6
-name = "metadata"
+name = "metadata_payloads"
 primary_key = { columns = [{ table = 6, index = 0 }], index = { table = 6, index = 0 } }
 
 [[schema.tables.columns]]
@@ -420,19 +381,37 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 6, index = 1 }
-name = "node_id"
+name = "metadata_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 6, index = 2 }
+name = "vault_key_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 6, index = 3 }
+name = "payload"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
+id = { table = 6, index = 4 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 6, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.indices]]
 id = { table = 6, index = 0 }
-name = "index_metadata_by_id"
+name = "index_metadata_payloads_by_id"
 on = 6
 columns = [{ column = { table = 6, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -440,13 +419,19 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 6, index = 1 }
-name = "index_metadata_by_node_id"
+name = "index_metadata_payloads_by_metadata_id"
 on = 6
 columns = [{ column = { table = 6, index = 1 }, op = "Eq", scope = "Partition" }]
 
+[[schema.tables.indices]]
+id = { table = 6, index = 2 }
+name = "index_metadata_payloads_by_vault_key_id"
+on = 6
+columns = [{ column = { table = 6, index = 2 }, op = "Eq", scope = "Partition" }]
+
 [[schema.tables]]
 id = 7
-name = "metadata_payloads"
+name = "node_revisions"
 primary_key = { columns = [{ table = 7, index = 0 }], index = { table = 7, index = 0 } }
 
 [[schema.tables.columns]]
@@ -457,31 +442,38 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 7, index = 1 }
-name = "metadata_id"
+name = "node_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 7, index = 2 }
-name = "vault_key_id"
+name = "serial_number"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 7, index = 3 }
+name = "metadata_id"
 ty = "Uuid"
 storage_ty = "Uuid"
 
 [[schema.tables.columns]]
-id = { table = 7, index = 3 }
-name = "payload"
-ty = "Bytes"
-storage_ty = "Blob"
+id = { table = 7, index = 4 }
+name = "content_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+nullable = true
 
 [[schema.tables.columns]]
-id = { table = 7, index = 4 }
+id = { table = 7, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
 
 [[schema.tables.indices]]
 id = { table = 7, index = 0 }
-name = "index_metadata_payloads_by_id"
+name = "index_node_revisions_by_id"
 on = 7
 columns = [{ column = { table = 7, index = 0 }, op = "Eq", scope = "Partition" }]
 unique = true
@@ -489,15 +481,35 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 7, index = 1 }
-name = "index_metadata_payloads_by_metadata_id"
+name = "index_node_revisions_by_node_id_and_serial_number"
+on = 7
+columns = [{ column = { table = 7, index = 1 }, op = "Eq", scope = "Partition" }, { column = { table = 7, index = 2 }, op = "Eq", scope = "Local" }]
+unique = true
+
+[[schema.tables.indices]]
+id = { table = 7, index = 2 }
+name = "index_node_revisions_by_metadata_id_and_content_id"
+on = 7
+columns = [{ column = { table = 7, index = 3 }, op = "Eq", scope = "Partition" }, { column = { table = 7, index = 4 }, op = "Eq", scope = "Local" }]
+unique = true
+
+[[schema.tables.indices]]
+id = { table = 7, index = 3 }
+name = "index_node_revisions_by_node_id"
 on = 7
 columns = [{ column = { table = 7, index = 1 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables.indices]]
-id = { table = 7, index = 2 }
-name = "index_metadata_payloads_by_vault_key_id"
+id = { table = 7, index = 4 }
+name = "index_node_revisions_by_metadata_id"
 on = 7
-columns = [{ column = { table = 7, index = 2 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 7, index = 3 }, op = "Eq", scope = "Partition" }]
+
+[[schema.tables.indices]]
+id = { table = 7, index = 5 }
+name = "index_node_revisions_by_content_id"
+on = 7
+columns = [{ column = { table = 7, index = 4 }, op = "Eq", scope = "Partition" }]
 
 [[schema.tables]]
 id = 8
@@ -561,6 +573,12 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 9, index = 3 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 9, index = 4 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -909,6 +927,18 @@ storage_ty = "Text"
 
 [[schema.tables.columns]]
 id = { table = 15, index = 3 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 15, index = 4 }
+name = "owner_user_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 15, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -953,6 +983,18 @@ storage_ty = "Text"
 
 [[schema.tables.columns]]
 id = { table = 16, index = 3 }
+name = "payload_size"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+
+[[schema.tables.columns]]
+id = { table = 16, index = 4 }
+name = "owner_user_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 16, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }

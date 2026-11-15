@@ -28,7 +28,11 @@ pub trait NodeRepository {
         vault_key_id: Uuid,
     ) -> Result<ByteArray>;
 
-    async fn issue_content_payload_id(&mut self) -> Result<Uuid>;
+    async fn issue_content_payload_id(
+        &mut self,
+        owner_user_id: Uuid,
+        payload_size: u64,
+    ) -> Result<Uuid>;
 }
 
 #[async_trait]
@@ -57,8 +61,12 @@ impl<T: NodeRepository + Send> NodeRepository for &mut T {
         T::get_content_payload(&mut **self, node_id, serial_number, vault_key_id).await
     }
 
-    async fn issue_content_payload_id(&mut self) -> Result<Uuid> {
-        T::issue_content_payload_id(&mut **self).await
+    async fn issue_content_payload_id(
+        &mut self,
+        owner_user_id: Uuid,
+        payload_size: u64,
+    ) -> Result<Uuid> {
+        T::issue_content_payload_id(&mut **self, owner_user_id, payload_size).await
     }
 }
 

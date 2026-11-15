@@ -19,6 +19,8 @@ pub struct MetadataPayloadsRecord {
 
     pub payload: Vec<u8>,
 
+    pub payload_size: u64,
+
     #[auto]
     pub created_at: jiff::Timestamp,
 

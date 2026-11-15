@@ -3,7 +3,10 @@ use uuid::Uuid;
 use crate::{
     infrastructure::persistence::toasty::model::{
         authentication::jiff_to_chrono,
-        vault::{node_revisions::NodeRevisionsRecord, vaults::VaultsRecord},
+        vault::{
+            contents::ContentsRecord, metadata::MetadataRecord,
+            node_revisions::NodeRevisionsRecord, vaults::VaultsRecord,
+        },
     },
     usecase::port::persistence::vault::dto::node_dto::Node,
 };
@@ -31,6 +34,12 @@ pub struct NodesRecord {
     pub updated_at: jiff::Timestamp,
 
     // relations
+    #[has_many(pair = node)]
+    pub metadata: toasty::Deferred<Vec<MetadataRecord>>,
+
+    #[has_many(pair = node)]
+    pub contents: toasty::Deferred<Vec<ContentsRecord>>,
+
     #[belongs_to(key = vault_id, references = id)]
     pub vault: toasty::Deferred<VaultsRecord>,
 

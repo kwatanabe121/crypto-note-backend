@@ -191,6 +191,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d62b7694a562cdf5a74227903507c56ab2cc8bdd1f781ed5cb4cf9c9f810bfc"
 
 [[package]]
+name = "arrayvec"
+version = "0.7.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+
+[[package]]
 name = "asn1-rs"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1495,6 +1501,7 @@ dependencies = [
  "mockall",
  "rand 0.10.2",
  "resend-rs",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sha2 0.11.0",
@@ -4273,6 +4280,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rust_decimal"
+version = "1.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7653272e75dcac41dc199fbea6f5797633994fafd339943c06c9af16bf29cd3a"
+dependencies = [
+ "arrayvec",
+ "borsh",
+ "bytes",
+ "num-traits",
+ "postgres-types",
+ "rand 0.8.7",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5281,6 +5306,7 @@ dependencies = [
  "indexmap",
  "inventory",
  "jiff",
+ "rust_decimal",
  "serde",
  "toasty-core",
  "toasty-driver-mysql",
@@ -5328,6 +5354,7 @@ dependencies = [
  "heck",
  "indexmap",
  "jiff",
+ "rust_decimal",
  "serde",
  "tokio-stream",
  "tracing",
@@ -5343,6 +5370,7 @@ dependencies = [
  "async-trait",
  "jiff",
  "mysql_async",
+ "rust_decimal",
  "toasty-core",
  "toasty-sql",
  "tokio",
@@ -5365,6 +5393,7 @@ dependencies = [
  "percent-encoding",
  "postgres-protocol",
  "postgres-types",
+ "rust_decimal",
  "rustls 0.23.43",
  "rustls-pemfile",
  "rustls-platform-verifier",
@@ -5436,6 +5465,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b19948205b682d1750a8cf331b0b7fa666baffe2a3a2c0a05d5e94103c0fcc08"
 dependencies = [
  "jiff",
+ "rust_decimal",
  "serde",
  "serde_json",
  "toasty-core",
@@ -6210,6 +6240,7 @@ dependencies = [
  "cfg-if",
  "once_cell",
  "rustversion",
+ "serde",
  "wasm-bindgen-macro",
  "wasm-bindgen-shared",
 ]
