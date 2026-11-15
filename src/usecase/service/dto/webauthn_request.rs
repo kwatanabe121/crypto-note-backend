@@ -14,8 +14,6 @@ use crate::usecase::port::persistence::{
 pub struct SignupWaitingAuthenticationState {
     pub user_id: Uuid,
     pub email: String,
-    pub user_name: String,
-    pub display_name: String,
     pub passkey_registration: PasskeyRegistration,
 }
 
@@ -35,8 +33,6 @@ pub type AuthenticationRequestState = webauthn_rs::prelude::PasskeyAuthenticatio
 pub struct VerifyEmailRequest {
     pub token: WebAuthnRequestToken,
     pub email: String,
-    pub user_name: String,
-    pub display_name: String,
 }
 
 /// メール認証時のレスポンス

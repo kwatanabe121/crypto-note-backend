@@ -86,8 +86,6 @@ async fn verify_email<A: AuthenticationServiceInterface>(
         .verify_email(VerifyEmailRequest {
             token,
             email: req.email,
-            user_name: req.user_name,
-            display_name: req.display_name,
         })
         .await?;
 

@@ -108,13 +108,7 @@ fn transaction_positive_test() {
 
                     let _user = repository
                         .trn_user()
-                        .create_user(
-                            user_id,
-                            "email".to_string(),
-                            "name".to_string(),
-                            "display_name".to_string(),
-                            user_master_key_id,
-                        )
+                        .create_user(user_id, "email".to_string(), user_master_key_id)
                         .await
                         .unwrap();
 
@@ -160,13 +154,7 @@ fn transaction_negative_test() {
                 Box::pin(async {
                     repository
                         .trn_user()
-                        .create_user(
-                            user_id,
-                            "email".to_string(),
-                            "name".to_string(),
-                            "display_name".to_string(),
-                            user_master_key_id,
-                        )
+                        .create_user(user_id, "email".to_string(), user_master_key_id)
                         .await
                         .unwrap();
 
@@ -196,7 +184,6 @@ fn transaction_negative_test() {
                         .update_user(
                             Uuid::try_from("00000000-0000-0000-0000-000000000000").unwrap(),
                             Some("email modified".to_string()),
-                            None,
                             None,
                         )
                         .await

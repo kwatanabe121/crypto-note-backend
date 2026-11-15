@@ -8,7 +8,6 @@ use crate::usecase::{
 
 pub enum UserIdentifierOption {
     Email(String),
-    UserName(String),
 }
 
 #[cfg_attr(test, mockall::automock)]
@@ -18,7 +17,6 @@ pub trait UserRepository {
         &mut self,
         id: Uuid,
         email: Option<String>,
-        display_name: Option<String>,
         current_user_master_key_id: Option<Uuid>,
     ) -> Result<User>;
 
@@ -37,17 +35,9 @@ impl<T: UserRepository + Send> UserRepository for &mut T {
         &mut self,
         id: Uuid,
         email: Option<String>,
-        display_name: Option<String>,
         current_user_master_key_id: Option<Uuid>,
     ) -> Result<User> {
-        <T as UserRepository>::update_user(
-            &mut **self,
-            id,
-            email,
-            display_name,
-            current_user_master_key_id,
-        )
-        .await
+        <T as UserRepository>::update_user(&mut **self, id, email, current_user_master_key_id).await
     }
 
     async fn is_user_identifier_available(
@@ -72,8 +62,6 @@ pub trait TransactionalUserRepository {
         &mut self,
         id: Uuid,
         email: String,
-        name: String,
-        display_name: String,
         current_user_master_key_id: Uuid,
     ) -> Result<User>;
 }
@@ -84,16 +72,12 @@ impl<T: TransactionalUserRepository + Send> TransactionalUserRepository for &mut
         &mut self,
         id: Uuid,
         email: String,
-        name: String,
-        display_name: String,
         current_user_master_key_id: Uuid,
     ) -> Result<User> {
         <T as TransactionalUserRepository>::create_user(
             &mut **self,
             id,
             email,
-            name,
-            display_name,
             current_user_master_key_id,
         )
         .await

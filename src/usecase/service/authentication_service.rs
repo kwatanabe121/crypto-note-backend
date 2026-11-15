@@ -153,12 +153,7 @@ where
     }
 
     async fn verify_email(&mut self, req: VerifyEmailRequest) -> Result<VerifyEmailResponse> {
-        let VerifyEmailRequest {
-            token,
-            email,
-            user_name,
-            display_name,
-        } = req;
+        let VerifyEmailRequest { token, email } = req;
         let webauthn = self.webauthn.clone();
 
         let challenge = self
@@ -170,13 +165,7 @@ where
                         .user()
                         .is_user_identifier_available(UserIdentifierOption::Email(email.clone()))
                         .await?;
-                    let is_username_available = repository
-                        .user()
-                        .is_user_identifier_available(UserIdentifierOption::UserName(
-                            user_name.clone(),
-                        ))
-                        .await?;
-                    if !is_email_available || !is_username_available {
+                    if !is_email_available {
                         return Err(UsecaseError::Validation(ValidationError::UserAlreadyExists));
                     }
 
@@ -214,7 +203,7 @@ where
                     // 仮ユーザIDとチャレンジ発行
                     let user_id = generate_uuid();
                     let (mut challenge, passkey_registration) = webauthn
-                        .start_passkey_registration(user_id, &user_name, &display_name, None)
+                        .start_passkey_registration(user_id, &email.clone(), &email.clone(), None)
                         .map_err(|_| UsecaseError::InternalServerError)?;
 
                     // discoverable credentialを必須にする
@@ -231,8 +220,6 @@ where
                     let state = serde_json::to_string(&SignupWaitingAuthenticationState {
                         user_id,
                         email,
-                        user_name,
-                        display_name,
                         passkey_registration,
                     })
                     .map_err(|_| UsecaseError::InternalServerError)?;
@@ -294,8 +281,6 @@ where
                     let SignupWaitingAuthenticationState {
                         user_id,
                         email,
-                        user_name,
-                        display_name,
                         passkey_registration,
                     } = serde_json::from_slice::<SignupWaitingAuthenticationState>(&state)
                         .map_err(|_| {
@@ -334,7 +319,7 @@ where
                     // ユーザ登録
                     let user = repository
                         .trn_user()
-                        .create_user(user_id, email, user_name, display_name, user_master_key_id)
+                        .create_user(user_id, email, user_master_key_id)
                         .await?;
 
                     // セッション発行

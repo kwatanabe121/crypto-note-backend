@@ -34,16 +34,12 @@ impl<'a, 'tx> TransactionalUserRepository for ToastyUserRepository<'a, Transacti
         &mut self,
         id: Uuid,
         email: String,
-        name: String,
-        display_name: String,
         current_user_master_key_id: Uuid,
     ) -> Result<User> {
         let now = jiff::Timestamp::now();
         let user = toasty::create!(UsersRecord {
             id,
             email,
-            name,
-            display_name,
             current_user_master_key_id,
             created_at: now.clone(),
             updated_at: now,
@@ -62,10 +58,9 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
         &mut self,
         id: Uuid,
         email: Option<String>,
-        display_name: Option<String>,
         current_user_master_key_id: Option<Uuid>,
     ) -> Result<User> {
-        if email.is_none() && display_name.is_none() && current_user_master_key_id.is_none() {
+        if email.is_none() && current_user_master_key_id.is_none() {
             return Err(UsecaseError::Db(DbError::NotModified));
         }
 
@@ -76,9 +71,6 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
         let mut update = user.update();
         if let Some(email) = email {
             update.set_email(email);
-        }
-        if let Some(display_name) = display_name {
-            update.set_display_name(display_name);
         }
         if let Some(current_user_master_key_id) = current_user_master_key_id {
             update.set_current_user_master_key_id(current_user_master_key_id);
@@ -98,7 +90,6 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
     ) -> Result<bool> {
         let query = match user_info {
             UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
-            UserIdentifierOption::UserName(username) => UsersRecord::filter_by_name(username),
         };
 
         let count = query
@@ -116,7 +107,6 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
     ) -> Result<UserAuthData> {
         let query = match user_info {
             UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
-            UserIdentifierOption::UserName(username) => UsersRecord::filter_by_name(username),
         };
 
         let user = query
@@ -141,8 +131,6 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
         let user_auth_data = UserAuthData {
             id: user.id,
             email: user.email,
-            name: user.name,
-            display_name: user.display_name,
             passkeys,
         };
 
