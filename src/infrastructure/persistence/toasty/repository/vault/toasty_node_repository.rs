@@ -338,14 +338,23 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             ));
         }
 
-        // 保管庫とノードのロックを取得
-        self.lock_vault_record(node_record.vault_id).await?;
-        self.lock_node_record(node_id).await?;
-
-        // 保管庫の鍵チェック
+        // 保管庫取得
         let vault_record = VaultsRecord::get_by_id(self.executor, node_record.vault_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // ユーザの保管庫をすべてロック
+        let user_record = UsersRecord::filter_by_id(vault_record.owner_user_id)
+            .include(UsersRecord::fields().vaults())
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        for vault_record in user_record.vaults.get() {
+            self.lock_vault_record(vault_record.id).await?;
+        }
+        self.lock_node_record(node_id).await?;
+
+        // 保管庫の鍵チェック
         if vault_record.current_vault_key_id != vault_key_id {
             return Err(UsecaseError::Validation(
                 ValidationError::VaultKeyIdUnmatched,
