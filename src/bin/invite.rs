@@ -98,5 +98,5 @@ async fn main() {
         .await
         .expect("failed to start signup");
 
-    println!("signup url is sent to {email}");
+    println!("mail is sent to {email}");
 }
