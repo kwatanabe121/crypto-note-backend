@@ -111,7 +111,7 @@ where
                 token.clone(),
                 SIGNUP_INITIAL_STATUS,
                 email.clone().into_bytes(),
-                TimeDelta::minutes(15),
+                TimeDelta::weeks(1),
             )
             .await?;
 

@@ -55,7 +55,7 @@ impl MailServiceInterface for ResendMailService {
         let token_str = base64encode(token.clone());
         let signup_url = format!("{}/auth/signup/form?token={}", self.base_url, token_str);
         let html = format!(
-            "<p>minoboxに招待されました。</p><p>minoboxにサインアップするには以下のリンクからパスキーを作成してください。</p><p>リンクの有効期限は15分です。</p><a href=\"{}\">{}</a>",
+            "<p>minoboxに招待されました。</p><p>minoboxにサインアップするには以下のリンクからパスキーを作成してください。</p><p>リンクの有効期限は1週間です。</p><a href=\"{}\">{}</a>",
             signup_url, signup_url
         );
 
