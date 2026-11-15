@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use aws_sdk_s3::primitives::ByteStream;
-use toasty::{Executor, Transaction};
+use rust_decimal::Decimal;
+use toasty::{Executor, Transaction, stmt::Value};
 use uuid::Uuid;
 
 use crate::{
@@ -8,7 +9,7 @@ use crate::{
         s3_client_service::S3ClientServiceInterface,
         s3_constants::CONTENT_PAYLOAD_BUCKET,
         toasty::model::{
-            authentication::jiff_to_chrono,
+            authentication::{jiff_to_chrono, users::UsersRecord},
             vault::{
                 content_payloads::ContentPayloadsRecord, contents::ContentsRecord,
                 metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
@@ -20,7 +21,7 @@ use crate::{
         },
     },
     usecase::{
-        error::{DbError, Result, UsecaseError, ValidationError},
+        error::{ApplicationError, DbError, Result, UsecaseError, ValidationError},
         port::persistence::{
             dto::ByteArray,
             vault::{
@@ -65,7 +66,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         let node_revision_records =
             NodeRevisionsRecord::filter(NodeRevisionsRecord::fields().node_id().eq(node_id))
                 .include(NodeRevisionsRecord::fields().metadata().payloads())
-                .include(NodeRevisionsRecord::fields().content().paylods())
+                .include(NodeRevisionsRecord::fields().content().payloads())
                 .order_by(NodeRevisionsRecord::fields().serial_number().asc())
                 .exec(self.executor)
                 .await
@@ -94,7 +95,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
                     .as_ref()
                     .map(|content| {
                         content
-                            .paylods
+                            .payloads
                             .get()
                             .iter()
                             .map(|payload| ContentPayload {
@@ -348,6 +349,70 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             ));
         }
 
+        // データサイズ計算
+        let total_metadata_size_query = toasty::sql::query(
+            r#"
+SELECT COALESCE(SUM("metadata_payloads"."payload_size"), 0) FROM "metadata_payloads"
+LEFT JOIN "metadata" ON "metadata_payloads"."metadata_id" = "metadata"."id"
+LEFT JOIN "nodes" ON "metadata"."node_id" = "nodes"."id"
+LEFT JOIN "vaults" ON "nodes"."vault_id" = "vaults"."id"
+WHERE "vaults"."owner_user_id" = $1;
+        "#,
+        )
+        .bind(vault_record.owner_user_id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Value::Record(row) = &total_metadata_size_query[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+        let Value::Decimal(total_metadata_size) = row[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+
+        let total_content_size_query = toasty::sql::query(
+            r#"
+SELECT COALESCE(SUM("content_payloads"."payload_size"), 0) FROM "content_payloads"
+LEFT JOIN "contents" ON "content_payloads"."content_id" = "contents"."id"
+LEFT JOIN "nodes" ON "contents"."node_id" = "nodes"."id"
+LEFT JOIN "vaults" ON "nodes"."vault_id" = "vaults"."id"
+WHERE "vaults"."owner_user_id" = $1;
+        "#,
+        )
+        .bind(vault_record.owner_user_id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Value::Record(row) = &total_content_size_query[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+        let Value::Decimal(total_content_size) = row[0] else {
+            return Err(UsecaseError::InternalServerError);
+        };
+
+        let current_total_size = total_metadata_size + total_content_size;
+
+        let new_metadata_size = match &metadata {
+            Some(metadata) => Decimal::from(metadata.len()),
+            None => Decimal::ZERO,
+        };
+        let new_content_size = match &content {
+            Some((_, content)) => Decimal::from(content.len()),
+            None => Decimal::ZERO,
+        };
+
+        let owner = UsersRecord::get_by_id(self.executor, vault_record.owner_user_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if Decimal::from(owner.data_limit)
+            < current_total_size + new_metadata_size + new_content_size
+        {
+            return Err(UsecaseError::Application(
+                ApplicationError::StorageQuotaExeeded,
+            ));
+        }
+
         // ノードの情報を取得
         let latest_revision = LatestNodeRevisionsRecord::filter_by_node_id(node_id)
             .first()
@@ -413,7 +478,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             NodeRevisionsRecord::filter_by_node_id_and_serial_number(node_id, serial_number)
                 .include(NodeRevisionsRecord::fields().metadata().payloads())
                 .include(NodeRevisionsRecord::fields().metadata().revisions())
-                .include(NodeRevisionsRecord::fields().content().paylods())
+                .include(NodeRevisionsRecord::fields().content().payloads())
                 .include(NodeRevisionsRecord::fields().content().revisions())
                 .get(self.executor)
                 .await
@@ -433,7 +498,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         if let Some(content_record) = revision_record.content.get().clone() {
             // content_recordを参照しているリビジョンがほかに存在しない場合のみS3のデータを削除
             if content_record.revisions.get().len() == 1 {
-                for content_payload_record in content_record.paylods.get().to_vec() {
+                for content_payload_record in content_record.payloads.get().to_vec() {
                     let _ = toasty::create!(S3DeletionTasksRecord {
                         bucket: CONTENT_PAYLOAD_BUCKET,
                         object_key: content_payload_record.id.to_string()
@@ -518,6 +583,8 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         vault_key_id: Uuid,
         payload: ByteArray,
     ) -> Result<Uuid> {
+        let payload_size =
+            u64::try_from(payload.len()).map_err(|_| UsecaseError::InternalServerError)?;
         let metadata_record = toasty::create!(MetadataRecord { node_id })
             .exec(self.executor)
             .await
@@ -525,7 +592,8 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         let _metadata_payload_record = toasty::create!(MetadataPayloadsRecord {
             metadata_id: metadata_record.id,
             vault_key_id,
-            payload
+            payload_size,
+            payload,
         })
         .exec(self.executor)
         .await
@@ -541,6 +609,9 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         content_payload_id: Uuid,
         payload: ByteArray,
     ) -> Result<Uuid> {
+        let payload_size =
+            u64::try_from(payload.len()).map_err(|_| UsecaseError::InternalServerError)?;
+
         // s3へのアップロード
         let key = content_payload_id.to_string();
         let upload_task = self
@@ -564,6 +635,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
             id: content_payload_id,
             content_id: content_record.id,
             vault_key_id,
+            payload_size,
         })
         .exec(self.executor)
         .await

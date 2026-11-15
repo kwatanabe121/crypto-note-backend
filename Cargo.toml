@@ -19,10 +19,11 @@ jiff = "0.2"
 mockall = "0.15"
 rand = "0.10"
 resend-rs = "0.32"
+rust_decimal = "1.43.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"
-toasty = { version = "0.9", features = ["jiff", "postgresql"] }
+toasty = { version = "0.9", features = ["jiff", "postgresql", "rust_decimal"] }
 toasty-cli = "0.9"
 tokio = { version = "1.52", features = ["rt-multi-thread"] }
 tower-http = { version = "0.6", features = ["trace"] }

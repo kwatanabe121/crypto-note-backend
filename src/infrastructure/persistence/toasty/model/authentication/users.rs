@@ -31,6 +31,9 @@ pub struct UsersRecord {
     #[index]
     pub current_user_master_key_id: Uuid,
 
+    #[default(10485760)] // 10MB
+    pub data_limit: u64,
+
     #[auto]
     created_at: jiff::Timestamp,
 

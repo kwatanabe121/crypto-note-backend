@@ -23,7 +23,7 @@ use crate::{
         },
     },
     usecase::{
-        error::{DbError, UsecaseError, ValidationError},
+        error::{ApplicationError, DbError, UsecaseError, ValidationError},
         port::persistence::vault::{
             dto::node_dto::{DirectoryTarget, NodeKind},
             node_repository::{NodeRepository, TransactionalNodeRepository},
@@ -746,6 +746,72 @@ fn create_new_file_and_update_file() {
         assert_eq!(new_metadata_id, metadata_id);
         let new_content_id = new_revision.get::<&str, Uuid>("content_id");
         assert!(new_content_id != content_id);
+    });
+}
+
+#[test]
+fn add_new_revision_storage_limit() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        // ファイルの新規作成
+        let mut s3_client = MockS3ClientServiceInterface::new();
+        s3_client
+            .expect_put()
+            .once()
+            .returning(|bucket, key, payload| {
+                assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+                assert!(key.parse::<Uuid>().is_ok());
+                assert_eq!(
+                    payload.bytes().unwrap(),
+                    b"01234567890123456789012345678901234567890123456789".to_vec()
+                );
+                Ok(())
+            });
+
+        let content_payload_id = ToastyNodeRepository::new(
+            test_db.toasty_db().await,
+            MockS3ClientServiceInterface::new(),
+        )
+        .issue_content_payload_id()
+        .await
+        .unwrap();
+        {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyNodeRepository::new(&mut tx, s3_client);
+
+            let _ = repository
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::File,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"0123456789012345678901234567890123456789".to_vec(),
+                    Some((
+                        content_payload_id,
+                        b"01234567890123456789012345678901234567890123456789".to_vec(),
+                    )),
+                )
+                .await
+                .unwrap();
+
+            let is_storage_limit_error = repository
+                .create_node(
+                    TEST_VAULT_ID,
+                    NodeKind::Directory,
+                    None,
+                    TEST_VAULT_KEY_ID,
+                    b"01234567890".to_vec(), // 101byte目
+                    None,
+                )
+                .await
+                .is_err_and(|err| {
+                    err == UsecaseError::Application(ApplicationError::StorageQuotaExeeded)
+                });
+            assert!(is_storage_limit_error);
+        }
     });
 }
 
