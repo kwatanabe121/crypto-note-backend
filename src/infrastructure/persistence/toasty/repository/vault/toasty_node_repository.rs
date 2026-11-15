@@ -445,18 +445,13 @@ WHERE "s3_upload_tasks"."owner_user_id" = $1;
             Some(metadata) => Decimal::from(metadata.len()),
             None => Decimal::ZERO,
         };
-        let new_content_size = match &content {
-            Some((_, content)) => Decimal::from(content.len()),
-            None => Decimal::ZERO,
-        };
 
         let owner = UsersRecord::get_by_id(self.executor, vault_record.owner_user_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        if Decimal::from(owner.data_limit)
-            < current_total_size + new_metadata_size + new_content_size
-        {
+        // contentのサイズはs3_upload_tasksのサイズ計算に含まれるためスキップ
+        if Decimal::from(owner.data_limit) < current_total_size + new_metadata_size {
             return Err(UsecaseError::Application(
                 ApplicationError::StorageQuotaExeeded,
             ));
