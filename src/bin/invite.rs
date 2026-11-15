@@ -1,0 +1,101 @@
+use std::{env, sync::Arc};
+
+use aws_config::BehaviorVersion;
+use crypto_note::{
+    infrastructure::{
+        mail::resend::resend_mail_service::ResendMailService,
+        persistence::{
+            s3_client_service::S3ClientService,
+            toasty::{
+                toasty_repository::ToastyRepository,
+                toasty_transaction_runner::ToastyTransactionRunner,
+            },
+        },
+    },
+    usecase::{
+        port::service::authentication_service::AuthenticationServiceInterface,
+        service::authentication_service::AuthenticationService,
+    },
+};
+#[cfg(debug_assertions)]
+use dotenvy::dotenv;
+use resend_rs::Resend;
+use webauthn_rs::prelude::Url;
+
+#[tokio::main]
+async fn main() {
+    #[cfg(debug_assertions)]
+    dotenv().ok();
+
+    let mut args = env::args();
+
+    let Some(email) = &args.nth(1) else {
+        return;
+    };
+
+    // s3 client
+    let builder = aws_config::defaults(BehaviorVersion::latest());
+
+    #[cfg(debug_assertions)]
+    let builder = builder
+        .endpoint_url("http://localstack:4566")
+        .profile_name("localstack");
+
+    let config = builder.load().await;
+    let s3_builder = aws_sdk_s3::config::Builder::from(&config);
+
+    #[cfg(debug_assertions)]
+    let s3_builder = s3_builder.force_path_style(true);
+
+    let s3_config = s3_builder.build();
+    let client = aws_sdk_s3::Client::from_conf(s3_config);
+    let s3_client = S3ClientService::new(client);
+
+    // DB connection
+    let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
+    let db = toasty::Db::builder()
+        .models(crypto_note::models())
+        .connect(&url)
+        .await
+        .expect("failed to establish connection to db");
+
+    // repositories
+    let repository = ToastyRepository::new(db.clone(), s3_client.clone());
+
+    // transaction runner
+    let transaction_runner = ToastyTransactionRunner::new(db.clone(), s3_client.clone());
+
+    // mail
+    let base_url = env::var("URL").expect("URL not set");
+    let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
+    let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
+    let resend = Resend::new(&resend_api_key);
+    let mail_service = ResendMailService::new(base_url, mail_address, resend)
+        .expect("failed to initialize resend mail service");
+
+    // webauthn
+    let rp_id = env::var("RP_ID").expect("RP_ID not set");
+    let url = env::var("URL").expect("URL not set");
+    let url = Url::parse(&url).expect("failed to parse URL");
+    let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
+        .expect("failed to build webauthn_rs::WebauthnBuilder")
+        .build()
+        .expect("failed to build webauthn_rs::Webauthn");
+    let webauthn = Arc::new(webauthn);
+
+    // services
+    let mut auth_service = AuthenticationService::new(
+        repository.clone(),
+        mail_service.clone(),
+        transaction_runner.clone(),
+        webauthn.clone(),
+    );
+
+    // invitation
+    auth_service
+        .start_signup(email.clone())
+        .await
+        .expect("failed to start signup");
+
+    println!("signup url is sent to {email}");
+}
