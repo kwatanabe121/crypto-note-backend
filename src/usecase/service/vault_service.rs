@@ -241,6 +241,27 @@ where
             })
             .await
     }
+
+    async fn delete_node(&mut self, node_id: Uuid) -> Result<()> {
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move { repository.trn_node().delete_node(node_id).await })
+            })
+            .await
+    }
+
+    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move {
+                    repository
+                        .trn_node()
+                        .delete_revision(node_id, serial_number)
+                        .await
+                })
+            })
+            .await
+    }
 }
 
 #[cfg(test)]

@@ -1212,3 +1212,115 @@ fn get_node_revisions_fail() {
         assert!(is_internal_server_error);
     });
 }
+
+#[test]
+fn delete_node() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let node_id = Uuid::now_v7();
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_node()
+            .once()
+            .returning(move |id| {
+                assert_eq!(id, node_id);
+                Ok(())
+            });
+
+        // テスト実行
+        vault_service.delete_node(node_id).await.unwrap();
+    });
+}
+
+#[test]
+fn delete_node_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let node_id = Uuid::now_v7();
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_node()
+            .once()
+            .returning(move |_| Err(UsecaseError::InternalServerError));
+
+        // テスト実行
+        let is_internal_server_error = vault_service
+            .delete_node(node_id)
+            .await
+            .is_err_and(|err| err == UsecaseError::InternalServerError);
+        assert!(is_internal_server_error);
+    });
+}
+
+#[test]
+fn delete_revision() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let node_id = Uuid::now_v7();
+        let serial_number = 13;
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_revision()
+            .once()
+            .returning(move |id, num| {
+                assert_eq!(id, node_id);
+                assert_eq!(num, serial_number);
+                Ok(())
+            });
+
+        // テスト実行
+        vault_service
+            .delete_revision(node_id, serial_number)
+            .await
+            .unwrap();
+    });
+}
+
+#[test]
+fn delete_revision_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let node_id = Uuid::now_v7();
+        let serial_number = 13;
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_revision()
+            .once()
+            .returning(move |_, _| Err(UsecaseError::InternalServerError));
+
+        // テスト実行
+        let is_internal_server_error = vault_service
+            .delete_revision(node_id, serial_number)
+            .await
+            .is_err_and(|err| err == UsecaseError::InternalServerError);
+        assert!(is_internal_server_error);
+    });
+}

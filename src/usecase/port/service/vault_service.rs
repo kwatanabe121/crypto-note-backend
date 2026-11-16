@@ -66,4 +66,8 @@ pub trait VaultServiceInterface {
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
     ) -> Result<LatestNodeRevision>;
+
+    async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
+
+    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()>;
 }
