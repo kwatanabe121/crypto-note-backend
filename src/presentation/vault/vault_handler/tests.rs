@@ -2137,7 +2137,7 @@ fn delete_node() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "node_id": node_id
+                    "nodeId": node_id
                 })
                 .to_string(),
             ))
@@ -2173,7 +2173,7 @@ fn delete_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "node_id": node_id
+                    "nodeId": node_id
                 })
                 .to_string(),
             ))
@@ -2221,8 +2221,8 @@ fn delete_revision() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "node_id": node_id,
-                    "serial_number": serial_number
+                    "nodeId": node_id,
+                    "serialNumber": serial_number
                 })
                 .to_string(),
             ))
@@ -2259,8 +2259,8 @@ fn delete_revision_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "node_id": node_id,
-                    "serial_number": serial_number
+                    "nodeId": node_id,
+                    "serialNumber": serial_number
                 })
                 .to_string(),
             ))
@@ -2306,7 +2306,7 @@ fn delete_vault() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vault_id": vault_id
+                    "vaultId": vault_id
                 })
                 .to_string(),
             ))
@@ -2342,7 +2342,7 @@ fn delete_vault_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vault_id": vault_id
+                    "vaultId": vault_id
                 })
                 .to_string(),
             ))
