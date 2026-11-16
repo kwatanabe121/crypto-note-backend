@@ -268,7 +268,10 @@ fn check_nodes_constraints() {
                 None,
             )
             .await
-            .is_err_and(|err| err == UsecaseError::Db(DbError::RecordNotFound));
+            .is_err_and(|err| {
+                eprintln!("{err:?}");
+                err == UsecaseError::Db(DbError::RecordNotFound)
+            });
         assert!(is_query_failed);
 
         // parent_id fk

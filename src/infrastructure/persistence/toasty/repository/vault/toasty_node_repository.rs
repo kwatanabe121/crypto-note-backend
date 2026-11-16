@@ -222,6 +222,18 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
         metadata: ByteArray,
         content: Option<(Uuid, ByteArray)>,
     ) -> Result<Node> {
+        let vault_record = VaultsRecord::filter_by_id(vault_id)
+            .first()
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Some(vault_record) = vault_record else {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        };
+
+        // ユーザ行をロック
+        self.lock_user_record(vault_record.owner_user_id).await?;
+
         // 保管庫をロックする
         self.lock_vault_record(vault_id).await?;
 
@@ -327,9 +339,14 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             return Err(UsecaseError::Validation(ValidationError::NothingToUpdate));
         }
 
-        let node_record = NodesRecord::get_by_id(self.executor, node_id)
+        let node_record = NodesRecord::filter_by_id(node_id)
+            .first()
+            .exec(self.executor)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let Some(node_record) = node_record else {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        };
 
         // ディレクトリにはコンテンツ登録しない
         if node_record.kind == NodeKind::Directory.to_string() && content.is_some() {
@@ -343,7 +360,10 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> TransactionalNodeRepository
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        // ユーザの保管庫をすべてロック
+        // ユーザ行をロック
+        self.lock_user_record(vault_record.owner_user_id).await?;
+
+        // ユーザの保管庫とノード行をすべてロック
         let user_record = UsersRecord::filter_by_id(vault_record.owner_user_id)
             .include(UsersRecord::fields().vaults())
             .get(self.executor)
@@ -692,6 +712,20 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(content_record.id)
+    }
+
+    async fn lock_user_record(&mut self, user_id: Uuid) -> Result<()> {
+        let rows = toasty::sql::query("SELECT id FROM \"users\" WHERE id = $1 FOR UPDATE")
+            .bind(user_id)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if rows.len() == 0 {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        }
+
+        Ok(())
     }
 
     async fn lock_node_record(&mut self, node_id: Uuid) -> Result<()> {
