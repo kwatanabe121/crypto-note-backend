@@ -45,13 +45,19 @@ fn create_vault() {
             .expect_create_vault_key()
             .once()
             .returning(
-                move |vault_id, vault_name, _, _, wrapper_user_master_key_id, key_wrap| {
+                move |vault_id,
+                      vault_name,
+                      sign_key_seed_wrap,
+                      _,
+                      wrapper_user_master_key_id,
+                      key_wrap| {
                     vault_id_to_vault_key_rep.lock().unwrap().0 = Some(vault_id);
                     Ok((
                         VaultKey {
                             id: vault_key_id,
                             vault_id,
                             vault_name,
+                            sign_key_seed_wrap,
                             created_at: Utc::now(),
                         },
                         VaultKeyWrap {
@@ -156,13 +162,19 @@ fn create_vault_failed_to_create_vault() {
             .expect_create_vault_key()
             .once()
             .returning(
-                move |vault_id, vault_name, _, _, wrapper_user_master_key_id, key_wrap| {
+                move |vault_id,
+                      vault_name,
+                      sign_key_seed_wrap,
+                      _,
+                      wrapper_user_master_key_id,
+                      key_wrap| {
                     let vault_key_id = Uuid::now_v7();
                     Ok((
                         VaultKey {
                             id: vault_key_id,
                             vault_id,
                             vault_name,
+                            sign_key_seed_wrap,
                             created_at: Utc::now(),
                         },
                         VaultKeyWrap {

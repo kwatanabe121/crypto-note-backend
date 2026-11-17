@@ -6,6 +6,7 @@ pub struct VaultKey {
     pub id: Uuid,
     pub vault_id: Uuid,
     pub vault_name: ByteArray,
+    pub sign_key_seed_wrap: ByteArray,
     pub created_at: AppDateTime,
 }
 
