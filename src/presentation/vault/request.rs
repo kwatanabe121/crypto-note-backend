@@ -135,3 +135,24 @@ pub struct GetNodePayloadRequest {
     pub serial_number: u64,
     pub vault_key_id: Uuid,
 }
+
+#[derive(Deserialize)]
+pub struct DeleteNodeRequestParameter {
+    #[serde(rename = "nodeId")]
+    pub node_id: Uuid,
+}
+
+#[derive(Deserialize)]
+pub struct DeleteRevisionRequestParameter {
+    #[serde(rename = "nodeId")]
+    pub node_id: Uuid,
+
+    #[serde(rename = "serialNumber")]
+    pub serial_number: u64,
+}
+
+#[derive(Deserialize)]
+pub struct DeleteVaultRequestParameter {
+    #[serde(rename = "vaultId")]
+    pub vault_id: Uuid,
+}

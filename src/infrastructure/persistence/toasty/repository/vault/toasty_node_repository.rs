@@ -538,6 +538,32 @@ WHERE "s3_upload_tasks"."owner_user_id" = $1;
         self.lock_vault_record(node_record.vault_id).await?;
         self.lock_node_record(node_id).await?;
 
+        // 最後のリビジョン単体で削除は不可
+        let node_record = NodesRecord::filter_by_id(node_id)
+            .include(NodesRecord::fields().revisions())
+            .get(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        if node_record.revisions.get().len() == 1 {
+            return Err(UsecaseError::Application(
+                ApplicationError::CannotDeleteLastRevision,
+            ));
+        }
+
+        self.force_delete_revision(node_id, serial_number).await
+    }
+}
+
+impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Transaction<'tx>, S> {
+    async fn force_delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+        let node_record = NodesRecord::get_by_id(self.executor, node_id)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        // 保管庫とノードのロックを取得
+        self.lock_vault_record(node_record.vault_id).await?;
+        self.lock_node_record(node_id).await?;
+
         let vault_record = VaultsRecord::get_by_id(self.executor, node_record.vault_id)
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
@@ -591,25 +617,9 @@ WHERE "s3_upload_tasks"."owner_user_id" = $1;
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
-        // リビジョンがもう存在しない場合はノードも削除
-        let node_record = NodesRecord::filter_by_id(node_id)
-            .include(NodesRecord::fields().revisions())
-            .get(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-        if node_record.revisions.get().len() == 0 {
-            node_record
-                .delete()
-                .exec(self.executor)
-                .await
-                .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
-        }
-
         Ok(())
     }
-}
 
-impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Transaction<'tx>, S> {
     // nodesレコード削除時にtoastyが勝手に子ノードのparent_idにNoneを入れて
     // 外部キー制約を守ろうとするので、明示的に子ノードも削除する必要がある
     async fn delete_node_record_rec(&mut self, node_record: NodesRecord) -> Result<()> {
@@ -632,7 +642,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
             .await
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
         for revision_record in revision_records {
-            self.delete_revision(revision_record.node_id, revision_record.serial_number)
+            self.force_delete_revision(revision_record.node_id, revision_record.serial_number)
                 .await
                 .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
         }

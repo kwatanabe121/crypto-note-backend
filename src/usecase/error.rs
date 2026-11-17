@@ -45,6 +45,7 @@ pub enum ValidationError {
 pub enum ApplicationError {
     InconsistentData,
     StorageQuotaExceeded,
+    CannotDeleteLastRevision,
 }
 
 #[derive(Debug, PartialEq)]
@@ -130,6 +131,9 @@ impl IntoResponse for UsecaseError {
                 }
                 ApplicationError::StorageQuotaExceeded => {
                     (StatusCode::BAD_REQUEST, "storage quota exceeded").into_response()
+                }
+                ApplicationError::CannotDeleteLastRevision => {
+                    (StatusCode::BAD_REQUEST, "cannot delete last revision").into_response()
                 }
             },
             UsecaseError::Verification(e) => match e {

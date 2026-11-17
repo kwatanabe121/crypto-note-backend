@@ -1450,41 +1450,15 @@ fn delete_revision() {
             let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
             let mut repository =
                 ToastyNodeRepository::new(&mut tx, MockS3ClientServiceInterface::new());
-            repository.delete_revision(node_id, 2).await.unwrap();
-            tx.commit().await.unwrap();
-        }
-        let node_record = test_db
-            .query_opt("SELECT * FROM \"nodes\" WHERE id = $1", &[&node_id])
-            .await
-            .unwrap();
-        assert!(node_record.is_none());
-        for i in 0i64..2 {
-            let revision_record = test_db
-                .query_opt(
-                    "SELECT * FROM \"node_revisions\" WHERE node_id = $1 AND serial_number = $2",
-                    &[&node_id, &i],
-                )
-                .await
-                .unwrap();
-            assert!(revision_record.is_none());
-
-            let content = test_db
-                .query_opt(
-                    "SELECT * FROM \"contents\" WHERE id = $1",
-                    &[&(content_ids[usize::try_from(i).unwrap()])],
-                )
-                .await
-                .unwrap();
-            assert!(content.is_none());
-
-            let metadata = test_db
-                .query_opt(
-                    "SELECT * FROM \"metadata\" WHERE id = $1",
-                    &[&(metadata_ids[usize::try_from(i).unwrap()])],
-                )
-                .await
-                .unwrap();
-            assert!(metadata.is_none());
+            let is_last_revision_error =
+                repository
+                    .delete_revision(node_id, 2)
+                    .await
+                    .is_err_and(|err| {
+                        err == UsecaseError::Application(ApplicationError::CannotDeleteLastRevision)
+                    });
+            assert!(is_last_revision_error);
+            tx.rollback().await.unwrap();
         }
     });
 }

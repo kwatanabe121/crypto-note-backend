@@ -145,6 +145,17 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .add_new_revision(node_id, vault_key_id, metadata, content)
             .await
     }
+
+    async fn delete_node(&mut self, node_id: Uuid) -> Result<()> {
+        self.lock().await.delete_node(node_id).await
+    }
+
+    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+        self.lock()
+            .await
+            .delete_revision(node_id, serial_number)
+            .await
+    }
 }
 
 #[test]
@@ -2087,5 +2098,256 @@ fn get_node_payload_service_error() {
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    });
+}
+
+#[test]
+fn delete_node() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let node_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(move |uid, nid| {
+                assert_eq!(uid, user_id);
+                assert_eq!(nid, node_id);
+                Ok(true)
+            });
+        vault_service
+            .expect_delete_node()
+            .once()
+            .returning(move |nid| {
+                assert_eq!(nid, node_id);
+                Ok(())
+            });
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/node")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "nodeId": node_id
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    });
+}
+
+#[test]
+fn delete_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let node_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(move |_, _| Ok(false));
+        vault_service.expect_delete_node().never();
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/node")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "nodeId": node_id
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn delete_revision() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let node_id = Uuid::now_v7();
+        let serial_number = 113;
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(move |uid, nid| {
+                assert_eq!(uid, user_id);
+                assert_eq!(nid, node_id);
+                Ok(true)
+            });
+        vault_service
+            .expect_delete_revision()
+            .once()
+            .returning(move |nid, num| {
+                assert_eq!(nid, node_id);
+                assert_eq!(num, serial_number);
+                Ok(())
+            });
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/node/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "nodeId": node_id,
+                    "serialNumber": serial_number
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    });
+}
+
+#[test]
+fn delete_revision_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let node_id = Uuid::now_v7();
+        let serial_number = 113;
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_node()
+            .once()
+            .returning(move |_, _| Ok(false));
+        vault_service.expect_delete_revision().never();
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/node/revisions")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "nodeId": node_id,
+                    "serialNumber": serial_number
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn delete_vault() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let vault_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(move |uid, vid| {
+                assert_eq!(uid, user_id);
+                assert_eq!(vid, vault_id);
+                Ok(true)
+            });
+        vault_service
+            .expect_delete_vault()
+            .once()
+            .returning(move |vid| {
+                assert_eq!(vid, vault_id);
+                Ok(())
+            });
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "vaultId": vault_id
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    });
+}
+
+#[test]
+fn delete_vault_forbidden() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let vault_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_is_authorized_to_vault()
+            .once()
+            .returning(move |_, _| Ok(false));
+        vault_service.expect_delete_vault().never();
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("DELETE")
+            .header(header::CONTENT_TYPE, "application/json")
+            .uri("/")
+            .extension(SessionInfo {
+                session_token: Vec::new(),
+                user_id,
+                passkey_id: Uuid::now_v7(),
+                passkey_cred_id: Vec::new(),
+            })
+            .body(Body::from(
+                serde_json::json!({
+                    "vaultId": vault_id
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     });
 }

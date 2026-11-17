@@ -2,11 +2,12 @@ use axum::{
     Extension, Json, Router,
     body::Bytes,
     extract::{Path, State},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 
 use crate::{
     presentation::vault::request::{
+        DeleteNodeRequestParameter, DeleteRevisionRequestParameter, DeleteVaultRequestParameter,
         GetDirectoryNodeContentRequest, GetNodePayloadRequest, GetNodeRequest,
         GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
         PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
@@ -42,6 +43,7 @@ where
             "/node/{node_id}/{serial_number}/payload/{vault_key_id}",
             get(get_node_payload::<V>),
         )
+        .route("/node/revisions", delete(delete_revision::<V>))
         .route("/node/revisions", post(add_new_revision::<V>))
         .route("/node/{node_id}/revisions", get(get_revisions::<V>))
         .route(
@@ -49,9 +51,11 @@ where
             get(get_directory_node_content::<V>),
         )
         .route("/node/{node_id}", get(get_node::<V>))
+        .route("/node", delete(delete_node::<V>))
         .route("/node", post(create_node::<V>))
         .route("/{vault_id}/children", get(get_vault_content::<V>))
         .route("/{vault_id}", get(get_vault::<V>))
+        .route("/", delete(delete_vault::<V>))
         .route("/", post(create_vault::<V>))
         .route("/", get(get_vault_list::<V>))
         .with_state(VaultHandlerState { vault_service })
@@ -310,6 +314,60 @@ async fn get_node_payload<V: VaultServiceInterface>(
         .vault_service
         .get_content_payload(req.node_id, req.serial_number, req.vault_key_id)
         .await
+}
+
+async fn delete_node<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
+    State(mut state): State<VaultHandlerState<V>>,
+    Json(req): Json<DeleteNodeRequestParameter>,
+) -> Result<(), UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
+    state.vault_service.delete_node(req.node_id).await
+}
+
+async fn delete_revision<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
+    State(mut state): State<VaultHandlerState<V>>,
+    Json(req): Json<DeleteRevisionRequestParameter>,
+) -> Result<(), UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_node(session_info.user_id, req.node_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
+    state
+        .vault_service
+        .delete_revision(req.node_id, req.serial_number)
+        .await
+}
+
+async fn delete_vault<V: VaultServiceInterface>(
+    session_info: Extension<SessionInfo>,
+    State(mut state): State<VaultHandlerState<V>>,
+    Json(req): Json<DeleteVaultRequestParameter>,
+) -> Result<(), UsecaseError> {
+    // 権限チェック
+    let is_authorized = state
+        .vault_service
+        .is_authorized_to_vault(session_info.user_id, req.vault_id)
+        .await?;
+    if !is_authorized {
+        return Err(UsecaseError::Forbidden);
+    }
+
+    state.vault_service.delete_vault(req.vault_id).await
 }
 
 #[cfg(test)]
