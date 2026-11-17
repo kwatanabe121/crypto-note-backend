@@ -19,6 +19,10 @@ pub struct VaultKeysRecord {
 
     pub vault_name: Vec<u8>,
 
+    pub sign_key_seed_wrap: Vec<u8>,
+
+    pub sign_public_key: Vec<u8>,
+
     #[auto]
     pub created_at: jiff::Timestamp,
 

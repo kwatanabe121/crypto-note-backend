@@ -80,12 +80,18 @@ async fn create_vault<V: VaultServiceInterface>(
 ) -> Result<Json<Vault>, UsecaseError> {
     let PostCreateVaultRequest {
         vault_name_base64,
+        sign_key_seed_wrap_base64,
+        sign_public_key_base64,
         vault_key_wrap_base64,
         wrapper_user_master_key_id,
     } = req;
 
     // base64デコード
     let vault_name = base64decode(vault_name_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign_key_seed_wrap = base64decode(sign_key_seed_wrap_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign_public_key = base64decode(sign_public_key_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
     let vault_key_wrap = base64decode(vault_key_wrap_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
@@ -94,6 +100,8 @@ async fn create_vault<V: VaultServiceInterface>(
         .vault_service
         .create_vault(
             vault_name,
+            sign_key_seed_wrap,
+            sign_public_key,
             vault_key_wrap,
             session_info.user_id,
             wrapper_user_master_key_id,

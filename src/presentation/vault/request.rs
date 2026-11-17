@@ -14,6 +14,12 @@ pub struct PostCreateVaultRequest {
     #[serde(rename = "vaultNameBase64")]
     pub vault_name_base64: String,
 
+    #[serde(rename = "signKeySeedWrapBase64")]
+    pub sign_key_seed_wrap_base64: String,
+
+    #[serde(rename = "signPublicKeyBase64")]
+    pub sign_public_key_base64: String,
+
     #[serde(rename = "vaultKeyWrapBase64")]
     pub vault_key_wrap_base64: String,
 

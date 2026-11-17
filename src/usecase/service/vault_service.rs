@@ -80,6 +80,8 @@ where
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -96,6 +98,8 @@ where
                         .create_vault_key(
                             vault_id,
                             vault_name,
+                            sign_key_seed_wrap,
+                            sign_public_key,
                             wrapper_user_master_key_id,
                             vault_key_wrap,
                         )

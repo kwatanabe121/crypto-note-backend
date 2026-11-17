@@ -52,6 +52,7 @@ pub enum ApplicationError {
 pub enum VerificationError {
     ChallengeVerificationFailed,
     PasskeyNotFound,
+    FailedToVerifySignature,
 }
 
 #[derive(Debug, PartialEq)]
@@ -142,6 +143,9 @@ impl IntoResponse for UsecaseError {
                 }
                 VerificationError::PasskeyNotFound => {
                     (StatusCode::UNAUTHORIZED, "passkey not found").into_response()
+                }
+                VerificationError::FailedToVerifySignature => {
+                    (StatusCode::BAD_REQUEST, "failed to verify signature").into_response()
                 }
             },
             UsecaseError::Session(e) => match e {

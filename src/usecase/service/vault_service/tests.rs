@@ -45,7 +45,7 @@ fn create_vault() {
             .expect_create_vault_key()
             .once()
             .returning(
-                move |vault_id, vault_name, wrapper_user_master_key_id, key_wrap| {
+                move |vault_id, vault_name, _, _, wrapper_user_master_key_id, key_wrap| {
                     vault_id_to_vault_key_rep.lock().unwrap().0 = Some(vault_id);
                     Ok((
                         VaultKey {
@@ -87,6 +87,8 @@ fn create_vault() {
         let vault = vault_service
             .create_vault(
                 b"vault_name".to_vec(),
+                b"sign_key_seed_wrap".to_vec(),
+                b"sign_public_key".to_vec(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),
@@ -114,7 +116,7 @@ fn create_vault_failed_to_create_vault_key() {
             .trn_vault_key
             .expect_create_vault_key()
             .once()
-            .returning(|_, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
+            .returning(|_, _, _, _, _, _| Err(UsecaseError::Db(DbError::QueryFailed)));
 
         vault_service
             .transaction
@@ -127,6 +129,8 @@ fn create_vault_failed_to_create_vault_key() {
         let is_query_failed = vault_service
             .create_vault(
                 b"vault_name".to_vec(),
+                b"sign_key_seed_wrap".to_vec(),
+                b"sign_public_key".to_vec(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),
@@ -152,7 +156,7 @@ fn create_vault_failed_to_create_vault() {
             .expect_create_vault_key()
             .once()
             .returning(
-                move |vault_id, vault_name, wrapper_user_master_key_id, key_wrap| {
+                move |vault_id, vault_name, _, _, wrapper_user_master_key_id, key_wrap| {
                     let vault_key_id = Uuid::now_v7();
                     Ok((
                         VaultKey {
@@ -184,6 +188,8 @@ fn create_vault_failed_to_create_vault() {
         let is_query_failed = vault_service
             .create_vault(
                 b"vault_name".to_vec(),
+                b"sign_key_seed_wrap".to_vec(),
+                b"sign_public_key".to_vec(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),

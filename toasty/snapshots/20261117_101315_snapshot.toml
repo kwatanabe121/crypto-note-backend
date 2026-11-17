@@ -232,6 +232,18 @@ storage_ty = "Blob"
 
 [[schema.tables.columns]]
 id = { table = 3, index = 3 }
+name = "sign_key_seed_wrap"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
+id = { table = 3, index = 4 }
+name = "sign_public_key"
+ty = "Bytes"
+storage_ty = "Blob"
+
+[[schema.tables.columns]]
+id = { table = 3, index = 5 }
 name = "created_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }

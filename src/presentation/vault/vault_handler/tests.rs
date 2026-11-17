@@ -66,6 +66,8 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -74,6 +76,8 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
             .create_vault(
                 vault_name,
+                sign_key_seed_wrap,
+                sign_public_key,
                 vault_key_wrap,
                 user_id,
                 wrapper_user_master_key_id,
@@ -406,7 +410,7 @@ fn create_vault() {
         let vault_to_be_returned_clone = vault_to_be_returned.clone();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _| Ok(vault_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(vault_to_be_returned_clone.clone()));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -425,6 +429,8 @@ fn create_vault() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
         let request = Request::builder()
@@ -438,6 +444,8 @@ fn create_vault() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -478,6 +486,8 @@ fn create_vault_validation() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -493,6 +503,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -514,6 +526,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -535,6 +549,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -556,6 +572,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": "vault_name_base64_error",
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -577,6 +595,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": "vault_key_wrap_base64_error",
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -598,6 +618,8 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000-xx"
                 })
@@ -615,7 +637,7 @@ fn create_vault_service_error() {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -634,6 +656,8 @@ fn create_vault_service_error() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -648,6 +672,8 @@ fn create_vault_service_error() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "userId": &Uuid::now_v7(),
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
