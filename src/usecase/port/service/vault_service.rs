@@ -69,6 +69,8 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
         metadata: ByteArray,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<Node>;
 
     async fn add_new_revision(

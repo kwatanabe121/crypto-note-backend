@@ -31,7 +31,7 @@ use crate::{
             service::vault_service::{CHALLENGE_SIZE_IN_BYTE, VaultServiceInterface},
         },
     },
-    utility::rand::{generate_random_bytes, generate_uuid},
+    utility::rand::{generate_random_bytes, generate_uuid, hash},
 };
 
 #[derive(Clone)]
@@ -205,6 +205,8 @@ where
         vault_key_id: Uuid,
         metadata: ByteArray,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<Node> {
         let vault = self.repository.vault().get_vault(vault_id).await?;
         let content = match content {
@@ -225,6 +227,29 @@ where
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![
+                        challenge,
+                        vault_id.as_bytes().to_vec(),
+                        kind.to_string().as_bytes().to_vec(),
+                        match parent_id {
+                            Some(parent_id) => parent_id.as_bytes().to_vec(),
+                            None => Vec::new(),
+                        },
+                        hash(&metadata).to_vec(),
+                        match &content {
+                            Some((_, payload)) => hash(payload).to_vec(),
+                            None => Vec::new(),
+                        },
+                    ]
+                    .concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault_key_id, message, &sign)
+                        .await?;
+
+                    // ノード作成
                     repository
                         .trn_node()
                         .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)

@@ -754,23 +754,6 @@ fn create_file_node() {
 
         vault_service
             .repository
-            .node
-            .expect_get_node_with_latest_revision()
-            .returning(|_| {
-                Ok(LatestNodeRevision {
-                    node_id: Uuid::now_v7(),
-                    vault_id: Uuid::now_v7(),
-                    vault_key_id: Uuid::now_v7(),
-                    parent_id: Some(Uuid::now_v7()),
-                    kind: NodeKind::File,
-                    created_at: Utc::now(),
-                    updated_at: Some(Utc::now()),
-                    serial_number: 111,
-                    metadata_payload: Some(b"metadata".to_vec()),
-                })
-            });
-        vault_service
-            .repository
             .vault
             .expect_get_vault()
             .returning(|_| {
@@ -789,6 +772,22 @@ fn create_file_node() {
             .expect_issue_content_payload_id()
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
 
         let node_to_be_returned = Node {
             id: Uuid::now_v7(),
@@ -839,6 +838,8 @@ fn create_file_node() {
                 vault_key_id_to_be_passed,
                 metadata_to_be_passed,
                 Some(content_payload_to_be_passed),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .unwrap();
@@ -890,6 +891,22 @@ fn create_directory_node() {
             .expect_issue_content_payload_id()
             .never();
 
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let node_to_be_returned = Node {
             id: Uuid::now_v7(),
             vault_id: Uuid::now_v7(),
@@ -935,6 +952,8 @@ fn create_directory_node() {
                 vault_key_id_to_be_passed,
                 metadata_to_be_passed,
                 None,
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .unwrap();

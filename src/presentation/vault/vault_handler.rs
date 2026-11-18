@@ -223,6 +223,8 @@ async fn create_node<V: VaultServiceInterface>(
         vault_key_id,
         metadata_base64,
         content,
+        challenge_id,
+        sign_base64,
     } = PostCreateNodeRequest::try_from(body.as_ref())?;
 
     // メモリ節約のためドロップ
@@ -240,6 +242,11 @@ async fn create_node<V: VaultServiceInterface>(
     let metadata = base64decode(metadata_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     // 権限チェック
     let is_authorized = state
         .vault_service
@@ -251,7 +258,16 @@ async fn create_node<V: VaultServiceInterface>(
 
     let node = state
         .vault_service
-        .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
+        .create_node(
+            vault_id,
+            kind,
+            parent_id,
+            vault_key_id,
+            metadata,
+            content,
+            challenge_id,
+            sign,
+        )
         .await?;
 
     Ok(Json(node))
