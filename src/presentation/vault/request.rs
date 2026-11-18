@@ -167,4 +167,10 @@ pub struct DeleteRevisionRequestParameter {
 pub struct DeleteVaultRequestParameter {
     #[serde(rename = "vaultId")]
     pub vault_id: Uuid,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }

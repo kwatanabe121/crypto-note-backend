@@ -163,10 +163,25 @@ where
             .await
     }
 
-    async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()> {
+    async fn delete_vault(
+        &mut self,
+        vault_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
+                    let vault = repository.vault().get_vault(vault_id).await?;
+
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![challenge, vault_id.as_bytes().to_vec()].concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault.current_vault_key_id, message, &sign)
+                        .await?;
+
                     // 全ノード削除
                     repository
                         .trn_node()

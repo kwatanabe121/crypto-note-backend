@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::{
     usecase::{
-        error::{DbError, UsecaseError},
+        error::{DbError, UsecaseError, VerificationError},
         port::{
             persistence::vault::dto::{
                 node_dto::{
@@ -463,6 +463,38 @@ fn delete_vault() {
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
 
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let vault_id_to_node_repository = Arc::new(Mutex::new(None::<Uuid>));
         let vault_id_to_vault_repository = Arc::new(Mutex::new(None::<Uuid>));
 
@@ -492,7 +524,14 @@ fn delete_vault() {
                 Ok(())
             });
 
-        vault_service.delete_vault(Uuid::now_v7()).await.unwrap();
+        vault_service
+            .delete_vault(
+                Uuid::now_v7(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
+            .await
+            .unwrap();
         let vault_id_to_node_repository = vault_id_to_node_repository.lock().unwrap().unwrap();
         let vault_id_to_vault_repository = vault_id_to_vault_repository.lock().unwrap().unwrap();
         assert_eq!(vault_id_to_node_repository, vault_id_to_vault_repository);
@@ -500,12 +539,115 @@ fn delete_vault() {
 }
 
 #[test]
+fn delete_vault_failed_to_verify_sign() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| {
+                Err(UsecaseError::Verification(
+                    VerificationError::FailedToVerifySignature,
+                ))
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_all_node_in_vault()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
+            .trn_vault
+            .expect_delete_vault()
+            .never();
+
+        let is_failed_to_verify_error = vault_service
+            .delete_vault(
+                Uuid::now_v7(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
+            .await
+            .is_err_and(|err| {
+                err == UsecaseError::Verification(VerificationError::FailedToVerifySignature)
+            });
+        assert!(is_failed_to_verify_error);
+    });
+}
+#[test]
 fn delete_vault_failed_to_delete_nodes() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let repository = MockRepository::new();
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -523,7 +665,11 @@ fn delete_vault_failed_to_delete_nodes() {
             .never();
 
         let is_internal_server_error = vault_service
-            .delete_vault(Uuid::now_v7())
+            .delete_vault(
+                Uuid::now_v7(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
@@ -537,6 +683,38 @@ fn delete_vault_failed_to_delete_vault() {
         let transaction = TestTransactionRunner::new(repository);
         let repository = MockRepository::new();
         let mut vault_service = VaultService::new(repository, transaction);
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -555,7 +733,11 @@ fn delete_vault_failed_to_delete_vault() {
             .returning(|_| Err(UsecaseError::InternalServerError));
 
         let is_internal_server_error = vault_service
-            .delete_vault(Uuid::now_v7())
+            .delete_vault(
+                Uuid::now_v7(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);

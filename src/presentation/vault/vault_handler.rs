@@ -382,6 +382,12 @@ async fn delete_vault<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
     Json(req): Json<DeleteVaultRequestParameter>,
 ) -> Result<(), UsecaseError> {
+    // base64デコード
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     // 権限チェック
     let is_authorized = state
         .vault_service
@@ -391,7 +397,10 @@ async fn delete_vault<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
-    state.vault_service.delete_vault(req.vault_id).await
+    state
+        .vault_service
+        .delete_vault(req.vault_id, req.challenge_id, sign)
+        .await
 }
 
 async fn request_challenge<V: VaultServiceInterface>(

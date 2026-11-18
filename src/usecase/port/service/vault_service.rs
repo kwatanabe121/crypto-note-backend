@@ -54,7 +54,12 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
     ) -> Result<ByteArray>;
 
-    async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()>;
+    async fn delete_vault(
+        &mut self,
+        vault_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
 
     async fn create_node(
         &mut self,

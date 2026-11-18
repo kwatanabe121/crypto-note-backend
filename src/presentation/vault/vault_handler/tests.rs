@@ -123,8 +123,16 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
     }
 
-    async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()> {
-        self.lock().await.delete_vault(vault_id).await
+    async fn delete_vault(
+        &mut self,
+        vault_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
+        self.lock()
+            .await
+            .delete_vault(vault_id, challenge_id, sign)
+            .await
     }
 
     async fn create_node(
@@ -2376,12 +2384,15 @@ fn delete_vault() {
         vault_service
             .expect_delete_vault()
             .once()
-            .returning(move |vid| {
+            .returning(move |vid, _, _| {
                 assert_eq!(vid, vault_id);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123";
+        let sign_base64 = base64encode(sign.to_vec());
         let request = Request::builder()
             .method("DELETE")
             .header(header::CONTENT_TYPE, "application/json")
@@ -2394,7 +2405,9 @@ fn delete_vault() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vaultId": vault_id
+                    "vaultId": vault_id,
+                    "challengeId": challenge_id,
+                    "signBase64": sign_base64,
                 })
                 .to_string(),
             ))
@@ -2418,6 +2431,9 @@ fn delete_vault_forbidden() {
         vault_service.expect_delete_vault().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123";
+        let sign_base64 = base64encode(sign.to_vec());
         let request = Request::builder()
             .method("DELETE")
             .header(header::CONTENT_TYPE, "application/json")
@@ -2430,7 +2446,9 @@ fn delete_vault_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vaultId": vault_id
+                    "vaultId": vault_id,
+                    "challengeId": challenge_id,
+                    "signBase64": sign_base64,
                 })
                 .to_string(),
             ))
