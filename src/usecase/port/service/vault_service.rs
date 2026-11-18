@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -30,6 +31,8 @@ pub trait VaultServiceInterface {
         vault_name: ByteArray,
         sign_key_seed_wrap: ByteArray,
         sign_public_key: ByteArray,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,

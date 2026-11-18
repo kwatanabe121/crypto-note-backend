@@ -7,6 +7,7 @@ use axum::{
     middleware,
 };
 use chrono::Utc;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -68,6 +69,8 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
         vault_name: ByteArray,
         sign_key_seed_wrap: ByteArray,
         sign_public_key: ByteArray,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -78,6 +81,8 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
                 vault_name,
                 sign_key_seed_wrap,
                 sign_public_key,
+                challenge_id,
+                sign,
                 vault_key_wrap,
                 user_id,
                 wrapper_user_master_key_id,
@@ -414,7 +419,7 @@ fn create_vault() {
         let vault_to_be_returned_clone = vault_to_be_returned.clone();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _, _, _| Ok(vault_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _, _, _| Ok(vault_to_be_returned_clone.clone()));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -435,6 +440,9 @@ fn create_vault() {
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
         let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
         let request = Request::builder()
@@ -450,6 +458,8 @@ fn create_vault() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -492,6 +502,9 @@ fn create_vault_validation() {
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
         let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -509,6 +522,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -532,6 +547,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -555,6 +572,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -578,6 +597,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": "vault_name_base64_error",
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -601,6 +622,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": "vault_key_wrap_base64_error",
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -624,6 +647,8 @@ fn create_vault_validation() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000-xx"
                 })
@@ -632,6 +657,34 @@ fn create_vault_validation() {
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        // 署名のバイト長不正
+        let sign_base64 = base64encode(
+            b"012345678901234567890123456789012345678901234567890123456789012".to_vec(), // 63byte
+        );
+        let request = Request::builder()
+            .method("POST")
+            .uri("/")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
+            .body(Body::from(
+                serde_json::json!({
+                    "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     });
 }
 
@@ -641,7 +694,7 @@ fn create_vault_service_error() {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -662,6 +715,9 @@ fn create_vault_service_error() {
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
         let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
         let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -678,6 +734,8 @@ fn create_vault_service_error() {
                     "vaultNameBase64": vault_name_base64,
                     "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
                     "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "userId": &Uuid::now_v7(),
                     "wrapperUserMasterKeyId": &Uuid::now_v7()

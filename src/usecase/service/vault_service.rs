@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use uuid::Uuid;
 
 use crate::{
@@ -9,12 +10,13 @@ use crate::{
                 dto::ByteArray,
                 repository_interface::{
                     HasAllRepository, HasNonTransactionalRepository,
-                    HasTransactionalNodeRepository, HasTransactionalVaultKeyRepository,
-                    HasTransactionalVaultRepository, HasVaultRepository,
+                    HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
+                    HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
+                    HasVaultKeyRepository, HasVaultRepository,
                 },
                 transaction_runner::TransactionRunner,
                 vault::{
-                    challenge_repository::ChallengeRepository,
+                    challenge_repository::{ChallengeRepository, TransactionalChallengeRepository},
                     dto::{
                         node_dto::{
                             DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision,
@@ -22,7 +24,7 @@ use crate::{
                         vault_dto::Vault,
                     },
                     node_repository::{NodeRepository, TransactionalNodeRepository},
-                    vault_key_repository::TransactionalVaultKeyRepository,
+                    vault_key_repository::{TransactionalVaultKeyRepository, VaultKeyRepository},
                     vault_repository::{TransactionalVaultRepository, VaultRepository},
                 },
             },
@@ -83,6 +85,8 @@ where
         vault_name: ByteArray,
         sign_key_seed_wrap: ByteArray,
         sign_public_key: ByteArray,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -104,6 +108,14 @@ where
                             wrapper_user_master_key_id,
                             vault_key_wrap,
                         )
+                        .await?;
+
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![challenge, vault_key.vault_name].concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault_key.id, message, &sign)
                         .await?;
 
                     // 保管庫作成

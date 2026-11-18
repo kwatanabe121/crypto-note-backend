@@ -4,6 +4,7 @@ use axum::{
     extract::{Path, State},
     routing::{delete, get, post},
 };
+use ed25519_dalek::SIGNATURE_LENGTH;
 
 use crate::{
     presentation::vault::{
@@ -86,6 +87,8 @@ async fn create_vault<V: VaultServiceInterface>(
         vault_name_base64,
         sign_key_seed_wrap_base64,
         sign_public_key_base64,
+        challenge_id,
+        sign_base64,
         vault_key_wrap_base64,
         wrapper_user_master_key_id,
     } = req;
@@ -97,8 +100,15 @@ async fn create_vault<V: VaultServiceInterface>(
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
     let sign_public_key = base64decode(sign_public_key_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
     let vault_key_wrap = base64decode(vault_key_wrap_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+
+    // 署名のバイト長チェック
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
 
     let vault = state
         .vault_service
@@ -106,6 +116,8 @@ async fn create_vault<V: VaultServiceInterface>(
             vault_name,
             sign_key_seed_wrap,
             sign_public_key,
+            challenge_id,
+            sign,
             vault_key_wrap,
             session_info.user_id,
             wrapper_user_master_key_id,

@@ -71,6 +71,22 @@ fn create_vault() {
                 },
             );
 
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let vault_id_to_vault_rep = vault_id.clone();
         vault_service
             .transaction
@@ -95,6 +111,8 @@ fn create_vault() {
                 b"vault_name".to_vec(),
                 b"sign_key_seed_wrap".to_vec(),
                 b"sign_public_key".to_vec(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),
@@ -127,6 +145,20 @@ fn create_vault_failed_to_create_vault_key() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
             .vault
             .expect_create_vault()
             .never();
@@ -137,6 +169,8 @@ fn create_vault_failed_to_create_vault_key() {
                 b"vault_name".to_vec(),
                 b"sign_key_seed_wrap".to_vec(),
                 b"sign_public_key".to_vec(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),
@@ -191,6 +225,22 @@ fn create_vault_failed_to_create_vault() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .vault
             .expect_create_vault()
             .once()
@@ -202,6 +252,8 @@ fn create_vault_failed_to_create_vault() {
                 b"vault_name".to_vec(),
                 b"sign_key_seed_wrap".to_vec(),
                 b"sign_public_key".to_vec(),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
                 b"vault_key_wrap".to_vec(),
                 Uuid::now_v7(),
                 Uuid::now_v7(),
