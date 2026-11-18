@@ -160,6 +160,10 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .delete_revision(node_id, serial_number)
             .await
     }
+
+    async fn issue_challenge(&mut self) -> Result<(Uuid, ByteArray)> {
+        self.lock().await.issue_challenge().await
+    }
 }
 
 #[test]
@@ -2375,5 +2379,25 @@ fn delete_vault_forbidden() {
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn request_challenge() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_issue_challenge()
+            .once()
+            .returning(|| Ok((Uuid::now_v7(), Vec::new())));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/request_challenge")
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     });
 }

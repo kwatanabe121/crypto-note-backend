@@ -27,7 +27,7 @@ impl<'a, E: Executor> ToastyChallengeRepository<'a, E> {
 
 #[async_trait]
 impl<'a, E: Executor> ChallengeRepository for ToastyChallengeRepository<'a, E> {
-    async fn create(&mut self, challenge: ByteArray) -> Result<Uuid> {
+    async fn create(&mut self, challenge: &ByteArray) -> Result<Uuid> {
         let challenge_record = toasty::create!(ChallengesRecord { challenge })
             .exec(self.executor)
             .await

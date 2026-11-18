@@ -7,7 +7,7 @@ use crate::usecase::{error::Result, port::persistence::dto::ByteArray};
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait ChallengeRepository {
-    async fn create(&mut self, challenge: ByteArray) -> Result<Uuid>;
+    async fn create(&mut self, challenge: &ByteArray) -> Result<Uuid>;
 
     async fn get(&mut self, challenge_id: Uuid) -> Result<ByteArray>;
 
@@ -16,7 +16,7 @@ pub trait ChallengeRepository {
 
 #[async_trait]
 impl<T: ChallengeRepository + Send> ChallengeRepository for &mut T {
-    async fn create(&mut self, challenge: ByteArray) -> Result<Uuid> {
+    async fn create(&mut self, challenge: &ByteArray) -> Result<Uuid> {
         T::create(&mut **self, challenge).await
     }
 

@@ -12,6 +12,8 @@ use crate::usecase::{
     },
 };
 
+pub const CHALLENGE_SIZE_IN_BYTE: usize = 32;
+
 #[mockall::automock]
 #[async_trait]
 pub trait VaultServiceInterface {
@@ -72,4 +74,6 @@ pub trait VaultServiceInterface {
     async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()>;
+
+    async fn issue_challenge(&mut self) -> Result<(Uuid, ByteArray)>;
 }

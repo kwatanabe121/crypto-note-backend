@@ -6,11 +6,14 @@ use axum::{
 };
 
 use crate::{
-    presentation::vault::request::{
-        DeleteNodeRequestParameter, DeleteRevisionRequestParameter, DeleteVaultRequestParameter,
-        GetDirectoryNodeContentRequest, GetNodePayloadRequest, GetNodeRequest,
-        GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
-        PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+    presentation::vault::{
+        request::{
+            DeleteNodeRequestParameter, DeleteRevisionRequestParameter,
+            DeleteVaultRequestParameter, GetDirectoryNodeContentRequest, GetNodePayloadRequest,
+            GetNodeRequest, GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
+            PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+        },
+        response::PostRequestChallengeResponseParameter,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -26,7 +29,7 @@ use crate::{
         },
         service::dto::user_session::SessionInfo,
     },
-    utility::base64::base64decode,
+    utility::base64::{base64decode, base64encode},
 };
 
 #[derive(Clone)]
@@ -39,6 +42,7 @@ where
     V: VaultServiceInterface + Clone + Send + Sync + 'static,
 {
     Router::new()
+        .route("/request_challenge", post(request_challenge::<V>))
         .route(
             "/node/{node_id}/{serial_number}/payload/{vault_key_id}",
             get(get_node_payload::<V>),
@@ -376,6 +380,17 @@ async fn delete_vault<V: VaultServiceInterface>(
     }
 
     state.vault_service.delete_vault(req.vault_id).await
+}
+
+async fn request_challenge<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+) -> Result<Json<PostRequestChallengeResponseParameter>, UsecaseError> {
+    let (id, challenge) = state.vault_service.issue_challenge().await?;
+
+    Ok(Json(PostRequestChallengeResponseParameter {
+        challenge_id: id,
+        challenge_base64: base64encode(challenge),
+    }))
 }
 
 #[cfg(test)]

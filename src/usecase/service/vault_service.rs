@@ -14,6 +14,7 @@ use crate::{
                 },
                 transaction_runner::TransactionRunner,
                 vault::{
+                    challenge_repository::ChallengeRepository,
                     dto::{
                         node_dto::{
                             DirectoryTarget, LatestNodeRevision, Node, NodeKind, NodeRevision,
@@ -25,10 +26,10 @@ use crate::{
                     vault_repository::{TransactionalVaultRepository, VaultRepository},
                 },
             },
-            service::vault_service::VaultServiceInterface,
+            service::vault_service::{CHALLENGE_SIZE_IN_BYTE, VaultServiceInterface},
         },
     },
-    utility::rand::generate_uuid,
+    utility::rand::{generate_random_bytes, generate_uuid},
 };
 
 #[derive(Clone)]
@@ -265,6 +266,14 @@ where
                 })
             })
             .await
+    }
+
+    async fn issue_challenge(&mut self) -> Result<(Uuid, ByteArray)> {
+        let challenge = generate_random_bytes(CHALLENGE_SIZE_IN_BYTE)
+            .map_err(|_| UsecaseError::InternalServerError)?;
+        let id = self.repository.challenge().create(&challenge).await?;
+
+        Ok((id, challenge))
     }
 }
 
