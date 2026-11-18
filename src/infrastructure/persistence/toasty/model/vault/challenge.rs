@@ -12,6 +12,8 @@ pub struct ChallengesRecord {
     #[auto]
     pub created_at: jiff::Timestamp,
 
+    pub expires_at: jiff::Timestamp,
+
     #[default(None)]
     pub revoked_at: Option<jiff::Timestamp>,
 }

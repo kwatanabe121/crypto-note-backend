@@ -4,6 +4,8 @@ use uuid::Uuid;
 
 use crate::usecase::{error::Result, port::persistence::dto::ByteArray};
 
+pub const CHALLENGE_VALID_DURATION_IN_MINUTE: i64 = 10;
+
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait ChallengeRepository {

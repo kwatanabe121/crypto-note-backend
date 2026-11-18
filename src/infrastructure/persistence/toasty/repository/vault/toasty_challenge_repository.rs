@@ -13,7 +13,10 @@ use crate::{
         error::{DbError, Result, UsecaseError},
         port::persistence::{
             dto::ByteArray,
-            vault::challenge_repository::{ChallengeRepository, TransactionalChallengeRepository},
+            vault::challenge_repository::{
+                CHALLENGE_VALID_DURATION_IN_MINUTE, ChallengeRepository,
+                TransactionalChallengeRepository,
+            },
         },
     },
 };
@@ -31,10 +34,14 @@ impl<'a, E: Executor> ToastyChallengeRepository<'a, E> {
 #[async_trait]
 impl<'a, E: Executor> ChallengeRepository for ToastyChallengeRepository<'a, E> {
     async fn create(&mut self, challenge: &ByteArray) -> Result<Uuid> {
-        let challenge_record = toasty::create!(ChallengesRecord { challenge })
-            .exec(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let expires_at = Utc::now() + Duration::minutes(CHALLENGE_VALID_DURATION_IN_MINUTE);
+        let challenge_record = toasty::create!(ChallengesRecord {
+            challenge,
+            expires_at: chrono_to_jiff(&expires_at)
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(challenge_record.id)
     }
@@ -60,6 +67,11 @@ impl<'a, 'tx> TransactionalChallengeRepository for ToastyChallengeRepository<'a,
     async fn consume(&mut self, challenge_id: Uuid) -> Result<ByteArray> {
         let challenge_record = ChallengesRecord::filter_by_id(challenge_id)
             .filter(ChallengesRecord::fields().revoked_at().is_none())
+            .filter(
+                ChallengesRecord::fields()
+                    .expires_at()
+                    .gt(chrono_to_jiff(&Utc::now())),
+            )
             .first()
             .exec(self.executor)
             .await
