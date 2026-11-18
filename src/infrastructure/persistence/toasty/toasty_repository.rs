@@ -21,11 +21,12 @@ use crate::{
     },
     usecase::port::persistence::repository_interface::{
         HasAllRepository, HasChallengeRepository, HasNodeRepository, HasNonTransactionalRepository,
-        HasPasskeyRepository, HasTransactionalNodeRepository, HasTransactionalRepository,
-        HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
-        HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
-        HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
-        HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
+        HasPasskeyRepository, HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
+        HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
+        HasTransactionalUserRepository, HasTransactionalVaultKeyRepository,
+        HasTransactionalVaultRepository, HasUserMasterKeyRepository, HasUserRepository,
+        HasUserSessionRepository, HasVaultKeyRepository, HasVaultRepository,
+        HasWebAuthnRequestRepository,
     },
 };
 
@@ -208,6 +209,18 @@ impl<E: Executor, S: S3ClientServiceInterface + Clone + Send> HasChallengeReposi
         Self: 'a;
     fn challenge<'a>(&'a mut self) -> Self::CR<'a> {
         Self::CR::new(&mut self.executor)
+    }
+}
+
+impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalChallengeRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+    type TCR<'a>
+        = ToastyChallengeRepository<'a, Transaction<'tx>>
+    where
+        Self: 'a;
+    fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a> {
+        Self::TCR::new(&mut self.executor)
     }
 }
 

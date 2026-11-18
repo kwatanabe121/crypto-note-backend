@@ -9,8 +9,6 @@ use crate::usecase::{error::Result, port::persistence::dto::ByteArray};
 pub trait ChallengeRepository {
     async fn create(&mut self, challenge: &ByteArray) -> Result<Uuid>;
 
-    async fn get(&mut self, challenge_id: Uuid) -> Result<ByteArray>;
-
     async fn delete(&mut self, duration: Duration) -> Result<()>;
 }
 
@@ -20,11 +18,20 @@ impl<T: ChallengeRepository + Send> ChallengeRepository for &mut T {
         T::create(&mut **self, challenge).await
     }
 
-    async fn get(&mut self, challenge_id: Uuid) -> Result<ByteArray> {
-        T::get(&mut **self, challenge_id).await
-    }
-
     async fn delete(&mut self, duration: Duration) -> Result<()> {
         T::delete(&mut **self, duration).await
+    }
+}
+
+#[cfg_attr(test, mockall::automock)]
+#[async_trait]
+pub trait TransactionalChallengeRepository {
+    async fn consume(&mut self, challenge_id: Uuid) -> Result<ByteArray>;
+}
+
+#[async_trait]
+impl<T: TransactionalChallengeRepository + Send> TransactionalChallengeRepository for &mut T {
+    async fn consume(&mut self, challenge_id: Uuid) -> Result<ByteArray> {
+        T::consume(&mut **self, challenge_id).await
     }
 }

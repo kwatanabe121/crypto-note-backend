@@ -17,7 +17,8 @@ pub mod mock_repository {
         },
         repository_interface::{
             HasAllRepository, HasChallengeRepository, HasNodeRepository,
-            HasNonTransactionalRepository, HasPasskeyRepository, HasTransactionalNodeRepository,
+            HasNonTransactionalRepository, HasPasskeyRepository,
+            HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
             HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
             HasTransactionalUserRepository, HasTransactionalVaultKeyRepository,
             HasTransactionalVaultRepository, HasUserMasterKeyRepository, HasUserRepository,
@@ -25,7 +26,7 @@ pub mod mock_repository {
             HasWebAuthnRequestRepository,
         },
         vault::{
-            challenge_repository::MockChallengeRepository,
+            challenge_repository::{MockChallengeRepository, MockTransactionalChallengeRepository},
             node_repository::{MockNodeRepository, MockTransactionalNodeRepository},
             vault_key_repository::{MockTransactionalVaultKeyRepository, MockVaultKeyRepository},
             vault_repository::{MockTransactionalVaultRepository, MockVaultRepository},
@@ -47,6 +48,7 @@ pub mod mock_repository {
         pub(super) node: MockNodeRepository,
         pub(super) trn_node: MockTransactionalNodeRepository,
         pub(super) challenge: MockChallengeRepository,
+        pub(super) trn_challenge: MockTransactionalChallengeRepository,
     }
 
     impl MockRepository {
@@ -66,6 +68,7 @@ pub mod mock_repository {
                 node: MockNodeRepository::new(),
                 trn_node: MockTransactionalNodeRepository::new(),
                 challenge: MockChallengeRepository::new(),
+                trn_challenge: MockTransactionalChallengeRepository::new(),
             }
         }
     }
@@ -207,6 +210,16 @@ pub mod mock_repository {
             Self: 'a;
         fn challenge<'a>(&'a mut self) -> Self::CR<'a> {
             &mut self.challenge
+        }
+    }
+
+    impl HasTransactionalChallengeRepository for MockRepository {
+        type TCR<'a>
+            = &'a mut MockTransactionalChallengeRepository
+        where
+            Self: 'a;
+        fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a> {
+            &mut self.trn_challenge
         }
     }
 
