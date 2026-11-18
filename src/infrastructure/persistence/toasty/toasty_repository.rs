@@ -12,6 +12,7 @@ use crate::{
                 toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
             },
             vault::{
+                toasty_challenge_repository::ToastyChallengeRepository,
                 toasty_node_repository::ToastyNodeRepository,
                 toasty_vault_key_repository::ToastyVaultKeyRepository,
                 toasty_vault_repository::ToastyVaultRepository,
@@ -19,8 +20,8 @@ use crate::{
         },
     },
     usecase::port::persistence::repository_interface::{
-        HasAllRepository, HasNodeRepository, HasNonTransactionalRepository, HasPasskeyRepository,
-        HasTransactionalNodeRepository, HasTransactionalRepository,
+        HasAllRepository, HasChallengeRepository, HasNodeRepository, HasNonTransactionalRepository,
+        HasPasskeyRepository, HasTransactionalNodeRepository, HasTransactionalRepository,
         HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
         HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
         HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
@@ -194,6 +195,19 @@ impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalNodeReposi
         Self: 'a;
     fn trn_node<'a>(&'a mut self) -> Self::TNR<'a> {
         Self::TNR::new(&mut self.executor, self.s3_client.clone())
+    }
+}
+
+// チャレンジリポジトリ
+impl<E: Executor, S: S3ClientServiceInterface + Clone + Send> HasChallengeRepository
+    for ToastyRepository<E, S>
+{
+    type CR<'a>
+        = ToastyChallengeRepository<'a, E>
+    where
+        Self: 'a;
+    fn challenge<'a>(&'a mut self) -> Self::CR<'a> {
+        Self::CR::new(&mut self.executor)
     }
 }
 
