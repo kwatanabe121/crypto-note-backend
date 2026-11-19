@@ -464,7 +464,6 @@ fn delete_vault() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
-            .transaction
             .repository
             .vault
             .expect_get_vault()
@@ -547,7 +546,6 @@ fn delete_vault_failed_to_verify_sign() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
-            .transaction
             .repository
             .vault
             .expect_get_vault()
@@ -618,7 +616,6 @@ fn delete_vault_failed_to_delete_nodes() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
-            .transaction
             .repository
             .vault
             .expect_get_vault()
@@ -685,7 +682,6 @@ fn delete_vault_failed_to_delete_vault() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
-            .transaction
             .repository
             .vault
             .expect_get_vault()
@@ -756,6 +752,7 @@ fn create_file_node() {
             .repository
             .vault
             .expect_get_vault()
+            .once()
             .returning(|_| {
                 Ok(Vault {
                     id: Uuid::now_v7(),
@@ -765,13 +762,6 @@ fn create_file_node() {
                     updated_at: Utc::now(),
                 })
             });
-        let content_payload_id_to_be_issued = Uuid::now_v7();
-        vault_service
-            .repository
-            .node
-            .expect_issue_content_payload_id()
-            .once()
-            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         vault_service
             .transaction
@@ -788,6 +778,14 @@ fn create_file_node() {
             .expect_verify_sign()
             .once()
             .returning(|_, _, _| Ok(()));
+
+        let content_payload_id_to_be_issued = Uuid::now_v7();
+        vault_service
+            .repository
+            .node
+            .expect_issue_content_payload_id()
+            .once()
+            .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
         let node_to_be_returned = Node {
             id: Uuid::now_v7(),
@@ -858,6 +856,28 @@ fn create_directory_node() {
         vault_service
             .repository
             .node
+            .expect_issue_content_payload_id()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .repository
+            .node
             .expect_get_node_with_latest_revision()
             .returning(|_| {
                 Ok(LatestNodeRevision {
@@ -885,27 +905,6 @@ fn create_directory_node() {
                     updated_at: Utc::now(),
                 })
             });
-        vault_service
-            .repository
-            .node
-            .expect_issue_content_payload_id()
-            .never();
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         let node_to_be_returned = Node {
             id: Uuid::now_v7(),
@@ -972,6 +971,22 @@ fn update_node_metadata_and_content() {
         let content_payload_id_to_be_issued = Uuid::now_v7();
 
         vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
             .repository
             .node
             .expect_get_node_with_latest_revision()
@@ -1007,22 +1022,6 @@ fn update_node_metadata_and_content() {
             .expect_issue_content_payload_id()
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
@@ -1091,6 +1090,22 @@ fn update_node_content_only() {
         let content_payload_id_to_be_issued = Uuid::now_v7();
 
         vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
             .repository
             .node
             .expect_get_node_with_latest_revision()
@@ -1126,22 +1141,6 @@ fn update_node_content_only() {
             .expect_issue_content_payload_id()
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
@@ -1206,6 +1205,22 @@ fn update_node_metadata_only() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
             .repository
             .node
             .expect_get_node_with_latest_revision()
@@ -1240,22 +1255,6 @@ fn update_node_metadata_only() {
             .node
             .expect_issue_content_payload_id()
             .never();
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
@@ -1314,6 +1313,22 @@ fn update_node_failed_to_issue_content_payload_id() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
             .repository
             .node
             .expect_get_node_with_latest_revision()
@@ -1352,20 +1367,6 @@ fn update_node_failed_to_issue_content_payload_id() {
         vault_service
             .transaction
             .repository
-            .trn_challenge
-            .expect_consume()
-            .never();
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .never();
-
-        vault_service
-            .transaction
-            .repository
             .trn_node
             .expect_add_new_revision()
             .never();
@@ -1394,6 +1395,22 @@ fn update_node_failed_to_add_new_revision() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         let content_payload_id_to_be_issued = Uuid::now_v7();
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
 
         vault_service
             .repository
@@ -1431,22 +1448,6 @@ fn update_node_failed_to_add_new_revision() {
             .expect_issue_content_payload_id()
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -1581,6 +1582,21 @@ fn delete_node() {
         let mut vault_service = VaultService::new(repository, transaction);
 
         let node_id = Uuid::now_v7();
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -1617,22 +1633,6 @@ fn delete_node() {
                     updated_at: Utc::now(),
                 })
             });
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -1668,6 +1668,24 @@ fn delete_node_error() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        let node_id = Uuid::now_v7();
+
+        vault_service
+            .transaction
+            .repository
             .node
             .expect_get_node_with_latest_revision()
             .once()
@@ -1700,24 +1718,6 @@ fn delete_node_error() {
                     updated_at: Utc::now(),
                 })
             });
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
-
-        let node_id = Uuid::now_v7();
 
         vault_service
             .transaction
@@ -1751,6 +1751,28 @@ fn delete_node_verification_error() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| {
+                Err(UsecaseError::Verification(
+                    VerificationError::FailedToVerifySignature,
+                ))
+            });
+
+        let node_id = Uuid::now_v7();
+
+        vault_service
+            .transaction
+            .repository
             .node
             .expect_get_node_with_latest_revision()
             .once()
@@ -1783,28 +1805,6 @@ fn delete_node_verification_error() {
                     updated_at: Utc::now(),
                 })
             });
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| {
-                Err(UsecaseError::Verification(
-                    VerificationError::FailedToVerifySignature,
-                ))
-            });
-
-        let node_id = Uuid::now_v7();
 
         vault_service
             .transaction
@@ -1842,6 +1842,22 @@ fn delete_revision() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .node
             .expect_get_node_with_latest_revision()
             .once()
@@ -1874,22 +1890,6 @@ fn delete_revision() {
                     updated_at: Utc::now(),
                 })
             });
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction
@@ -1930,6 +1930,22 @@ fn delete_revision_error() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .node
             .expect_get_node_with_latest_revision()
             .once()
@@ -1962,22 +1978,6 @@ fn delete_revision_error() {
                     updated_at: Utc::now(),
                 })
             });
-
-        vault_service
-            .transaction
-            .repository
-            .trn_challenge
-            .expect_consume()
-            .once()
-            .returning(|_| Ok(Vec::new()));
-
-        vault_service
-            .transaction
-            .repository
-            .vault_key
-            .expect_verify_sign()
-            .once()
-            .returning(|_, _, _| Ok(()));
 
         vault_service
             .transaction

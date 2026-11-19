@@ -169,19 +169,27 @@ where
         challenge_id: Uuid,
         sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<()> {
+        let vault = self.repository.vault().get_vault(vault_id).await?;
+
+        // 署名検証
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
-                    let vault = repository.vault().get_vault(vault_id).await?;
-
                     // 署名検証
                     let challenge = repository.trn_challenge().consume(challenge_id).await?;
                     let message = vec![challenge, vault_id.as_bytes().to_vec()].concat();
                     repository
                         .vault_key()
                         .verify_sign(vault.current_vault_key_id, message, &sign)
-                        .await?;
+                        .await
+                })
+            })
+            .await?;
 
+        // 保管庫削除処理
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move {
                     // 全ノード削除
                     repository
                         .trn_node()
@@ -208,6 +216,37 @@ where
         challenge_id: Uuid,
         sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<Node> {
+        // 署名検証
+        let message_without_challenge = vec![
+            vault_id.as_bytes().to_vec(),
+            kind.to_string().as_bytes().to_vec(),
+            match parent_id {
+                Some(parent_id) => parent_id.as_bytes().to_vec(),
+                None => Vec::new(),
+            },
+            vec![b"metadata".to_vec(), hash(&metadata).to_vec()].concat(),
+            match &content {
+                Some(payload) => vec![b"content".to_vec(), hash(payload).to_vec()].concat(),
+                None => Vec::new(),
+            },
+        ]
+        .concat();
+
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move {
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![challenge, message_without_challenge].concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault_key_id, message, &sign)
+                        .await
+                })
+            })
+            .await?;
+
+        // ノード作成処理
         let vault = self.repository.vault().get_vault(vault_id).await?;
         let content = match content {
             None => None,
@@ -227,31 +266,6 @@ where
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
-                    // 署名検証
-                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
-                    let message = vec![
-                        challenge,
-                        vault_id.as_bytes().to_vec(),
-                        kind.to_string().as_bytes().to_vec(),
-                        match parent_id {
-                            Some(parent_id) => parent_id.as_bytes().to_vec(),
-                            None => Vec::new(),
-                        },
-                        vec![b"metadata".to_vec(), hash(&metadata).to_vec()].concat(),
-                        match &content {
-                            Some((_, payload)) => {
-                                vec![b"content".to_vec(), hash(payload).to_vec()].concat()
-                            }
-                            None => Vec::new(),
-                        },
-                    ]
-                    .concat();
-                    repository
-                        .vault_key()
-                        .verify_sign(vault_key_id, message, &sign)
-                        .await?;
-
-                    // ノード作成
                     repository
                         .trn_node()
                         .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
@@ -270,6 +284,35 @@ where
         challenge_id: Uuid,
         sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision> {
+        // 署名検証
+        let message_without_challenge = vec![
+            node_id.as_bytes().to_vec(),
+            match &metadata {
+                Some(metadata) => vec![b"metadata".to_vec(), hash(metadata).to_vec()].concat(),
+                None => Vec::new(),
+            },
+            match &content {
+                Some(payload) => vec![b"content".to_vec(), hash(payload).to_vec()].concat(),
+                None => Vec::new(),
+            },
+        ]
+        .concat();
+
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move {
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![challenge, message_without_challenge].concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault_key_id, message, &sign)
+                        .await
+                })
+            })
+            .await?;
+
+        // ノード更新処理
         let node = self
             .repository
             .node()
@@ -294,31 +337,6 @@ where
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
-                    // 署名検証
-                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
-                    let message = vec![
-                        challenge,
-                        node_id.as_bytes().to_vec(),
-                        match &metadata {
-                            Some(metadata) => {
-                                vec![b"metadata".to_vec(), hash(metadata).to_vec()].concat()
-                            }
-                            None => Vec::new(),
-                        },
-                        match &content {
-                            Some((_, payload)) => {
-                                vec![b"content".to_vec(), hash(payload).to_vec()].concat()
-                            }
-                            None => Vec::new(),
-                        },
-                    ]
-                    .concat();
-                    repository
-                        .vault_key()
-                        .verify_sign(vault_key_id, message, &sign)
-                        .await?;
-
-                    // リビジョン追加
                     repository
                         .trn_node()
                         .add_new_revision(node_id, vault_key_id, metadata, content)
@@ -334,6 +352,7 @@ where
         challenge_id: Uuid,
         sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<()> {
+        // 署名検証
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
@@ -349,11 +368,15 @@ where
                     repository
                         .vault_key()
                         .verify_sign(vault.current_vault_key_id, message, &sign)
-                        .await?;
-
-                    // ノード削除
-                    repository.trn_node().delete_node(node_id).await
+                        .await
                 })
+            })
+            .await?;
+
+        // ノード削除処理
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move { repository.trn_node().delete_node(node_id).await })
             })
             .await
     }
@@ -385,9 +408,15 @@ where
                     repository
                         .vault_key()
                         .verify_sign(vault.current_vault_key_id, message, &sign)
-                        .await?;
+                        .await
+                })
+            })
+            .await?;
 
-                    // リビジョン削除
+        // リビジョン削除処理
+        self.transaction
+            .run(move |repository| {
+                Box::pin(async move {
                     repository
                         .trn_node()
                         .delete_revision(node_id, serial_number)
