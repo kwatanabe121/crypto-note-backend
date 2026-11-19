@@ -16,14 +16,17 @@ pub mod mock_repository {
             webauthn_request_repository::MockWebAuthnRequestRepository,
         },
         repository_interface::{
-            HasAllRepository, HasNodeRepository, HasNonTransactionalRepository,
-            HasPasskeyRepository, HasTransactionalNodeRepository, HasTransactionalRepository,
-            HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
-            HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
-            HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
-            HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
+            HasAllRepository, HasChallengeRepository, HasNodeRepository,
+            HasNonTransactionalRepository, HasPasskeyRepository,
+            HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
+            HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
+            HasTransactionalUserRepository, HasTransactionalVaultKeyRepository,
+            HasTransactionalVaultRepository, HasUserMasterKeyRepository, HasUserRepository,
+            HasUserSessionRepository, HasVaultKeyRepository, HasVaultRepository,
+            HasWebAuthnRequestRepository,
         },
         vault::{
+            challenge_repository::{MockChallengeRepository, MockTransactionalChallengeRepository},
             node_repository::{MockNodeRepository, MockTransactionalNodeRepository},
             vault_key_repository::{MockTransactionalVaultKeyRepository, MockVaultKeyRepository},
             vault_repository::{MockTransactionalVaultRepository, MockVaultRepository},
@@ -44,6 +47,8 @@ pub mod mock_repository {
         pub(super) trn_vault: MockTransactionalVaultRepository,
         pub(super) node: MockNodeRepository,
         pub(super) trn_node: MockTransactionalNodeRepository,
+        pub(super) challenge: MockChallengeRepository,
+        pub(super) trn_challenge: MockTransactionalChallengeRepository,
     }
 
     impl MockRepository {
@@ -62,6 +67,8 @@ pub mod mock_repository {
                 trn_vault: MockTransactionalVaultRepository::new(),
                 node: MockNodeRepository::new(),
                 trn_node: MockTransactionalNodeRepository::new(),
+                challenge: MockChallengeRepository::new(),
+                trn_challenge: MockTransactionalChallengeRepository::new(),
             }
         }
     }
@@ -193,6 +200,26 @@ pub mod mock_repository {
             Self: 'a;
         fn trn_node<'a>(&'a mut self) -> Self::TNR<'a> {
             &mut self.trn_node
+        }
+    }
+
+    impl HasChallengeRepository for MockRepository {
+        type CR<'a>
+            = &'a mut MockChallengeRepository
+        where
+            Self: 'a;
+        fn challenge<'a>(&'a mut self) -> Self::CR<'a> {
+            &mut self.challenge
+        }
+    }
+
+    impl HasTransactionalChallengeRepository for MockRepository {
+        type TCR<'a>
+            = &'a mut MockTransactionalChallengeRepository
+        where
+            Self: 'a;
+        fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a> {
+            &mut self.trn_challenge
         }
     }
 

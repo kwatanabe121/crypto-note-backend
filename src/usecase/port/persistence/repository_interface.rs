@@ -9,6 +9,7 @@ use crate::usecase::port::persistence::{
         webauthn_request_repository::WebAuthnRequestRepository,
     },
     vault::{
+        challenge_repository::{ChallengeRepository, TransactionalChallengeRepository},
         node_repository::{NodeRepository, TransactionalNodeRepository},
         vault_key_repository::{TransactionalVaultKeyRepository, VaultKeyRepository},
         vault_repository::{TransactionalVaultRepository, VaultRepository},
@@ -107,6 +108,20 @@ pub trait HasTransactionalNodeRepository {
     fn trn_node<'a>(&'a mut self) -> Self::TNR<'a>;
 }
 
+pub trait HasChallengeRepository {
+    type CR<'a>: ChallengeRepository + Send
+    where
+        Self: 'a;
+    fn challenge<'a>(&'a mut self) -> Self::CR<'a>;
+}
+
+pub trait HasTransactionalChallengeRepository {
+    type TCR<'a>: TransactionalChallengeRepository + Send
+    where
+        Self: 'a;
+    fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a>;
+}
+
 /// トランザクション無しでも動作可能なリポジトリ
 pub trait HasNonTransactionalRepository:
     HasUserRepository
@@ -117,6 +132,7 @@ pub trait HasNonTransactionalRepository:
     + HasVaultKeyRepository
     + HasVaultRepository
     + HasNodeRepository
+    + HasChallengeRepository
 {
 }
 
@@ -127,6 +143,7 @@ pub trait HasTransactionalRepository:
     + HasTransactionalVaultKeyRepository
     + HasTransactionalVaultRepository
     + HasTransactionalNodeRepository
+    + HasTransactionalChallengeRepository
 {
 }
 

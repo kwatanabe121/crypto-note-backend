@@ -19,6 +19,10 @@ pub struct VaultKeysRecord {
 
     pub vault_name: Vec<u8>,
 
+    pub sign_key_seed_wrap: Vec<u8>,
+
+    pub sign_public_key: Vec<u8>,
+
     #[auto]
     pub created_at: jiff::Timestamp,
 
@@ -33,6 +37,7 @@ impl From<VaultKeysRecord> for VaultKey {
             id,
             vault_id,
             vault_name,
+            sign_key_seed_wrap,
             created_at,
             ..
         } = value;
@@ -41,6 +46,7 @@ impl From<VaultKeysRecord> for VaultKey {
             id,
             vault_id,
             vault_name,
+            sign_key_seed_wrap,
             created_at: jiff_to_chrono(&created_at),
         }
     }

@@ -7,6 +7,7 @@ use axum::{
     middleware,
 };
 use chrono::Utc;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -66,6 +67,10 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -74,6 +79,10 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
             .create_vault(
                 vault_name,
+                sign_key_seed_wrap,
+                sign_public_key,
+                challenge_id,
+                sign,
                 vault_key_wrap,
                 user_id,
                 wrapper_user_master_key_id,
@@ -114,8 +123,16 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
     }
 
-    async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()> {
-        self.lock().await.delete_vault(vault_id).await
+    async fn delete_vault(
+        &mut self,
+        vault_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
+        self.lock()
+            .await
+            .delete_vault(vault_id, challenge_id, sign)
+            .await
     }
 
     async fn create_node(
@@ -126,10 +143,21 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
         vault_key_id: Uuid,
         metadata: ByteArray,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<Node> {
         self.lock()
             .await
-            .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
+            .create_node(
+                vault_id,
+                kind,
+                parent_id,
+                vault_key_id,
+                metadata,
+                content,
+                challenge_id,
+                sign,
+            )
             .await
     }
 
@@ -139,22 +167,42 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision> {
         self.lock()
             .await
-            .add_new_revision(node_id, vault_key_id, metadata, content)
+            .add_new_revision(node_id, vault_key_id, metadata, content, challenge_id, sign)
             .await
     }
 
-    async fn delete_node(&mut self, node_id: Uuid) -> Result<()> {
-        self.lock().await.delete_node(node_id).await
-    }
-
-    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+    async fn delete_node(
+        &mut self,
+        node_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
         self.lock()
             .await
-            .delete_revision(node_id, serial_number)
+            .delete_node(node_id, challenge_id, sign)
             .await
+    }
+
+    async fn delete_revision(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
+        self.lock()
+            .await
+            .delete_revision(node_id, serial_number, challenge_id, sign)
+            .await
+    }
+
+    async fn issue_challenge(&mut self) -> Result<(Uuid, ByteArray)> {
+        self.lock().await.issue_challenge().await
     }
 }
 
@@ -406,7 +454,7 @@ fn create_vault() {
         let vault_to_be_returned_clone = vault_to_be_returned.clone();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _| Ok(vault_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _, _, _| Ok(vault_to_be_returned_clone.clone()));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -425,6 +473,11 @@ fn create_vault() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
         let request = Request::builder()
@@ -438,6 +491,10 @@ fn create_vault() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -478,6 +535,11 @@ fn create_vault_validation() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -493,6 +555,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -514,6 +580,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -535,6 +605,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -556,6 +630,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": "vault_name_base64_error",
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -577,6 +655,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": "vault_key_wrap_base64_error",
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
                 })
@@ -598,6 +680,10 @@ fn create_vault_validation() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000-xx"
                 })
@@ -606,6 +692,34 @@ fn create_vault_validation() {
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        // 署名のバイト長不正
+        let sign_base64 = base64encode(
+            b"012345678901234567890123456789012345678901234567890123456789012".to_vec(), // 63byte
+        );
+        let request = Request::builder()
+            .method("POST")
+            .uri("/")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("session_token={session_token_base64}"),
+            )
+            .body(Body::from(
+                serde_json::json!({
+                    "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
+                    "vaultKeyWrapBase64": vault_key_wrap_base64,
+                    "wrapperUserMasterKeyId": "00000000-0000-0000-0000-000000000000"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     });
 }
 
@@ -615,7 +729,7 @@ fn create_vault_service_error() {
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
             .expect_create_vault()
-            .returning(move |_, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -634,6 +748,11 @@ fn create_vault_service_error() {
             create_vault_handler(Arc::new(Mutex::new(vault_service))).layer(auth_middleware);
 
         let vault_name_base64 = base64encode(b"vault_name_base64".to_vec());
+        let sign_key_seed_wrap_base64 = base64encode(b"sign_key_wrap_base64".to_vec());
+        let sign_public_key_base64 = base64encode(b"sign_public_key_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let vault_key_wrap_base64 = base64encode(b"vault_key_wrap_base64".to_vec());
         let session_token_base64 = base64encode(b"session_token".to_vec());
 
@@ -648,6 +767,10 @@ fn create_vault_service_error() {
             .body(Body::from(
                 serde_json::json!({
                     "vaultNameBase64": vault_name_base64,
+                    "signKeySeedWrapBase64": sign_key_seed_wrap_base64,
+                    "signPublicKeyBase64": sign_public_key_base64,
+                    "challengeId": &Uuid::now_v7(),
+                    "signBase64": sign_base64,
                     "vaultKeyWrapBase64": vault_key_wrap_base64,
                     "userId": &Uuid::now_v7(),
                     "wrapperUserMasterKeyId": &Uuid::now_v7()
@@ -842,16 +965,21 @@ fn create_node() {
         let node_to_be_returned_clone = node_to_be_returned.clone();
         vault_service
             .expect_create_node()
-            .returning(move |_, _, _, _, _, _| Ok(node_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _, _, _| Ok(node_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエスト作成
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "vaultId": Uuid::now_v7(),
             "kind": "file",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -904,12 +1032,17 @@ fn create_node_forbidden() {
             .returning(|_, _| Ok(false));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "vaultId": Uuid::now_v7(),
             "kind": "file",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -964,16 +1097,21 @@ fn create_directory_node() {
         let node_to_be_returned_clone = node_to_be_returned.clone();
         vault_service
             .expect_create_node()
-            .returning(move |_, _, _, _, _, _| Ok(node_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _, _, _| Ok(node_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエスト作成
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "vaultId": Uuid::now_v7(),
             "kind": "directory",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1021,12 +1159,17 @@ fn create_node_validation() {
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエスト作成
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "vaultId": Uuid::now_v7(),
             "kind": "file",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1131,7 +1274,9 @@ fn create_node_validation() {
             "kind": "directory",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1170,7 +1315,9 @@ fn create_node_validation() {
             "kind": "alias",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1215,16 +1362,21 @@ fn create_node_service_error() {
             .returning(|_, _| Ok(true));
         vault_service
             .expect_create_node()
-            .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエスト作成
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "vaultId": Uuid::now_v7(),
             "kind": "file",
             "parentId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": base64encode(b"metadata".to_vec())
+            "metadataBase64": base64encode(b"metadata".to_vec()),
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1479,15 +1631,20 @@ fn add_new_revision() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1541,10 +1698,15 @@ fn add_new_revision_forbidden() {
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1604,15 +1766,20 @@ fn add_new_revision_update_metadata_only() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1674,15 +1841,20 @@ fn add_new_revision_update_content_only() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1730,10 +1902,15 @@ fn add_new_revision_validation() {
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1785,11 +1962,13 @@ fn add_new_revision_validation() {
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
         // リクエストパラメータ不正
-        let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        // let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "noddeId": Uuid::now_v7(),
+            "noddeId": Uuid::now_v7(), // タイポ
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1904,15 +2083,20 @@ fn add_new_revision_service_error() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -2106,6 +2290,8 @@ fn delete_node() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let node_id = Uuid::now_v7();
         let user_id = Uuid::now_v7();
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123".clone();
 
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
@@ -2119,8 +2305,10 @@ fn delete_node() {
         vault_service
             .expect_delete_node()
             .once()
-            .returning(move |nid| {
+            .returning(move |nid, cid, s| {
                 assert_eq!(nid, node_id);
+                assert_eq!(cid, challenge_id);
+                assert_eq!(s, sign);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -2137,7 +2325,9 @@ fn delete_node() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "nodeId": node_id
+                    "nodeId": node_id,
+                    "challengeId": challenge_id,
+                    "signBase64": base64encode(sign.to_vec()),
                 })
                 .to_string(),
             ))
@@ -2173,7 +2363,9 @@ fn delete_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "nodeId": node_id
+                    "nodeId": node_id,
+                    "challengeId": Uuid::now_v7(),
+                    "signBase64": base64encode(b"0123456789012345678901234567890123456789012345678901234567890123".to_vec())
                 })
                 .to_string(),
             ))
@@ -2189,6 +2381,8 @@ fn delete_revision() {
         let node_id = Uuid::now_v7();
         let serial_number = 113;
         let user_id = Uuid::now_v7();
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123".clone();
 
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
@@ -2202,9 +2396,11 @@ fn delete_revision() {
         vault_service
             .expect_delete_revision()
             .once()
-            .returning(move |nid, num| {
+            .returning(move |nid, num, cid, s| {
                 assert_eq!(nid, node_id);
                 assert_eq!(num, serial_number);
+                assert_eq!(cid, challenge_id);
+                assert_eq!(s, sign);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -2222,7 +2418,9 @@ fn delete_revision() {
             .body(Body::from(
                 serde_json::json!({
                     "nodeId": node_id,
-                    "serialNumber": serial_number
+                    "serialNumber": serial_number,
+                    "challengeId": challenge_id,
+                    "signBase64": base64encode(sign.to_vec()),
                 })
                 .to_string(),
             ))
@@ -2260,7 +2458,9 @@ fn delete_revision_forbidden() {
             .body(Body::from(
                 serde_json::json!({
                     "nodeId": node_id,
-                    "serialNumber": serial_number
+                    "serialNumber": serial_number,
+                    "challengeId": Uuid::now_v7(),
+                    "signBase64": base64encode(b"0123456789012345678901234567890123456789012345678901234567890123".to_vec()),
                 })
                 .to_string(),
             ))
@@ -2288,12 +2488,15 @@ fn delete_vault() {
         vault_service
             .expect_delete_vault()
             .once()
-            .returning(move |vid| {
+            .returning(move |vid, _, _| {
                 assert_eq!(vid, vault_id);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123";
+        let sign_base64 = base64encode(sign.to_vec());
         let request = Request::builder()
             .method("DELETE")
             .header(header::CONTENT_TYPE, "application/json")
@@ -2306,7 +2509,9 @@ fn delete_vault() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vaultId": vault_id
+                    "vaultId": vault_id,
+                    "challengeId": challenge_id,
+                    "signBase64": sign_base64,
                 })
                 .to_string(),
             ))
@@ -2330,6 +2535,9 @@ fn delete_vault_forbidden() {
         vault_service.expect_delete_vault().never();
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123";
+        let sign_base64 = base64encode(sign.to_vec());
         let request = Request::builder()
             .method("DELETE")
             .header(header::CONTENT_TYPE, "application/json")
@@ -2342,12 +2550,34 @@ fn delete_vault_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "vaultId": vault_id
+                    "vaultId": vault_id,
+                    "challengeId": challenge_id,
+                    "signBase64": sign_base64,
                 })
                 .to_string(),
             ))
             .unwrap();
         let response = router.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn request_challenge() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut vault_service = MockVaultServiceInterface::new();
+        vault_service
+            .expect_issue_challenge()
+            .once()
+            .returning(|| Ok((Uuid::now_v7(), Vec::new())));
+        let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
+
+        let request = Request::builder()
+            .method("POST")
+            .uri("/request_challenge")
+            .body(Body::empty())
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     });
 }

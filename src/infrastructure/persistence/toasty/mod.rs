@@ -64,7 +64,7 @@ mod test_db {
             });
 
             // マイグレーション
-            let ddl = include_str!("../../../../toasty/migrations/20261115_104950_migration.sql");
+            let ddl = include_str!("../../../../toasty/migrations/20261119_122903_migration.sql");
             client
                 .batch_execute(&ddl)
                 .await

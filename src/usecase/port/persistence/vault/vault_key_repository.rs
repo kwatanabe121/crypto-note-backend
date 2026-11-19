@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -17,6 +18,13 @@ pub trait VaultKeyRepository {
         vault_key_id: Uuid,
         user_id: Uuid,
     ) -> Result<(VaultKey, VaultKeyWrap)>;
+
+    async fn verify_sign(
+        &mut self,
+        vault_key_id: Uuid,
+        data: ByteArray,
+        sign: &[u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
 }
 
 #[async_trait]
@@ -28,6 +36,15 @@ impl<T: VaultKeyRepository + Send> VaultKeyRepository for &mut T {
     ) -> Result<(VaultKey, VaultKeyWrap)> {
         T::get_vault_key_wrap(&mut **self, vault_key_id, user_id).await
     }
+
+    async fn verify_sign(
+        &mut self,
+        vault_key_id: Uuid,
+        data: ByteArray,
+        sign: &[u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
+        T::verify_sign(&mut **self, vault_key_id, data, sign).await
+    }
 }
 
 #[cfg_attr(test, mockall::automock)]
@@ -37,6 +54,8 @@ pub trait TransactionalVaultKeyRepository {
         &mut self,
         vault_id: Uuid,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
         wrapper_user_master_key_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(VaultKey, VaultKeyWrap)>;
@@ -48,6 +67,8 @@ impl<T: TransactionalVaultKeyRepository + Send> TransactionalVaultKeyRepository 
         &mut self,
         vault_id: Uuid,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
         wrapper_user_master_key_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(VaultKey, VaultKeyWrap)> {
@@ -55,6 +76,8 @@ impl<T: TransactionalVaultKeyRepository + Send> TransactionalVaultKeyRepository 
             &mut **self,
             vault_id,
             vault_name,
+            sign_key_seed_wrap,
+            sign_public_key,
             wrapper_user_master_key_id,
             key_wrap,
         )

@@ -14,6 +14,18 @@ pub struct PostCreateVaultRequest {
     #[serde(rename = "vaultNameBase64")]
     pub vault_name_base64: String,
 
+    #[serde(rename = "signKeySeedWrapBase64")]
+    pub sign_key_seed_wrap_base64: String,
+
+    #[serde(rename = "signPublicKeyBase64")]
+    pub sign_public_key_base64: String,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
+
     #[serde(rename = "vaultKeyWrapBase64")]
     pub vault_key_wrap_base64: String,
 
@@ -48,6 +60,8 @@ pub struct PostCreateNodeRequest {
     pub vault_key_id: Uuid,
     pub metadata_base64: String,
     pub content: Option<ByteArray>,
+    pub challenge_id: Uuid,
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]
@@ -65,6 +79,12 @@ struct PostCreateNodeRequestWithoutContent {
 
     #[serde(rename = "metadataBase64")]
     pub metadata_base64: String,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
 impl TryFrom<&[u8]> for PostCreateNodeRequest {
@@ -83,6 +103,8 @@ impl TryFrom<&[u8]> for PostCreateNodeRequest {
             vault_key_id: json.vault_key_id,
             metadata_base64: json.metadata_base64,
             content: content.map(|bytes| bytes.to_vec()),
+            challenge_id: json.challenge_id,
+            sign_base64: json.sign_base64,
         })
     }
 }
@@ -92,11 +114,13 @@ pub struct GetNodeRevisionRequest {
     pub node_id: Uuid,
 }
 
-pub struct PostAddNewRevisionRequeste {
+pub struct PostAddNewRevisionRequest {
     pub node_id: Uuid,
     pub vault_key_id: Uuid,
     pub metadata_base64: Option<String>,
     pub content: Option<ByteArray>,
+    pub challenge_id: Uuid,
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]
@@ -109,9 +133,15 @@ struct PostAddNewRevisionRequestWithoutContent {
 
     #[serde(rename = "metadataBase64")]
     pub metadata_base64: Option<String>,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
-impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
+impl TryFrom<&[u8]> for PostAddNewRevisionRequest {
     type Error = UsecaseError;
 
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
@@ -125,6 +155,8 @@ impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
             vault_key_id: json.vault_key_id,
             metadata_base64: json.metadata_base64,
             content: content.map(|bytes| bytes.to_vec()),
+            challenge_id: json.challenge_id,
+            sign_base64: json.sign_base64,
         })
     }
 }
@@ -140,6 +172,12 @@ pub struct GetNodePayloadRequest {
 pub struct DeleteNodeRequestParameter {
     #[serde(rename = "nodeId")]
     pub node_id: Uuid,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]
@@ -149,10 +187,22 @@ pub struct DeleteRevisionRequestParameter {
 
     #[serde(rename = "serialNumber")]
     pub serial_number: u64,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]
 pub struct DeleteVaultRequestParameter {
     #[serde(rename = "vaultId")]
     pub vault_id: Uuid,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }

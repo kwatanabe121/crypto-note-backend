@@ -4,13 +4,17 @@ use axum::{
     extract::{Path, State},
     routing::{delete, get, post},
 };
+use ed25519_dalek::SIGNATURE_LENGTH;
 
 use crate::{
-    presentation::vault::request::{
-        DeleteNodeRequestParameter, DeleteRevisionRequestParameter, DeleteVaultRequestParameter,
-        GetDirectoryNodeContentRequest, GetNodePayloadRequest, GetNodeRequest,
-        GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
-        PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+    presentation::vault::{
+        request::{
+            DeleteNodeRequestParameter, DeleteRevisionRequestParameter,
+            DeleteVaultRequestParameter, GetDirectoryNodeContentRequest, GetNodePayloadRequest,
+            GetNodeRequest, GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
+            PostAddNewRevisionRequest, PostCreateNodeRequest, PostCreateVaultRequest,
+        },
+        response::PostRequestChallengeResponseParameter,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
@@ -26,7 +30,7 @@ use crate::{
         },
         service::dto::user_session::SessionInfo,
     },
-    utility::base64::base64decode,
+    utility::base64::{base64decode, base64encode},
 };
 
 #[derive(Clone)]
@@ -39,6 +43,7 @@ where
     V: VaultServiceInterface + Clone + Send + Sync + 'static,
 {
     Router::new()
+        .route("/request_challenge", post(request_challenge::<V>))
         .route(
             "/node/{node_id}/{serial_number}/payload/{vault_key_id}",
             get(get_node_payload::<V>),
@@ -80,6 +85,10 @@ async fn create_vault<V: VaultServiceInterface>(
 ) -> Result<Json<Vault>, UsecaseError> {
     let PostCreateVaultRequest {
         vault_name_base64,
+        sign_key_seed_wrap_base64,
+        sign_public_key_base64,
+        challenge_id,
+        sign_base64,
         vault_key_wrap_base64,
         wrapper_user_master_key_id,
     } = req;
@@ -87,13 +96,28 @@ async fn create_vault<V: VaultServiceInterface>(
     // base64デコード
     let vault_name = base64decode(vault_name_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign_key_seed_wrap = base64decode(sign_key_seed_wrap_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign_public_key = base64decode(sign_public_key_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
     let vault_key_wrap = base64decode(vault_key_wrap_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+
+    // 署名のバイト長チェック
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
 
     let vault = state
         .vault_service
         .create_vault(
             vault_name,
+            sign_key_seed_wrap,
+            sign_public_key,
+            challenge_id,
+            sign,
             vault_key_wrap,
             session_info.user_id,
             wrapper_user_master_key_id,
@@ -199,6 +223,8 @@ async fn create_node<V: VaultServiceInterface>(
         vault_key_id,
         metadata_base64,
         content,
+        challenge_id,
+        sign_base64,
     } = PostCreateNodeRequest::try_from(body.as_ref())?;
 
     // メモリ節約のためドロップ
@@ -216,6 +242,11 @@ async fn create_node<V: VaultServiceInterface>(
     let metadata = base64decode(metadata_base64)
         .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
 
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     // 権限チェック
     let is_authorized = state
         .vault_service
@@ -227,7 +258,16 @@ async fn create_node<V: VaultServiceInterface>(
 
     let node = state
         .vault_service
-        .create_node(vault_id, kind, parent_id, vault_key_id, metadata, content)
+        .create_node(
+            vault_id,
+            kind,
+            parent_id,
+            vault_key_id,
+            metadata,
+            content,
+            challenge_id,
+            sign,
+        )
         .await?;
 
     Ok(Json(node))
@@ -257,12 +297,14 @@ async fn add_new_revision<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
     body: Bytes,
 ) -> Result<Json<LatestNodeRevision>, UsecaseError> {
-    let PostAddNewRevisionRequeste {
+    let PostAddNewRevisionRequest {
         node_id,
         vault_key_id,
         metadata_base64,
         content,
-    } = PostAddNewRevisionRequeste::try_from(body.as_ref())?;
+        challenge_id,
+        sign_base64,
+    } = PostAddNewRevisionRequest::try_from(body.as_ref())?;
 
     // バリデーション
     if metadata_base64.is_none() && content.is_none() {
@@ -278,6 +320,10 @@ async fn add_new_revision<V: VaultServiceInterface>(
     } else {
         None
     };
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
 
     // 権限チェック
     let is_authorized = state
@@ -290,7 +336,7 @@ async fn add_new_revision<V: VaultServiceInterface>(
 
     let latest_node_revision = state
         .vault_service
-        .add_new_revision(node_id, vault_key_id, metadata, content)
+        .add_new_revision(node_id, vault_key_id, metadata, content, challenge_id, sign)
         .await?;
 
     Ok(Json(latest_node_revision))
@@ -330,7 +376,17 @@ async fn delete_node<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
-    state.vault_service.delete_node(req.node_id).await
+    // base64デコード
+    let sign = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
+    state
+        .vault_service
+        .delete_node(req.node_id, req.challenge_id, sign)
+        .await
 }
 
 async fn delete_revision<V: VaultServiceInterface>(
@@ -347,9 +403,16 @@ async fn delete_revision<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
+    // base64デコード
+    let sign = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     state
         .vault_service
-        .delete_revision(req.node_id, req.serial_number)
+        .delete_revision(req.node_id, req.serial_number, req.challenge_id, sign)
         .await
 }
 
@@ -358,6 +421,12 @@ async fn delete_vault<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
     Json(req): Json<DeleteVaultRequestParameter>,
 ) -> Result<(), UsecaseError> {
+    // base64デコード
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     // 権限チェック
     let is_authorized = state
         .vault_service
@@ -367,7 +436,21 @@ async fn delete_vault<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
-    state.vault_service.delete_vault(req.vault_id).await
+    state
+        .vault_service
+        .delete_vault(req.vault_id, req.challenge_id, sign)
+        .await
+}
+
+async fn request_challenge<V: VaultServiceInterface>(
+    State(mut state): State<VaultHandlerState<V>>,
+) -> Result<Json<PostRequestChallengeResponseParameter>, UsecaseError> {
+    let (id, challenge) = state.vault_service.issue_challenge().await?;
+
+    Ok(Json(PostRequestChallengeResponseParameter {
+        challenge_id: id,
+        challenge_base64: base64encode(challenge),
+    }))
 }
 
 #[cfg(test)]

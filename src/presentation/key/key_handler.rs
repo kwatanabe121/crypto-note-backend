@@ -67,5 +67,6 @@ async fn get_vault_key_wrap<K: KeyServiceInterface>(
         wrapper_user_master_key_id: key_wrap.wrapper_user_master_key_id,
         key_wrap: base64encode(key_wrap.key_wrap),
         vault_name: base64encode(vault_key.vault_name),
+        sign_key_seed_wrap: base64encode(vault_key.sign_key_seed_wrap),
     }))
 }

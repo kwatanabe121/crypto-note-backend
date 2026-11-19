@@ -5,11 +5,12 @@ use crate::infrastructure::persistence::toasty::model::{
         users::UsersRecord, webauthn_requests::WebAuthnRequestsRecord,
     },
     vault::{
-        content_payloads::ContentPayloadsRecord, contents::ContentsRecord,
-        metadata::MetadataRecord, metadata_payloads::MetadataPayloadsRecord,
-        node_revisions::NodeRevisionsRecord, nodes::NodesRecord,
-        s3_deletion_tasks::S3DeletionTasksRecord, s3_upload_tasks::S3UploadTasksRecord,
-        vault_key_wraps::VaultKeyWrapsRecord, vault_keys::VaultKeysRecord, vaults::VaultsRecord,
+        challenge::ChallengesRecord, content_payloads::ContentPayloadsRecord,
+        contents::ContentsRecord, metadata::MetadataRecord,
+        metadata_payloads::MetadataPayloadsRecord, node_revisions::NodeRevisionsRecord,
+        nodes::NodesRecord, s3_deletion_tasks::S3DeletionTasksRecord,
+        s3_upload_tasks::S3UploadTasksRecord, vault_key_wraps::VaultKeyWrapsRecord,
+        vault_keys::VaultKeysRecord, vaults::VaultsRecord,
     },
 };
 
@@ -40,6 +41,7 @@ pub fn migration_models() -> toasty::ModelSet {
         VaultKeysRecord,
         VaultsRecord,
         S3DeletionTasksRecord,
-        S3UploadTasksRecord
+        S3UploadTasksRecord,
+        ChallengesRecord,
     )
 }

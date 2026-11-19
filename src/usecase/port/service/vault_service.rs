@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use ed25519_dalek::SIGNATURE_LENGTH;
 use uuid::Uuid;
 
 use crate::usecase::{
@@ -11,6 +12,8 @@ use crate::usecase::{
         },
     },
 };
+
+pub const CHALLENGE_SIZE_IN_BYTE: usize = 32;
 
 #[mockall::automock]
 #[async_trait]
@@ -26,6 +29,10 @@ pub trait VaultServiceInterface {
     async fn create_vault(
         &mut self,
         vault_name: ByteArray,
+        sign_key_seed_wrap: ByteArray,
+        sign_public_key: ByteArray,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
         vault_key_wrap: ByteArray,
         user_id: Uuid,
         wrapper_user_master_key_id: Uuid,
@@ -47,7 +54,12 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
     ) -> Result<ByteArray>;
 
-    async fn delete_vault(&mut self, vault_id: Uuid) -> Result<()>;
+    async fn delete_vault(
+        &mut self,
+        vault_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
 
     async fn create_node(
         &mut self,
@@ -57,6 +69,8 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
         metadata: ByteArray,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<Node>;
 
     async fn add_new_revision(
@@ -65,9 +79,24 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision>;
 
-    async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
+    async fn delete_node(
+        &mut self,
+        node_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
 
-    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()>;
+    async fn delete_revision(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
+
+    async fn issue_challenge(&mut self) -> Result<(Uuid, ByteArray)>;
 }

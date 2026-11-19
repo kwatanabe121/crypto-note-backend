@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
+use ed25519_dalek::{Signer, SigningKey};
 use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
@@ -16,8 +17,11 @@ use crate::{
     },
     usecase::{
         error::{DbError, UsecaseError},
-        port::persistence::vault::vault_key_repository::TransactionalVaultKeyRepository,
+        port::persistence::vault::vault_key_repository::{
+            TransactionalVaultKeyRepository, VaultKeyRepository,
+        },
     },
+    utility::rand::generate_random_bytes,
 };
 
 #[test]
@@ -38,6 +42,8 @@ fn create_vault_key() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
                     b"vault_name".to_vec(),
+                    b"sign_key_seed_wrap".to_vec(),
+                    b"sign_public_key".to_vec(),
                     Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
                     b"key_wrap".to_vec(),
                 )
@@ -65,6 +71,14 @@ fn create_vault_key() {
         assert_eq!(
             vault_key.get::<&str, Vec<u8>>("vault_name"),
             b"vault_name".to_vec()
+        );
+        assert_eq!(
+            vault_key.get::<&str, Vec<u8>>("sign_key_seed_wrap"),
+            b"sign_key_seed_wrap".to_vec()
+        );
+        assert_eq!(
+            vault_key.get::<&str, Vec<u8>>("sign_public_key"),
+            b"sign_public_key".to_vec()
         );
         assert!(start <= vault_key.get::<&str, DateTime<Utc>>("created_at"));
         assert!(vault_key.get::<&str, DateTime<Utc>>("created_at") <= end);
@@ -110,6 +124,8 @@ fn check_vault_key_foreign_key_constraint() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-0000000000aa").unwrap(),
                     b"vault_name".to_vec(),
+                    b"sign_key_seed_wrap".to_vec(),
+                    b"sign_public_key".to_vec(),
                     Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
                     b"key_wrap".to_vec(),
                 )
@@ -132,6 +148,8 @@ fn check_vault_key_foreign_key_constraint() {
                 .create_vault_key(
                     Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
                     b"vault_name".to_vec(),
+                    b"sign_key_seed_wrap".to_vec(),
+                    b"sign_public_key".to_vec(),
                     Uuid::from_str("00000000-0000-0000-0001-0000000000aa").unwrap(),
                     b"key_wrap".to_vec(),
                 )
@@ -140,5 +158,87 @@ fn check_vault_key_foreign_key_constraint() {
 
             assert!(is_query_failed);
         }
+    });
+}
+
+#[test]
+fn verify_sign() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        let seed: [u8; 32] = generate_random_bytes(32).unwrap().try_into().unwrap();
+        let signing_key = SigningKey::from_bytes(&seed);
+        let message = b"message for validation test";
+        let sign = signing_key.sign(message);
+
+        let vault_key = {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyVaultKeyRepository::new(&mut tx);
+
+            let (vault_key, _vault_key_wrap) = repository
+                .create_vault_key(
+                    Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
+                    b"vault_name".to_vec(),
+                    b"sign_key_seed_wrap".to_vec(),
+                    signing_key.verifying_key().to_bytes().to_vec(),
+                    Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
+                    b"key_wrap".to_vec(),
+                )
+                .await
+                .unwrap();
+
+            tx.commit().await.unwrap();
+
+            vault_key
+        };
+
+        let mut repository = ToastyVaultKeyRepository::new(test_db.toasty_db().await);
+        repository
+            .verify_sign(vault_key.id, message.to_vec(), &sign.to_bytes())
+            .await
+            .unwrap();
+    });
+}
+
+#[test]
+fn verify_sign_err() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let mut test_db = TestDb::new().await;
+        test_db.execute_sql(SEED_TEST_USER_SQL).await;
+        test_db.execute_sql(SEED_TEST_VAULT_SQL).await;
+
+        let seed: [u8; 32] = generate_random_bytes(32).unwrap().try_into().unwrap();
+        let signing_key = SigningKey::from_bytes(&seed);
+        let message = b"message for validation test";
+        let sign: [u8; 64] = generate_random_bytes(64).unwrap().try_into().unwrap();
+
+        let vault_key = {
+            let mut tx = test_db.toasty_db().await.transaction().await.unwrap();
+            let mut repository = ToastyVaultKeyRepository::new(&mut tx);
+
+            let (vault_key, _vault_key_wrap) = repository
+                .create_vault_key(
+                    Uuid::from_str("11111111-0000-0000-0000-000000000000").unwrap(),
+                    b"vault_name".to_vec(),
+                    b"sign_key_seed_wrap".to_vec(),
+                    signing_key.verifying_key().to_bytes().to_vec(),
+                    Uuid::from_str("00000000-0000-0000-0001-000000000000").unwrap(),
+                    b"key_wrap".to_vec(),
+                )
+                .await
+                .unwrap();
+
+            tx.commit().await.unwrap();
+
+            vault_key
+        };
+
+        let mut repository = ToastyVaultKeyRepository::new(test_db.toasty_db().await);
+        repository
+            .verify_sign(vault_key.id, message.to_vec(), &sign)
+            .await
+            .unwrap_err();
     });
 }

@@ -23,4 +23,7 @@ pub struct GetVaultKeyResponseParameter {
 
     #[serde(rename = "vaultName")]
     pub vault_name: String,
+
+    #[serde(rename = "signKeySeedWrap")]
+    pub sign_key_seed_wrap: String,
 }

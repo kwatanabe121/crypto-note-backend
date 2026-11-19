@@ -1,3 +1,4 @@
+pub mod challenge;
 pub mod content_payloads;
 pub mod contents;
 pub mod metadata;
