@@ -352,10 +352,36 @@ where
             .await
     }
 
-    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+    async fn delete_revision(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
+                    let node = repository
+                        .node()
+                        .get_node_with_latest_revision(node_id)
+                        .await?;
+                    let vault = repository.vault().get_vault(node.vault_id).await?;
+
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![
+                        challenge,
+                        node_id.as_bytes().to_vec(),
+                        serial_number.to_be_bytes().to_vec(),
+                    ]
+                    .concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault.current_vault_key_id, message, &sign)
+                        .await?;
+
+                    // リビジョン削除
                     repository
                         .trn_node()
                         .delete_revision(node_id, serial_number)

@@ -1842,6 +1842,58 @@ fn delete_revision() {
         vault_service
             .transaction
             .repository
+            .node
+            .expect_get_node_with_latest_revision()
+            .once()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 113,
+                    metadata_payload: Some(b"metadata_payload".to_vec()),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .trn_node
             .expect_delete_revision()
             .once()
@@ -1853,7 +1905,12 @@ fn delete_revision() {
 
         // テスト実行
         vault_service
-            .delete_revision(node_id, serial_number)
+            .delete_revision(
+                node_id,
+                serial_number,
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
             .await
             .unwrap();
     });
@@ -1873,6 +1930,58 @@ fn delete_revision_error() {
         vault_service
             .transaction
             .repository
+            .node
+            .expect_get_node_with_latest_revision()
+            .once()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 113,
+                    metadata_payload: Some(b"metadata_payload".to_vec()),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .trn_node
             .expect_delete_revision()
             .once()
@@ -1880,9 +1989,104 @@ fn delete_revision_error() {
 
         // テスト実行
         let is_internal_server_error = vault_service
-            .delete_revision(node_id, serial_number)
+            .delete_revision(
+                node_id,
+                serial_number,
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
         assert!(is_internal_server_error);
+    });
+}
+
+#[test]
+fn delete_revision_verification_error() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let repository = MockRepository::new();
+        let transaction = TestTransactionRunner::new(repository);
+        let repository = MockRepository::new();
+        let mut vault_service = VaultService::new(repository, transaction);
+
+        let node_id = Uuid::now_v7();
+        let serial_number = 13;
+
+        vault_service
+            .transaction
+            .repository
+            .node
+            .expect_get_node_with_latest_revision()
+            .once()
+            .returning(|_| {
+                Ok(LatestNodeRevision {
+                    node_id: Uuid::now_v7(),
+                    vault_id: Uuid::now_v7(),
+                    vault_key_id: Uuid::now_v7(),
+                    parent_id: Some(Uuid::now_v7()),
+                    kind: NodeKind::File,
+                    created_at: Utc::now(),
+                    updated_at: Some(Utc::now()),
+                    serial_number: 113,
+                    metadata_payload: Some(b"metadata_payload".to_vec()),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .vault
+            .expect_get_vault()
+            .once()
+            .returning(|_| {
+                Ok(Vault {
+                    id: Uuid::now_v7(),
+                    owner_user_id: Uuid::now_v7(),
+                    current_vault_key_id: Uuid::now_v7(),
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| {
+                Err(UsecaseError::Verification(
+                    VerificationError::FailedToVerifySignature,
+                ))
+            });
+
+        vault_service
+            .transaction
+            .repository
+            .trn_node
+            .expect_delete_revision()
+            .never();
+
+        // テスト実行
+        let is_verification_error = vault_service
+            .delete_revision(
+                node_id,
+                serial_number,
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
+            )
+            .await
+            .is_err_and(|err| {
+                err == UsecaseError::Verification(VerificationError::FailedToVerifySignature)
+            });
+        assert!(is_verification_error);
     });
 }

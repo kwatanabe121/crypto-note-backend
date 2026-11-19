@@ -188,10 +188,16 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
     }
 
-    async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
+    async fn delete_revision(
+        &mut self,
+        node_id: Uuid,
+        serial_number: u64,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
         self.lock()
             .await
-            .delete_revision(node_id, serial_number)
+            .delete_revision(node_id, serial_number, challenge_id, sign)
             .await
     }
 
@@ -2375,6 +2381,8 @@ fn delete_revision() {
         let node_id = Uuid::now_v7();
         let serial_number = 113;
         let user_id = Uuid::now_v7();
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123".clone();
 
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
@@ -2388,9 +2396,11 @@ fn delete_revision() {
         vault_service
             .expect_delete_revision()
             .once()
-            .returning(move |nid, num| {
+            .returning(move |nid, num, cid, s| {
                 assert_eq!(nid, node_id);
                 assert_eq!(num, serial_number);
+                assert_eq!(cid, challenge_id);
+                assert_eq!(s, sign);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -2408,7 +2418,9 @@ fn delete_revision() {
             .body(Body::from(
                 serde_json::json!({
                     "nodeId": node_id,
-                    "serialNumber": serial_number
+                    "serialNumber": serial_number,
+                    "challengeId": challenge_id,
+                    "signBase64": base64encode(sign.to_vec()),
                 })
                 .to_string(),
             ))
@@ -2446,7 +2458,9 @@ fn delete_revision_forbidden() {
             .body(Body::from(
                 serde_json::json!({
                     "nodeId": node_id,
-                    "serialNumber": serial_number
+                    "serialNumber": serial_number,
+                    "challengeId": Uuid::now_v7(),
+                    "signBase64": base64encode(b"0123456789012345678901234567890123456789012345678901234567890123".to_vec()),
                 })
                 .to_string(),
             ))

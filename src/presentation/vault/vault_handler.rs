@@ -403,9 +403,16 @@ async fn delete_revision<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
+    // base64デコード
+    let sign = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
     state
         .vault_service
-        .delete_revision(req.node_id, req.serial_number)
+        .delete_revision(req.node_id, req.serial_number, req.challenge_id, sign)
         .await
 }
 
