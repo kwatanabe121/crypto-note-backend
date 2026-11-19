@@ -176,8 +176,16 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
             .await
     }
 
-    async fn delete_node(&mut self, node_id: Uuid) -> Result<()> {
-        self.lock().await.delete_node(node_id).await
+    async fn delete_node(
+        &mut self,
+        node_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
+        self.lock()
+            .await
+            .delete_node(node_id, challenge_id, sign)
+            .await
     }
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()> {
@@ -2276,6 +2284,8 @@ fn delete_node() {
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let node_id = Uuid::now_v7();
         let user_id = Uuid::now_v7();
+        let challenge_id = Uuid::now_v7();
+        let sign = b"0123456789012345678901234567890123456789012345678901234567890123".clone();
 
         let mut vault_service = MockVaultServiceInterface::new();
         vault_service
@@ -2289,8 +2299,10 @@ fn delete_node() {
         vault_service
             .expect_delete_node()
             .once()
-            .returning(move |nid| {
+            .returning(move |nid, cid, s| {
                 assert_eq!(nid, node_id);
+                assert_eq!(cid, challenge_id);
+                assert_eq!(s, sign);
                 Ok(())
             });
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
@@ -2307,7 +2319,9 @@ fn delete_node() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "nodeId": node_id
+                    "nodeId": node_id,
+                    "challengeId": challenge_id,
+                    "signBase64": base64encode(sign.to_vec()),
                 })
                 .to_string(),
             ))
@@ -2343,7 +2357,9 @@ fn delete_forbidden() {
             })
             .body(Body::from(
                 serde_json::json!({
-                    "nodeId": node_id
+                    "nodeId": node_id,
+                    "challengeId": Uuid::now_v7(),
+                    "signBase64": base64encode(b"0123456789012345678901234567890123456789012345678901234567890123".to_vec())
                 })
                 .to_string(),
             ))

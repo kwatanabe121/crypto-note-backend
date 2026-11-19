@@ -172,6 +172,12 @@ pub struct GetNodePayloadRequest {
 pub struct DeleteNodeRequestParameter {
     #[serde(rename = "nodeId")]
     pub node_id: Uuid,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]

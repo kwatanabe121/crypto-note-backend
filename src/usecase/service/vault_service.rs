@@ -9,7 +9,7 @@ use crate::{
             persistence::{
                 dto::ByteArray,
                 repository_interface::{
-                    HasAllRepository, HasNonTransactionalRepository,
+                    HasAllRepository, HasNodeRepository, HasNonTransactionalRepository,
                     HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
                     HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
                     HasVaultKeyRepository, HasVaultRepository,
@@ -322,10 +322,32 @@ where
             .await
     }
 
-    async fn delete_node(&mut self, node_id: Uuid) -> Result<()> {
+    async fn delete_node(
+        &mut self,
+        node_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()> {
         self.transaction
             .run(move |repository| {
-                Box::pin(async move { repository.trn_node().delete_node(node_id).await })
+                Box::pin(async move {
+                    let node = repository
+                        .node()
+                        .get_node_with_latest_revision(node_id)
+                        .await?;
+                    let vault = repository.vault().get_vault(node.vault_id).await?;
+
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![challenge, node_id.as_bytes().to_vec()].concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault.current_vault_key_id, message, &sign)
+                        .await?;
+
+                    // ノード削除
+                    repository.trn_node().delete_node(node_id).await
+                })
             })
             .await
     }

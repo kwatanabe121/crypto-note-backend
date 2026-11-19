@@ -83,7 +83,12 @@ pub trait VaultServiceInterface {
         sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision>;
 
-    async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;
+    async fn delete_node(
+        &mut self,
+        node_id: Uuid,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
+    ) -> Result<()>;
 
     async fn delete_revision(&mut self, node_id: Uuid, serial_number: u64) -> Result<()>;
 

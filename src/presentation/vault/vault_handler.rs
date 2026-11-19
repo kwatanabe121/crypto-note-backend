@@ -376,7 +376,17 @@ async fn delete_node<V: VaultServiceInterface>(
         return Err(UsecaseError::Forbidden);
     }
 
-    state.vault_service.delete_node(req.node_id).await
+    // base64デコード
+    let sign = base64decode(req.sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+    let sign: [u8; SIGNATURE_LENGTH] = sign
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
+
+    state
+        .vault_service
+        .delete_node(req.node_id, req.challenge_id, sign)
+        .await
 }
 
 async fn delete_revision<V: VaultServiceInterface>(
