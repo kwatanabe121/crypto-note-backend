@@ -65,6 +65,7 @@ impl<'a, E: Executor> ChallengeRepository for ToastyChallengeRepository<'a, E> {
 #[async_trait]
 impl<'a, 'tx> TransactionalChallengeRepository for ToastyChallengeRepository<'a, Transaction<'tx>> {
     async fn consume(&mut self, challenge_id: Uuid) -> Result<ByteArray> {
+        self.lock_challenge(challenge_id).await?;
         let challenge_record = ChallengesRecord::filter_by_id(challenge_id)
             .filter(ChallengesRecord::fields().revoked_at().is_none())
             .filter(
@@ -89,5 +90,21 @@ impl<'a, 'tx> TransactionalChallengeRepository for ToastyChallengeRepository<'a,
             .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
         Ok(challenge_record.challenge)
+    }
+}
+
+impl<'a, 'tx> ToastyChallengeRepository<'a, Transaction<'tx>> {
+    async fn lock_challenge(&mut self, challenge_id: Uuid) -> Result<()> {
+        let rows = toasty::sql::query("SELECT id FROM \"challenges\" WHERE id = $1 FOR UPDATE")
+            .bind(challenge_id)
+            .exec(self.executor)
+            .await
+            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        if rows.len() == 0 {
+            return Err(UsecaseError::Db(DbError::RecordNotFound));
+        }
+
+        Ok(())
     }
 }
