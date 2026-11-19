@@ -114,11 +114,13 @@ pub struct GetNodeRevisionRequest {
     pub node_id: Uuid,
 }
 
-pub struct PostAddNewRevisionRequeste {
+pub struct PostAddNewRevisionRequest {
     pub node_id: Uuid,
     pub vault_key_id: Uuid,
     pub metadata_base64: Option<String>,
     pub content: Option<ByteArray>,
+    pub challenge_id: Uuid,
+    pub sign_base64: String,
 }
 
 #[derive(Deserialize)]
@@ -131,9 +133,15 @@ struct PostAddNewRevisionRequestWithoutContent {
 
     #[serde(rename = "metadataBase64")]
     pub metadata_base64: Option<String>,
+
+    #[serde(rename = "challengeId")]
+    pub challenge_id: Uuid,
+
+    #[serde(rename = "signBase64")]
+    pub sign_base64: String,
 }
 
-impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
+impl TryFrom<&[u8]> for PostAddNewRevisionRequest {
     type Error = UsecaseError;
 
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
@@ -147,6 +155,8 @@ impl TryFrom<&[u8]> for PostAddNewRevisionRequeste {
             vault_key_id: json.vault_key_id,
             metadata_base64: json.metadata_base64,
             content: content.map(|bytes| bytes.to_vec()),
+            challenge_id: json.challenge_id,
+            sign_base64: json.sign_base64,
         })
     }
 }

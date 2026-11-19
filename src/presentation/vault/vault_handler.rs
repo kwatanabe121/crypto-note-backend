@@ -12,7 +12,7 @@ use crate::{
             DeleteNodeRequestParameter, DeleteRevisionRequestParameter,
             DeleteVaultRequestParameter, GetDirectoryNodeContentRequest, GetNodePayloadRequest,
             GetNodeRequest, GetNodeRevisionRequest, GetVaultContentRequest, GetVaultRequest,
-            PostAddNewRevisionRequeste, PostCreateNodeRequest, PostCreateVaultRequest,
+            PostAddNewRevisionRequest, PostCreateNodeRequest, PostCreateVaultRequest,
         },
         response::PostRequestChallengeResponseParameter,
     },
@@ -297,12 +297,14 @@ async fn add_new_revision<V: VaultServiceInterface>(
     State(mut state): State<VaultHandlerState<V>>,
     body: Bytes,
 ) -> Result<Json<LatestNodeRevision>, UsecaseError> {
-    let PostAddNewRevisionRequeste {
+    let PostAddNewRevisionRequest {
         node_id,
         vault_key_id,
         metadata_base64,
         content,
-    } = PostAddNewRevisionRequeste::try_from(body.as_ref())?;
+        challenge_id,
+        sign_base64,
+    } = PostAddNewRevisionRequest::try_from(body.as_ref())?;
 
     // バリデーション
     if metadata_base64.is_none() && content.is_none() {
@@ -318,6 +320,10 @@ async fn add_new_revision<V: VaultServiceInterface>(
     } else {
         None
     };
+    let sign: [u8; SIGNATURE_LENGTH] = base64decode(sign_base64)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?
+        .try_into()
+        .map_err(|_| UsecaseError::Validation(ValidationError::InvalidRequestParameter))?;
 
     // 権限チェック
     let is_authorized = state
@@ -330,7 +336,7 @@ async fn add_new_revision<V: VaultServiceInterface>(
 
     let latest_node_revision = state
         .vault_service
-        .add_new_revision(node_id, vault_key_id, metadata, content)
+        .add_new_revision(node_id, vault_key_id, metadata, content, challenge_id, sign)
         .await?;
 
     Ok(Json(latest_node_revision))

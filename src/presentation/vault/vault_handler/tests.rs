@@ -167,10 +167,12 @@ impl VaultServiceInterface for Arc<Mutex<MockVaultServiceInterface>> {
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision> {
         self.lock()
             .await
-            .add_new_revision(node_id, vault_key_id, metadata, content)
+            .add_new_revision(node_id, vault_key_id, metadata, content, challenge_id, sign)
             .await
     }
 
@@ -1615,15 +1617,20 @@ fn add_new_revision() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1677,10 +1684,15 @@ fn add_new_revision_forbidden() {
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1740,15 +1752,20 @@ fn add_new_revision_update_metadata_only() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1810,15 +1827,20 @@ fn add_new_revision_update_content_only() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Ok(revision_to_be_returned_clone.clone()));
+            .returning(move |_, _, _, _, _, _| Ok(revision_to_be_returned_clone.clone()));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1866,10 +1888,15 @@ fn add_new_revision_validation() {
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -1921,11 +1948,13 @@ fn add_new_revision_validation() {
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
         // リクエストパラメータ不正
-        let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        // let metadata_base64 = base64encode(b"metadata_base64".to_vec());
         let json = serde_json::json!({
-            "noddeId": Uuid::now_v7(),
+            "noddeId": Uuid::now_v7(), // タイポ
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()
@@ -2040,15 +2069,20 @@ fn add_new_revision_service_error() {
         vault_service
             .expect_add_new_revision()
             .once()
-            .returning(move |_, _, _, _| Err(UsecaseError::InternalServerError));
+            .returning(move |_, _, _, _, _, _| Err(UsecaseError::InternalServerError));
         let router = create_vault_handler(Arc::new(Mutex::new(vault_service)));
 
         // リクエストボディ作成
         let metadata_base64 = base64encode(b"metadata_base64".to_vec());
+        let sign_base64 = base64encode(
+            b"0123456789012345678901234567890123456789012345678901234567890123".to_vec(),
+        );
         let json = serde_json::json!({
             "nodeId": Uuid::now_v7(),
             "vaultKeyId": Uuid::now_v7(),
-            "metadataBase64": metadata_base64
+            "metadataBase64": metadata_base64,
+            "challengeId": Uuid::now_v7(),
+            "signBase64": sign_base64,
         })
         .to_string()
         .as_bytes()

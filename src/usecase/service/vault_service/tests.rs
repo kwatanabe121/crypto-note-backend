@@ -1008,6 +1008,22 @@ fn update_node_metadata_and_content() {
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
             vault_id: Uuid::now_v7(),
@@ -1055,6 +1071,8 @@ fn update_node_metadata_and_content() {
                 vault_key_id_to_be_passed,
                 Some(metadata_payload_to_be_passed),
                 Some(content_payload_to_be_passed),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .unwrap();
@@ -1109,6 +1127,22 @@ fn update_node_content_only() {
             .once()
             .returning(move |_, _| Ok(content_payload_id_to_be_issued));
 
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
             vault_id: Uuid::now_v7(),
@@ -1154,6 +1188,8 @@ fn update_node_content_only() {
                 vault_key_id_to_be_passed,
                 None,
                 Some(content_payload_to_be_passed),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .unwrap();
@@ -1205,6 +1241,22 @@ fn update_node_metadata_only() {
             .expect_issue_content_payload_id()
             .never();
 
+        vault_service
+            .transaction
+            .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
         let latest_node_revision_to_be_returned = LatestNodeRevision {
             node_id: Uuid::now_v7(),
             vault_id: Uuid::now_v7(),
@@ -1244,6 +1296,8 @@ fn update_node_metadata_only() {
                 vault_key_id_to_be_passed,
                 Some(metadata_payload_to_be_passed),
                 None,
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .unwrap();
@@ -1298,6 +1352,20 @@ fn update_node_failed_to_issue_content_payload_id() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .never();
+
+        vault_service
+            .transaction
+            .repository
             .trn_node
             .expect_add_new_revision()
             .never();
@@ -1308,6 +1376,8 @@ fn update_node_failed_to_issue_content_payload_id() {
                 Uuid::now_v7(),
                 Some(generate_random_bytes(11).unwrap()),
                 Some(generate_random_bytes(13).unwrap()),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);
@@ -1365,6 +1435,22 @@ fn update_node_failed_to_add_new_revision() {
         vault_service
             .transaction
             .repository
+            .trn_challenge
+            .expect_consume()
+            .once()
+            .returning(|_| Ok(Vec::new()));
+
+        vault_service
+            .transaction
+            .repository
+            .vault_key
+            .expect_verify_sign()
+            .once()
+            .returning(|_, _, _| Ok(()));
+
+        vault_service
+            .transaction
+            .repository
             .trn_node
             .expect_add_new_revision()
             .once()
@@ -1376,6 +1462,8 @@ fn update_node_failed_to_add_new_revision() {
                 Uuid::now_v7(),
                 Some(generate_random_bytes(11).unwrap()),
                 Some(generate_random_bytes(13).unwrap()),
+                Uuid::now_v7(),
+                b"0123456789012345678901234567890123456789012345678901234567890123".clone(),
             )
             .await
             .is_err_and(|err| err == UsecaseError::InternalServerError);

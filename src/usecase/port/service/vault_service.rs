@@ -79,6 +79,8 @@ pub trait VaultServiceInterface {
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision>;
 
     async fn delete_node(&mut self, node_id: Uuid) -> Result<()>;

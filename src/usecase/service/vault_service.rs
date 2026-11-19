@@ -265,6 +265,8 @@ where
         vault_key_id: Uuid,
         metadata: Option<ByteArray>,
         content: Option<ByteArray>,
+        challenge_id: Uuid,
+        sign: [u8; SIGNATURE_LENGTH],
     ) -> Result<LatestNodeRevision> {
         let node = self
             .repository
@@ -290,6 +292,27 @@ where
         self.transaction
             .run(move |repository| {
                 Box::pin(async move {
+                    // 署名検証
+                    let challenge = repository.trn_challenge().consume(challenge_id).await?;
+                    let message = vec![
+                        challenge,
+                        node_id.as_bytes().to_vec(),
+                        match &metadata {
+                            Some(metadata) => hash(metadata).to_vec(),
+                            None => Vec::new(),
+                        },
+                        match &content {
+                            Some((_, payload)) => hash(payload).to_vec(),
+                            None => Vec::new(),
+                        },
+                    ]
+                    .concat();
+                    repository
+                        .vault_key()
+                        .verify_sign(vault_key_id, message, &sign)
+                        .await?;
+
+                    // リビジョン追加
                     repository
                         .trn_node()
                         .add_new_revision(node_id, vault_key_id, metadata, content)
