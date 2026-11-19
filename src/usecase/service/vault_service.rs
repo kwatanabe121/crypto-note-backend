@@ -237,9 +237,11 @@ where
                             Some(parent_id) => parent_id.as_bytes().to_vec(),
                             None => Vec::new(),
                         },
-                        hash(&metadata).to_vec(),
+                        vec![b"metadata".to_vec(), hash(&metadata).to_vec()].concat(),
                         match &content {
-                            Some((_, payload)) => hash(payload).to_vec(),
+                            Some((_, payload)) => {
+                                vec![b"content".to_vec(), hash(payload).to_vec()].concat()
+                            }
                             None => Vec::new(),
                         },
                     ]
@@ -298,11 +300,15 @@ where
                         challenge,
                         node_id.as_bytes().to_vec(),
                         match &metadata {
-                            Some(metadata) => hash(metadata).to_vec(),
+                            Some(metadata) => {
+                                vec![b"metadata".to_vec(), hash(metadata).to_vec()].concat()
+                            }
                             None => Vec::new(),
                         },
                         match &content {
-                            Some((_, payload)) => hash(payload).to_vec(),
+                            Some((_, payload)) => {
+                                vec![b"content".to_vec(), hash(payload).to_vec()].concat()
+                            }
                             None => Vec::new(),
                         },
                     ]
