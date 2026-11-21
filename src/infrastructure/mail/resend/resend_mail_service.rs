@@ -77,7 +77,7 @@ impl MailServiceInterface for ResendMailService {
     }
 
     async fn send_login_guide(&self, to: String) -> Result<()> {
-        let login_url = format!("{}/login", self.base_url);
+        let login_url = format!("{}/vault", self.base_url);
         let html = format!("<a href={}>ログイン</a>", login_url);
 
         let email =
