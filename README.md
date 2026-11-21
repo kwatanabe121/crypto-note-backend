@@ -14,23 +14,26 @@ minoboxはwebブラウザ上で動くE2EEメモアプリです。以下のよう
 
 
 ### 暗号鍵管理方式
-鍵は他の鍵で暗号化(ラップ)されたものがサーバに保存されています。
+暗号化鍵は他の暗号化鍵によって暗号化(ラップ)され、サーバに保存されます。
+保管庫鍵はユーザマスター鍵によってラップされ、さらにユーザマスター鍵はパスキーから導出された鍵暗号化鍵(KEK)によってラップされます。
 
+鍵取得の流れは上記のラップの流れの逆順をたどります。
 ユーザログイン時に、ブラウザはパスキーのWebAuthn PRF出力から鍵暗号化鍵(KEK)を導出します。
 KEKからユーザマスター鍵をアンラップし、ユーザマスター鍵から保管庫鍵をアンラップすることで、生の鍵を取得します。
 
 ```mermaid
-graph TD;
+graph LR;
     PRF[WebAuthn PRF出力] -- derive --> KEK[鍵暗号化鍵];
     KEK -- wrap --> UserMasterKey[ユーザマスター鍵];
     UserMasterKey -- wrap --> VaultKey[保管庫鍵];
+    VaultKey -- encrypt --> Data[メモデータ];
 ```
 
 それぞれの鍵の役割は以下の通りです。
 
 - 保管庫鍵 (`vault_key`)
 
-  ユーザが作成したメモデータは「保管庫」という単位で管理され、それぞれの保管庫にはその中のデータを暗号化/復号するための保管庫鍵が紐づいています。保管庫へのアクセス権を持つユーザのユーザマスター鍵でラップされ、ユーザごとにサーバに保存します。
+  ユーザが作成したメモデータは「保管庫」という単位で管理され、それぞれの保管庫にはその中のデータを暗号化/復号するための保管庫鍵が紐づいています。保管庫へのアクセス権を持つユーザのユーザマスター鍵でラップされ、ユーザごとにサーバに保存されます。
 
   保管庫作成時に、後述する署名鍵とともにクライアント側で乱数によって生成されます。
 
@@ -47,7 +50,8 @@ graph TD;
 
 ### 署名鍵の役割
 保管庫には、データを暗号化するための鍵とセットで署名鍵が存在します。
-署名鍵は、クライアント側がメモデータの作成・更新等の操作をする際に、暗号鍵を保持していることをサーバに証明するために使用されます。
+クライアントが保管庫を操作するAPIを呼び出すとき、クライアントは保管庫に紐づいた署名鍵で操作リクエストに署名をし、サーバがそれを公開鍵で検証してから操作を実行します。
+署名鍵のシード値は保管庫鍵でラップされてサーバに保存されます。署名公開鍵はそのままの状態でサーバに保存されます。
 
 ```mermaid
 sequenceDiagram
@@ -61,30 +65,100 @@ sequenceDiagram
 
 
 ### 保管庫の構造
-保管庫内のデータはフォルダによる木構造になっています。
-各ノードはファイルまたはフォルダに対応していて、フォルダには子ノードを紐づけることができます。
+保管庫内のデータはフォルダ管理できます。
+バックエンドのデータベース上では木構造で管理されます。
+木の各ノードはファイルまたはフォルダに対応していて、フォルダには子ノードを紐づけることができます。
 
 各ノードの中身はリビジョン管理されています。
+ファイルやフォルダの情報を書き換える際、ノードの情報は上書きされずに新しいリビジョンが追加されます。
 中身のデータはメタデータとコンテンツに分かれており、ファイル名などはメタデータ、テキストデータの中身はコンテンツとして保存します。
+
+### 未実装の機能
+- 複数パスキーの登録
+- ユーザ間での保管庫共有機能
+- 鍵のローテーション機能
+
 
 
 ## バックエンド側の仕様
+### 使用技術
+- 言語: Rust
+- フレームワーク: [axum](https://docs.rs/axum/latest/axum/)
+- ORM: [toasty](https://docs.rs/toasty/latest/toasty/)
+- DB: PostgreSQL
+- ストレージ: AWS S3
+
+
+### 暗号・署名アルゴリズム
+- 暗号化鍵: AES-GCM
+- 署名鍵: Ed25519
+
+
+### PostgreSQLとS3の整合性
+暗号化されたメモデータはS3に保存、それ以外のデータはPostgreSQLに保存します。
+
+DBトランザクション中にS3にアップロードされたデータは、トランザクションがロールバックされるとDBのレコードに紐づかなくなってしまいます。
+そうしたデータを削除するため、S3にアップロードするデータの情報は別トランザクションにて`s3_upload_tasks`テーブルに登録しておき、ロールバックによってDBに紐づかなくなったS3データをDBで管理します。トランザクション内で`s3_upload_tasks`の該当レコードを削除するため、成功時はトランザクションがコミットされ`s3_upload_tsks`にはレコードは残りません。トランザクション中にエラーが発生してロールバックされると、DBに紐づかなくなったS3データの情報が`s3_upload_tasks`テーブルに残ります。
+不要S3データは、APIサーバとは別のクリーンアッププロセスによって削除されます。
+
+```mermaid
+sequenceDiagram
+    participant API-Server
+    participant DB@{"type": "database"}
+    participant S3
+    participant Cleanup-Process
+
+    API-Server ->> DB: s3_upload_tasksテーブルにINSERT
+    API-Server ->> DB: トランザクション開始
+    activate DB
+    API-Server ->> DB: 新規リビジョン追加
+    API-Server ->> S3: データアップロード
+    API-Server ->> DB: s3_upload_tasksテーブルからレコードをDELETE
+    API-Server ->> API-Server: エラー発生
+    API-Server ->> DB: ロールバック
+    deactivate DB
+    Cleanup-Process ->> DB: s3_upload_tasksのレコード確認
+    Cleanup-Process ->> S3: データ削除
+```
+
+データ削除リクエストについては、APIサーバは直接S3のデータは削除せず、DB上の`s3_deletion_tasks`テーブルに情報を記録するのみです。
+こちらも別のクリーンアッププロセスが`s3_deletion_tasks`テーブルを参照しS3データを削除します。
+
+```mermaid
+sequenceDiagram
+    participant API-Server
+    participant DB@{"type": "database"}
+    participant S3
+    participant Cleanup-Process
+
+    API-Server ->> DB: トランザクション開始
+    activate DB
+    API-Server ->> DB: ノード情報削除
+    API-Server ->> DB: s3_deletion_tasksにINSERT
+    API-Server ->> DB: トランザクションコミット
+    deactivate DB
+    Cleanup-Process ->> DB: s3_deletion_tasksのレコード確認
+    Cleanup-Process ->> S3: データ削除
+```
+
+
 ### ER図
 ```mermaid
 erDiagram
     subgraph 認証関係
         users ||..o{ passkeys: ユーザは複数のパスキーを登録可能
         users ||..o{ user_master_keys: ユーザマスター鍵は複数作成可能
-        user_master_keys ||..o{ user_master_key_wraps: ラップ対象
-        passkeys ||..o{ user_master_key_wraps: パスキーごとにユーザマスター鍵をラップ
+        user_master_keys ||..o{ user_master_key_wraps: ""
+        passkeys ||..o{ user_master_key_wraps: ラップ
         user_sessions }o..|| passkeys: 複数のセッションを発行可能
     end
 
     subgraph 保管庫関係
         vaults }o..|| users: ユーザは複数の保管庫を所有できる
         vault_keys }o..|| vaults: 保管庫には複数の保管庫鍵を登録可能
-        vault_key_wraps }o..|| vault_keys: 保管庫鍵に対してユーザごとにラップを登録可能
-        vault_key_wraps }o..|| user_master_keys: ユーザマスター鍵によって保管庫鍵をラップ
+        vault_key_wraps }o..|| vault_keys: ""
+        vault_key_wraps }o..|| user_master_keys: ラップ
+        challenges
     end
 
     subgraph 保管庫内構造
@@ -93,7 +167,14 @@ erDiagram
         node_revisions }o..|| nodes: ノードの改訂履歴
         metadata ||..|{ node_revisions: ""
         metadata_payloads }|..|| metadata: ""
-        contents ||..|{ node_revisions: ""
-        content_paylaods }|..|| contents: ""
+        contents |o..|{ node_revisions: ""
+        content_payloads }|..|| contents: ""
+        metadata_payloads |o..|| vault_keys: 暗号化
+        content_payloads |o..|| vault_keys: 暗号化
+    end
+
+    subgraph ストレージ関連
+        s3_upload_tasks
+        s3_deletion_tasks
     end
 ```
