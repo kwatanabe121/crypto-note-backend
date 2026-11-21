@@ -27,7 +27,7 @@ mod test_db {
             let port = 5432;
             let user = "developer";
             let password = "developer";
-            let dbname = "crypto_note_test";
+            let dbname = "postgres";
             let connection_string = format!(
                 "host={} port={} user={} password={} dbname={}",
                 host, port, user, password, dbname
@@ -142,7 +142,7 @@ mod test_db {
             let port = 5432;
             let user = "developer";
             let password = "developer";
-            let dbname = "crypto_note_test";
+            let dbname = "postgres";
             let connection_string = format!(
                 "host={} port={} user={} password={} dbname={}",
                 host, port, user, password, dbname
