@@ -151,6 +151,7 @@ erDiagram
         user_master_keys ||..o{ user_master_key_wraps: ""
         passkeys ||..o{ user_master_key_wraps: ラップ
         user_sessions }o..|| passkeys: 複数のセッションを発行可能
+        webauthn_requests
     end
 
     subgraph 保管庫関係
