@@ -1,5 +1,10 @@
-use axum::{Router, middleware, routing::get};
-use tower_http::trace::{DefaultMakeSpan, DefaultOnRequest, DefaultOnResponse, TraceLayer};
+use std::time::Duration;
+
+use axum::{Router, http::StatusCode, middleware, routing::get};
+use tower_http::{
+    timeout::TimeoutLayer,
+    trace::{DefaultMakeSpan, DefaultOnRequest, DefaultOnResponse, TraceLayer},
+};
 use tracing::Level;
 
 use crate::{
@@ -34,6 +39,10 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
         .nest("/auth", auth_handler)
         .route("/healthcheck", get(health_check))
         .layer(trace_layer)
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            Duration::from_mins(5),
+        ))
 }
 
 async fn health_check() -> &'static str {

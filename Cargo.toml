@@ -28,7 +28,7 @@ sha2 = "0.11"
 toasty = { version = "0.9", features = ["jiff", "postgresql", "rust_decimal"] }
 toasty-cli = "0.9"
 tokio = { version = "1.52", features = ["rt-multi-thread"] }
-tower-http = { version = "0.6", features = ["trace"] }
+tower-http = { version = "0.6", features = ["timeout", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["std", "fmt", "env-filter"] }
 uuid = { version = "1.23", features = ["serde", "v4"] }
