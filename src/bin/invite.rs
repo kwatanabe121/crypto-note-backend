@@ -1,12 +1,11 @@
 use std::{env, sync::Arc};
 
 use aws_config::BehaviorVersion;
+#[cfg(debug_assertions)]
+use crypto_note::infrastructure::mail::stdout::stdout_mail_service::StdoutMailService;
 use crypto_note::{
     infrastructure::{
-        mail::{
-            MailBackend, resend::resend_mail_service::ResendMailService,
-            stdout::stdout_mail_service::StdoutMailService,
-        },
+        mail::{MailBackend, resend::resend_mail_service::ResendMailService},
         persistence::{
             s3_client_service::S3ClientService,
             toasty::{
