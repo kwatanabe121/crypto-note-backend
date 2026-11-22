@@ -214,6 +214,8 @@ erDiagram
     `MAIL_BACKEND`を`stdout`に設定すると、メール送信の代わりに標準出力に出力されます
 
 1. `cargo run --bin cli -- migration apply`でマイグレーション実行
+1. aws cliをインストール
+1. `.devcontainer/script/init_localstack.sh`でlocalstackの初期化処理を実行
 1. `cargo run`でAPIサーバを起動
 
 #### マイグレーション関連コマンド
