@@ -205,7 +205,7 @@ erDiagram
 
 
 ### ローカル開発環境
-#### APIサーバ起動方法
+#### 初期設定
 1. [localstack](https://www.localstack.cloud/)でユーザ登録をしてtokenを取得
 1. `.devcontainer/.env`ファイルを作成し、`LOCALSTACK_AUTH_TOKEN`変数を設定
 1. VSCodeのDevContainer拡張機能で`Open in Container`を実行
@@ -214,16 +214,25 @@ erDiagram
     `MAIL_BACKEND`を`stdout`に設定すると、メール送信の代わりに標準出力に出力されます
 
 1. `cargo run --bin cli -- migration apply`でマイグレーション実行
+1. [aws cli](https://aws.amazon.com/jp/cli/)をインストール
+1. `.devcontainer/scripts/init_localstack.sh`でlocalstackの初期化処理を実行
+1. [cargo lambda](https://www.cargo-lambda.info/)をインストール
+1. 別シェルで`cargo lambda watch`を実行
+
+#### APIサーバ起動方法
 1. `cargo run`でAPIサーバを起動
+
+#### ユーザ登録方法
+1. [フロントエンドリポジトリ](https://github.com/kwatanabe121/crypto-note-frontend)をクローンしてフロントエンド用のサーバをローカルで起動
+1. `cargo lambda invoke invite --data-ascii "{\"email\": \"test@test.com\"}"`を実行して招待メールを送信
+1. 受信したメール(`MAIL_BACKEND=stdout`の場合は標準出力)に記載されているサインアップURLにアクセスし、パスキーを作成
+
+#### S3クリーンアップ方法
+1. `cargo lambda invoke cleanup --data-ascii "{}"`を実行
 
 #### マイグレーション関連コマンド
 - `cargo run --bin cli -- migration apply`: マイグレーションを適用
 - `cargo run --bin cli -- migration reset`: DBを初期化してマイグレーションをやり直す
 - `cargo run --bin cli -- migration generate`: ソースコードのモデル定義を読み込んでマイグレーションファイルを生成
 - `cargo run --bin cli -- migration drop`: マイグレーションファイルを削除
-
-#### ユーザ登録方法
-1. [フロントエンドリポジトリ](https://github.com/kwatanabe121/crypto-note-frontend)をクローンしてフロントエンド用のサーバをローカルで起動
-1. `cargo run --bin invite -- {メールアドレス}`を実行して招待メールを送信
-1. 受信したメール(`MAIL_BACKEND=stdout`の場合は標準出力)に記載されているサインアップURLにアクセスし、パスキーを作成
 

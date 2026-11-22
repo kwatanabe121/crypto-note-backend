@@ -8,6 +8,7 @@ use crate::usecase::port::persistence::{
         user_session_repository::UserSessionRepository,
         webauthn_request_repository::WebAuthnRequestRepository,
     },
+    cleanup::cleanup_repository::{CleanupRepository, TransactionalCleanupRepository},
     vault::{
         challenge_repository::{ChallengeRepository, TransactionalChallengeRepository},
         node_repository::{NodeRepository, TransactionalNodeRepository},
@@ -122,6 +123,21 @@ pub trait HasTransactionalChallengeRepository {
     fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a>;
 }
 
+// クリーンアッププロセス向けリポジトリ
+pub trait HasCleanupRepository {
+    type CR<'a>: CleanupRepository + Send
+    where
+        Self: 'a;
+    fn cleanup<'a>(&'a mut self) -> Self::CR<'a>;
+}
+
+pub trait HasTransactionalCleanupRepository {
+    type TCR<'a>: TransactionalCleanupRepository + Send
+    where
+        Self: 'a;
+    fn trn_cleanup<'a>(&'a mut self) -> Self::TCR<'a>;
+}
+
 /// トランザクション無しでも動作可能なリポジトリ
 pub trait HasNonTransactionalRepository:
     HasUserRepository
@@ -133,6 +149,7 @@ pub trait HasNonTransactionalRepository:
     + HasVaultRepository
     + HasNodeRepository
     + HasChallengeRepository
+    + HasCleanupRepository
 {
 }
 
@@ -144,6 +161,7 @@ pub trait HasTransactionalRepository:
     + HasTransactionalVaultRepository
     + HasTransactionalNodeRepository
     + HasTransactionalChallengeRepository
+    + HasTransactionalCleanupRepository
 {
 }
 

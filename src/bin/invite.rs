@@ -21,20 +21,18 @@ use crypto_note::{
 };
 #[cfg(debug_assertions)]
 use dotenvy::dotenv;
+use lambda_runtime::{Error, LambdaEvent, service_fn};
 use resend_rs::Resend;
 use webauthn_rs::prelude::Url;
 
-#[tokio::main]
-async fn main() {
+async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
     #[cfg(debug_assertions)]
     dotenv().ok();
 
-    let mut args = env::args();
-
-    let Some(email) = &args.nth(1) else {
-        eprintln!("usage: invite <email>");
-        std::process::exit(2);
-    };
+    // email
+    let email = event.payload["email"]
+        .as_str()
+        .expect("\"email\" not provided");
 
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
@@ -122,9 +120,16 @@ async fn main() {
 
     // invitation
     auth_service
-        .start_signup(email.clone())
+        .start_signup(email.to_string())
         .await
         .expect("failed to start signup");
 
     println!("mail is sent to {email}");
+
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Error> {
+    lambda_runtime::run(service_fn(handler)).await
 }

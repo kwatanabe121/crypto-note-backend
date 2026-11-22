@@ -11,6 +11,7 @@ use crate::{
                 toasty_user_session_repository::ToastyUserSessionRepository,
                 toasty_webauthn_request_repository::ToastyWebAuthnRequestRepository,
             },
+            cleanup::toasty_cleanup_repository::ToastyCleanupRepository,
             vault::{
                 toasty_challenge_repository::ToastyChallengeRepository,
                 toasty_node_repository::ToastyNodeRepository,
@@ -20,8 +21,9 @@ use crate::{
         },
     },
     usecase::port::persistence::repository_interface::{
-        HasAllRepository, HasChallengeRepository, HasNodeRepository, HasNonTransactionalRepository,
-        HasPasskeyRepository, HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
+        HasAllRepository, HasChallengeRepository, HasCleanupRepository, HasNodeRepository,
+        HasNonTransactionalRepository, HasPasskeyRepository, HasTransactionalChallengeRepository,
+        HasTransactionalCleanupRepository, HasTransactionalNodeRepository,
         HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
         HasTransactionalUserRepository, HasTransactionalVaultKeyRepository,
         HasTransactionalVaultRepository, HasUserMasterKeyRepository, HasUserRepository,
@@ -220,6 +222,31 @@ impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalChallengeR
     where
         Self: 'a;
     fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a> {
+        Self::TCR::new(&mut self.executor)
+    }
+}
+
+// クリーンアップリポジトリ
+impl<E: Executor, S: S3ClientServiceInterface + Clone + Send> HasCleanupRepository
+    for ToastyRepository<E, S>
+{
+    type CR<'a>
+        = ToastyCleanupRepository<'a, E>
+    where
+        Self: 'a;
+    fn cleanup<'a>(&'a mut self) -> Self::CR<'a> {
+        Self::CR::new(&mut self.executor)
+    }
+}
+
+impl<'tx, S: S3ClientServiceInterface + Clone + Send> HasTransactionalCleanupRepository
+    for ToastyRepository<Transaction<'tx>, S>
+{
+    type TCR<'a>
+        = ToastyCleanupRepository<'a, Transaction<'tx>>
+    where
+        Self: 'a;
+    fn trn_cleanup<'a>(&'a mut self) -> Self::TCR<'a> {
         Self::TCR::new(&mut self.executor)
     }
 }
