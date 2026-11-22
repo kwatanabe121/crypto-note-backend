@@ -225,7 +225,7 @@ erDiagram
 #### ユーザ登録方法
 1. [フロントエンドリポジトリ](https://github.com/kwatanabe121/crypto-note-frontend)をクローンしてフロントエンド用のサーバをローカルで起動
 1. `cargo lambda invoke invite --data-ascii "{\"email\": \"test@test.com\"}"`を実行して招待メールを送信
-1. 受信したメール(`MAIL_BACKEND=stdout`の場合は標準出力)に記載されているサインアップURLにアクセスし、パスキーを作成
+1. 受信したメール(`MAIL_BACKEND=stdout`の場合は`cargo lambda watch`実行中のシェルの標準出力)に記載されているサインアップURLにアクセスし、パスキーを作成
 
 #### S3クリーンアップ方法
 1. `cargo lambda invoke cleanup --data-ascii "{}"`を実行
