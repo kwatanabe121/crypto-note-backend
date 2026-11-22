@@ -2,9 +2,11 @@ use std::{env, sync::Arc};
 
 use aws_config::BehaviorVersion;
 use axum::Router;
+#[cfg(debug_assertions)]
+use crypto_note::infrastructure::mail::stdout::stdout_mail_service::StdoutMailService;
 use crypto_note::{
     infrastructure::{
-        mail::resend::resend_mail_service::ResendMailService,
+        mail::{MailBackend, resend::resend_mail_service::ResendMailService},
         persistence::{
             s3_client_service::S3ClientService,
             toasty::{
@@ -74,21 +76,37 @@ async fn main() {
 
     // mail
     let base_url = env::var("URL").expect("URL not set");
-    let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
-    let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
-    let resend = Resend::new(&resend_api_key);
-    let mail_service = ResendMailService::new(base_url, mail_address, resend)
-        .expect("failed to initialize resend mail service");
+    let mail_backend = match env::var("MAIL_BACKEND") {
+        Ok(value) => value,
+        Err(env::VarError::NotPresent) => String::from("resend"),
+        Err(err) => panic!("failed to read MAIL_BACKEND: {err}"),
+    };
+    let mail_service = match mail_backend.as_str() {
+        #[cfg(debug_assertions)]
+        "stdout" => MailBackend::Stdout(StdoutMailService::new(base_url)),
 
-    // メール送信チェック
-    #[cfg(not(debug_assertions))]
-    {
-        let test_mail_to = env::var("TEST_MAIL_TO").expect("TEST_MAIL_TO not set");
-        mail_service
-            .send_test_mail(test_mail_to)
-            .await
-            .expect("failed to send test mail. check Resend's api key");
-    }
+        "resend" => {
+            let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
+            let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
+            let resend = Resend::new(&resend_api_key);
+            let mail_service = ResendMailService::new(base_url, mail_address, resend)
+                .expect("failed to initialize resend mail service");
+
+            // メール送信チェック
+            #[cfg(not(debug_assertions))]
+            {
+                let test_mail_to = env::var("TEST_MAIL_TO").expect("TEST_MAIL_TO not set");
+                mail_service
+                    .send_test_mail(test_mail_to)
+                    .await
+                    .expect("failed to send test mail. check Resend's api key");
+            }
+
+            MailBackend::Resend(mail_service)
+        }
+
+        value => panic!("invalid MAIL_BACKEND: {value:?}; expected stdout or resend"),
+    };
 
     // webauthn
     let rp_id = env::var("RP_ID").expect("RP_ID not set");

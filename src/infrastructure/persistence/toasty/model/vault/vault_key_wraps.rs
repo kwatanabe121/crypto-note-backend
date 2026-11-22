@@ -34,7 +34,7 @@ pub struct VaultKeyWrapsRecord {
     pub vault_key: toasty::Deferred<VaultKeysRecord>,
 
     #[belongs_to(key = wrapper_user_master_key_id, references = id)]
-    wrapper_user_master_key: toasty::Deferred<Option<UserMasterKeysRecord>>,
+    wrapper_user_master_key: toasty::Deferred<UserMasterKeysRecord>,
 }
 
 impl TryFrom<VaultKeyWrapsRecord> for VaultKeyWrap {
