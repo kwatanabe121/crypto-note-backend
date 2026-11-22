@@ -1,4 +1,5 @@
 pub mod authentication_service;
+pub mod cleanup_service;
 pub mod dto;
 pub mod key_service;
 pub mod vault_service;
@@ -15,15 +16,16 @@ pub mod mock_repository {
             user_session_repository::MockUserSessionRepository,
             webauthn_request_repository::MockWebAuthnRequestRepository,
         },
+        cleanup::cleanup_repository::{MockCleanupRepository, MockTransactionalCleanupRepository},
         repository_interface::{
-            HasAllRepository, HasChallengeRepository, HasNodeRepository,
+            HasAllRepository, HasChallengeRepository, HasCleanupRepository, HasNodeRepository,
             HasNonTransactionalRepository, HasPasskeyRepository,
-            HasTransactionalChallengeRepository, HasTransactionalNodeRepository,
-            HasTransactionalRepository, HasTransactionalUserMasterKeyRepository,
-            HasTransactionalUserRepository, HasTransactionalVaultKeyRepository,
-            HasTransactionalVaultRepository, HasUserMasterKeyRepository, HasUserRepository,
-            HasUserSessionRepository, HasVaultKeyRepository, HasVaultRepository,
-            HasWebAuthnRequestRepository,
+            HasTransactionalChallengeRepository, HasTransactionalCleanupRepository,
+            HasTransactionalNodeRepository, HasTransactionalRepository,
+            HasTransactionalUserMasterKeyRepository, HasTransactionalUserRepository,
+            HasTransactionalVaultKeyRepository, HasTransactionalVaultRepository,
+            HasUserMasterKeyRepository, HasUserRepository, HasUserSessionRepository,
+            HasVaultKeyRepository, HasVaultRepository, HasWebAuthnRequestRepository,
         },
         vault::{
             challenge_repository::{MockChallengeRepository, MockTransactionalChallengeRepository},
@@ -49,6 +51,8 @@ pub mod mock_repository {
         pub(super) trn_node: MockTransactionalNodeRepository,
         pub(super) challenge: MockChallengeRepository,
         pub(super) trn_challenge: MockTransactionalChallengeRepository,
+        pub(super) cleanup: MockCleanupRepository,
+        pub(super) trn_cleanup: MockTransactionalCleanupRepository,
     }
 
     impl MockRepository {
@@ -69,6 +73,8 @@ pub mod mock_repository {
                 trn_node: MockTransactionalNodeRepository::new(),
                 challenge: MockChallengeRepository::new(),
                 trn_challenge: MockTransactionalChallengeRepository::new(),
+                cleanup: MockCleanupRepository::new(),
+                trn_cleanup: MockTransactionalCleanupRepository::new(),
             }
         }
     }
@@ -220,6 +226,26 @@ pub mod mock_repository {
             Self: 'a;
         fn trn_challenge<'a>(&'a mut self) -> Self::TCR<'a> {
             &mut self.trn_challenge
+        }
+    }
+
+    impl HasCleanupRepository for MockRepository {
+        type CR<'a>
+            = &'a mut MockCleanupRepository
+        where
+            Self: 'a;
+        fn cleanup<'a>(&'a mut self) -> Self::CR<'a> {
+            &mut self.cleanup
+        }
+    }
+
+    impl HasTransactionalCleanupRepository for MockRepository {
+        type TCR<'a>
+            = &'a mut MockTransactionalCleanupRepository
+        where
+            Self: 'a;
+        fn trn_cleanup<'a>(&'a mut self) -> Self::TCR<'a> {
+            &mut self.trn_cleanup
         }
     }
 
