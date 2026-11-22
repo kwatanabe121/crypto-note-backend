@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use toasty::{Executor, Transaction};
+use uuid::Uuid;
 
 use crate::{
     infrastructure::persistence::toasty::model::{
@@ -72,14 +73,20 @@ impl<'a, E: Executor> CleanupRepository for ToastyCleanupRepository<'a, E> {
 
 #[async_trait]
 impl<'a, 'tx> TransactionalCleanupRepository for ToastyCleanupRepository<'a, Transaction<'tx>> {
-    async fn delete_upload_task(&mut self, task: S3UploadTask) -> Result<()> {
+    async fn lock_upload_task(&mut self, id: Uuid) -> Result<bool> {
         // ロック
-        toasty::sql::query("SELECT \"id\" FROM \"s3_upload_tasks\" WHERE \"id\" = $1 FOR UPDATE")
-            .bind(task.id)
-            .exec(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let rows = toasty::sql::query(
+            "SELECT \"id\" FROM \"s3_upload_tasks\" WHERE \"id\" = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        Ok(rows.len() != 0)
+    }
+
+    async fn delete_upload_task(&mut self, task: S3UploadTask) -> Result<()> {
         // 削除実行
         S3UploadTasksRecord::delete_by_id(self.executor, task.id)
             .await
@@ -88,14 +95,20 @@ impl<'a, 'tx> TransactionalCleanupRepository for ToastyCleanupRepository<'a, Tra
         Ok(())
     }
 
-    async fn delete_deletion_task(&mut self, task: S3DeletionTask) -> Result<()> {
+    async fn lock_deletion_task(&mut self, id: Uuid) -> Result<bool> {
         // ロック
-        toasty::sql::query("SELECT \"id\" FROM \"s3_deletion_tasks\" WHERE \"id\" = $1 FOR UPDATE")
-            .bind(task.id)
-            .exec(self.executor)
-            .await
-            .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+        let rows = toasty::sql::query(
+            "SELECT \"id\" FROM \"s3_deletion_tasks\" WHERE \"id\" = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
 
+        Ok(rows.len() != 0)
+    }
+
+    async fn delete_deletion_task(&mut self, task: S3DeletionTask) -> Result<()> {
         // 削除実行
         S3DeletionTasksRecord::delete_by_id(self.executor, task.id)
             .await
