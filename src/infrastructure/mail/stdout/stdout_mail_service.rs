@@ -38,7 +38,7 @@ impl MailServiceInterface for StdoutMailService {
     }
 
     async fn send_login_guide(&self, to: String) -> Result<()> {
-        let login_url = format!("{}/login", self.base_url);
+        let login_url = format!("{}/vault", self.base_url);
 
         println!("");
         println!("StdoutMailService::send_login_guide is called.");
