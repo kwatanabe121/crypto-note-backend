@@ -74,7 +74,7 @@ impl<'a, E: Executor> CleanupRepository for ToastyCleanupRepository<'a, E> {
 impl<'a, 'tx> TransactionalCleanupRepository for ToastyCleanupRepository<'a, Transaction<'tx>> {
     async fn delete_upload_task(&mut self, task: S3UploadTask) -> Result<()> {
         // ロック
-        toasty::sql::query("SELECT \"id\" FROM \"s3_upload_tasks\" WHERE \"id\" = $1")
+        toasty::sql::query("SELECT \"id\" FROM \"s3_upload_tasks\" WHERE \"id\" = $1 FOR UPDATE")
             .bind(task.id)
             .exec(self.executor)
             .await
@@ -90,7 +90,7 @@ impl<'a, 'tx> TransactionalCleanupRepository for ToastyCleanupRepository<'a, Tra
 
     async fn delete_deletion_task(&mut self, task: S3DeletionTask) -> Result<()> {
         // ロック
-        toasty::sql::query("SELECT \"id\" FROM \"s3_deletion_tasks\" WHERE \"id\" = $1")
+        toasty::sql::query("SELECT \"id\" FROM \"s3_deletion_tasks\" WHERE \"id\" = $1 FOR UPDATE")
             .bind(task.id)
             .exec(self.executor)
             .await
