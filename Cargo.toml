@@ -2,21 +2,43 @@
 name = "crypto-note"
 version = "0.1.0"
 edition = "2024"
+default-run = "crypto-note"
 
 [dependencies]
+anyhow = "1.0"
 async-trait = "0.1"
+aws-config = "1.12.0"
+aws-sdk-s3 = "1.152.0"
 axum = { version = "0.8", features = ["macros", "multipart"] }
+axum-extra = { version = "0.12.6", features = ["cookie"] }
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
-diesel = { version = "2.3", features = ["chrono", "postgres", "r2d2", "uuid"] }
 dotenvy = "0.15"
-r2d2 = "0.8"
+ed25519-dalek = "3.0.0"
+futures = "0.3"
+jiff = "0.2"
+lambda_runtime = "1.5"
+mockall = "0.15"
+rand = "0.10"
+resend-rs = "0.32"
+rust_decimal = "1.43.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.11"
+toasty = { version = "0.9", features = ["jiff", "postgresql", "rust_decimal"] }
+toasty-cli = "0.9"
 tokio = { version = "1.52", features = ["rt-multi-thread"] }
-tower-http = { version = "0.6", features = ["trace"] }
+tower-http = { version = "0.6", features = ["timeout", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["std", "fmt", "env-filter"] }
 uuid = { version = "1.23", features = ["serde", "v4"] }
+validator = "0.21"
+webauthn-rs = { version = "0.5", features = ["conditional-ui", "danger-allow-state-serialisation"] }
+webauthn-rs-proto = " =0.5.5"
 
 [dev-dependencies]
+assert-json-diff = "2.0"
+toasty = { version = "0.9", features = ["sqlite"] }
+tokio = { version = "1.52", features = ["sync"] }
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-chrono-0_4"] }
 tower = { version = "0.5", features = ["util"] }
