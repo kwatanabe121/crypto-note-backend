@@ -8,6 +8,7 @@ use crypto_note::{
         mail::{MailBackend, resend::resend_mail_service::ResendMailService},
         persistence::{
             s3_client_service::S3ClientService,
+            s3_constants::content_payload_bucket,
             toasty::{
                 toasty_repository::ToastyRepository,
                 toasty_transaction_runner::ToastyTransactionRunner,
@@ -28,6 +29,8 @@ use webauthn_rs::prelude::Url;
 async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
     #[cfg(debug_assertions)]
     dotenv().ok();
+
+    content_payload_bucket();
 
     // email
     let email = event.payload["email"]

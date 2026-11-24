@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::{
     infrastructure::persistence::{
         s3_client_service::S3ClientServiceInterface,
-        s3_constants::CONTENT_PAYLOAD_BUCKET,
+        s3_constants::content_payload_bucket,
         toasty::model::{
             authentication::{jiff_to_chrono, users::UsersRecord},
             vault::{
@@ -176,7 +176,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         let payload = self
             .s3_client
             .get(
-                CONTENT_PAYLOAD_BUCKET,
+                content_payload_bucket(),
                 &content_payload_record.id.to_string(),
             )
             .await?
@@ -196,7 +196,7 @@ impl<'a, E: Executor, S: S3ClientServiceInterface + Send> NodeRepository
         let content_payload_id = Uuid::now_v7();
 
         let _ = toasty::create!(S3UploadTasksRecord {
-            bucket: CONTENT_PAYLOAD_BUCKET,
+            bucket: content_payload_bucket(),
             object_key: content_payload_id.to_string(),
             owner_user_id,
             payload_size,
@@ -594,7 +594,7 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
             if content_record.revisions.get().len() == 1 {
                 for content_payload_record in content_record.payloads.get().to_vec() {
                     let _ = toasty::create!(S3DeletionTasksRecord {
-                        bucket: CONTENT_PAYLOAD_BUCKET,
+                        bucket: content_payload_bucket(),
                         object_key: content_payload_record.id.to_string(),
                         owner_user_id: vault_record.owner_user_id,
                         payload_size: content_payload_record.payload_size
@@ -695,10 +695,10 @@ impl<'a, 'tx, S: S3ClientServiceInterface + Send> ToastyNodeRepository<'a, Trans
         // s3へのアップロード
         let key = content_payload_id.to_string();
         let upload_task = self
-            .lock_s3_upload_task(CONTENT_PAYLOAD_BUCKET.to_string(), key.clone())
+            .lock_s3_upload_task(content_payload_bucket().to_string(), key.clone())
             .await?;
         self.s3_client
-            .put(CONTENT_PAYLOAD_BUCKET, &key, ByteStream::from(payload))
+            .put(content_payload_bucket(), &key, ByteStream::from(payload))
             .await?;
         upload_task
             .delete()

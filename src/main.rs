@@ -9,6 +9,7 @@ use crypto_note::{
         mail::{MailBackend, resend::resend_mail_service::ResendMailService},
         persistence::{
             s3_client_service::S3ClientService,
+            s3_constants::content_payload_bucket,
             toasty::{
                 toasty_repository::ToastyRepository,
                 toasty_transaction_runner::ToastyTransactionRunner,
@@ -38,6 +39,8 @@ async fn main() {
     // load .env if exists
     #[cfg(debug_assertions)]
     dotenv().ok();
+
+    content_payload_bucket();
 
     // log setting
     tracing_subscriber::fmt::init();

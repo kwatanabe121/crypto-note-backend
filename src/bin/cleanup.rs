@@ -4,6 +4,7 @@ use aws_config::BehaviorVersion;
 use crypto_note::{
     infrastructure::persistence::{
         s3_client_service::S3ClientService,
+        s3_constants::content_payload_bucket,
         toasty::{
             toasty_repository::ToastyRepository, toasty_transaction_runner::ToastyTransactionRunner,
         },
@@ -65,6 +66,8 @@ async fn handler(_: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
 async fn main() -> Result<(), Error> {
     #[cfg(debug_assertions)]
     dotenv().ok();
+
+    content_payload_bucket();
 
     // log setting
     tracing_subscriber::fmt::init();
