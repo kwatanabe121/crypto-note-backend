@@ -1,0 +1,33 @@
+FROM rust:1-slim-trixie AS builder
+
+RUN apt-get update \
+    && apt-get install -y pkg-config libssl-dev curl
+
+WORKDIR /build
+
+COPY ../Cargo.toml ../Cargo.lock ./
+COPY ../src ./src
+COPY ../Toasty.toml ./
+COPY ../toasty ./toasty
+
+RUN cargo build --locked --release --bin cli
+
+RUN curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+    -o /build/rds-ca.pem
+
+
+FROM debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install ca-certificates libssl3t64
+
+WORKDIR /app
+
+COPY --from=builder /build/target/release/cli /app/cli
+COPY --from=builder /build/rds-ca.pem /app/rds-ca.pem
+COPY ../Toasty.toml /app/Toasty.toml
+COPY ../toasty /app/toasty
+
+USER 10001:10001
+
+CMD ["/app/cli", "migration", "apply"]
