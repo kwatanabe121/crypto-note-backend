@@ -43,7 +43,10 @@ async fn main() {
     content_payload_bucket();
 
     // log setting
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_ansi(false)
+        .init();
 
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
