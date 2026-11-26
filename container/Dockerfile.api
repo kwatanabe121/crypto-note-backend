@@ -1,0 +1,30 @@
+FROM rust:1-slim-trixie AS builder
+
+RUN apt-get update \
+    && apt-get install -y pkg-config libssl-dev curl
+
+WORKDIR /build
+
+COPY ../Cargo.toml ../Cargo.lock ./
+COPY ../src ./src
+
+RUN cargo build --locked --release --bin crypto-note
+
+RUN curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+    -o /build/rds-ca.pem
+
+
+FROM debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install ca-certificates libssl3t64
+
+WORKDIR /app
+
+COPY --from=builder /build/target/release/crypto-note /app/crypto-note
+COPY --from=builder /build/rds-ca.pem /app/rds-ca.pem
+
+USER 10001:10001
+
+EXPOSE 8080
+CMD ["/app/crypto-note"]
