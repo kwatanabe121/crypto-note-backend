@@ -116,8 +116,8 @@ async fn main() {
 
     // webauthn
     let rp_id = env::var("RP_ID").expect("RP_ID not set");
-    let url = env::var("URL").expect("URL not set");
-    let url = Url::parse(&url).expect("failed to parse URL");
+    let url_env = env::var("URL").expect("URL not set");
+    let url = Url::parse(&url_env).expect("failed to parse URL");
     let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
         .expect("failed to build webauthn_rs::WebauthnBuilder")
         .build()
@@ -152,6 +152,7 @@ async fn main() {
             vault_handler,
             session_handler,
             auth_middleware_state,
+            url_env,
         ),
     );
 
