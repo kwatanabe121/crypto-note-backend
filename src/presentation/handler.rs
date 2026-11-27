@@ -8,8 +8,9 @@ use tower_http::{
 use tracing::Level;
 
 use crate::{
-    presentation::middleware::authentication_middleware::{
-        AuthMiddlewareState, require_authenticated,
+    presentation::middleware::{
+        authentication_middleware::{AuthMiddlewareState, require_authenticated},
+        restrict_origin_middleware::restrict_origin,
     },
     usecase::port::service::authentication_service::AuthenticationServiceInterface,
 };
@@ -20,6 +21,7 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
     vault_handler: Router,
     session_handler: Router,
     auth_middleware_state: AuthMiddlewareState<A>,
+    allowed_origin: String,
 ) -> Router {
     // ログ設定
     let trace_layer = TraceLayer::new_for_http()
@@ -32,6 +34,9 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
     let require_authenticated_middleware =
         middleware::from_fn_with_state(auth_middleware_state, require_authenticated);
 
+    // オリジンを制限
+    let restrict_origin_layer = middleware::from_fn_with_state(allowed_origin, restrict_origin);
+
     Router::new()
         .nest("/vault", vault_handler)
         .nest("/session", session_handler)
@@ -39,11 +44,12 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
         .route_layer(require_authenticated_middleware)
         .nest("/auth", auth_handler)
         .route("/healthcheck", get(health_check))
-        .layer(trace_layer)
+        .layer(restrict_origin_layer)
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_mins(5),
         ))
+        .layer(trace_layer)
 }
 
 async fn health_check() -> &'static str {
