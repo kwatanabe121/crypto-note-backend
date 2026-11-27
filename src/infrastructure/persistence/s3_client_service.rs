@@ -52,7 +52,10 @@ impl S3ClientServiceInterface for S3ClientService {
             .body(payload)
             .send()
             .await
-            .map_err(|_| UsecaseError::InternalServerError)?;
+            .map_err(|err| {
+                tracing::error!(error = ?err, "S3 PutObject failed");
+                UsecaseError::InternalServerError
+            })?;
         Ok(())
     }
 
@@ -64,7 +67,10 @@ impl S3ClientServiceInterface for S3ClientService {
             .key(key)
             .send()
             .await
-            .map_err(|_| UsecaseError::InternalServerError)?;
+            .map_err(|err| {
+                tracing::error!(error = ?err, "S3 GetObject failed");
+                UsecaseError::InternalServerError
+            })?;
 
         Ok(res.body)
     }
@@ -76,7 +82,10 @@ impl S3ClientServiceInterface for S3ClientService {
             .key(key)
             .send()
             .await
-            .map_err(|_| UsecaseError::InternalServerError)?;
+            .map_err(|err| {
+                tracing::error!(error = ?err, "S3 DeleteObject failed");
+                UsecaseError::InternalServerError
+            })?;
 
         Ok(())
     }
