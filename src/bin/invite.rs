@@ -55,8 +55,18 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
     let client = aws_sdk_s3::Client::from_conf(s3_config);
     let s3_client = S3ClientService::new(client);
 
+    // secrets manager
+    let secrets = aws_sdk_secretsmanager::Client::new(&config);
+
     // DB connection
-    let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
+    let arn = env::var("SECRET_ARN_DATABASE_URL").expect("SECRET_ARN_DATABASE_URL not set");
+    let url_secret = secrets
+        .get_secret_value()
+        .secret_id(arn)
+        .send()
+        .await
+        .expect("failed to get database url secret");
+    let url = url_secret.secret_string().unwrap().to_string();
     let db = toasty::Db::builder()
         .models(crypto_note::models())
         .connect(&url)
@@ -82,7 +92,15 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
 
         "resend" => {
             let mail_address = env::var("MAIL_ADDRESS").expect("MAIL_ADDRESS not set");
-            let resend_api_key = env::var("RESEND_API_KEY").expect("RESEND_API_KEY not set");
+            let api_key_arn =
+                env::var("SECRET_ARN_RESEND_API_KEY").expect("SECRET_ARN_RESEND_API_KEY not set");
+            let api_key_secret = secrets
+                .get_secret_value()
+                .secret_id(api_key_arn)
+                .send()
+                .await
+                .expect("failed to get resend api key secret");
+            let resend_api_key = api_key_secret.secret_string().unwrap().to_string();
             let resend = Resend::new(&resend_api_key);
             let mail_service = ResendMailService::new(base_url, mail_address, resend)
                 .expect("failed to initialize resend mail service");

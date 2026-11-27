@@ -37,8 +37,18 @@ async fn handler(_: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
     let client = aws_sdk_s3::Client::from_conf(s3_config);
     let s3_client = S3ClientService::new(client);
 
+    // secrets manager
+    let secrets = aws_sdk_secretsmanager::Client::new(&config);
+
     // DB connection
-    let url = env::var("DATABASE_URL").expect("DATABASE_URL is missing in env");
+    let arn = env::var("SECRET_ARN_DATABASE_URL").expect("SECRET_ARN_DATABASE_URL not set");
+    let url_secret = secrets
+        .get_secret_value()
+        .secret_id(arn)
+        .send()
+        .await
+        .expect("failed to get database url secret");
+    let url = url_secret.secret_string().unwrap().to_string();
     let db = toasty::Db::builder()
         .models(crypto_note::models())
         .connect(&url)
@@ -70,7 +80,10 @@ async fn main() -> Result<(), Error> {
     content_payload_bucket();
 
     // log setting
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_ansi(false)
+        .init();
 
     lambda_runtime::run(service_fn(handler)).await
 }

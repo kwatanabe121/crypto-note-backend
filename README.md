@@ -117,6 +117,25 @@ sequenceDiagram
 - 署名鍵: Ed25519
 
 
+### バイナリ
+- `crypto-note`
+
+    APIサーバアプリケーション
+
+- `cli`
+
+    マイグレーション実行用
+
+- `cleanup`
+
+    S3クリーンアッププロセス(AWS Lambdaを使って起動)
+
+- `invite`
+
+    ユーザ登録の招待メール送信プロセス (AWS Lambdaを使って起動)
+
+
+
 ### PostgreSQLとS3の整合性
 暗号化されたメモデータはS3に保存、それ以外のデータは暗号化メタデータを含みPostgreSQLに保存します。
 
@@ -208,26 +227,31 @@ erDiagram
 #### 初期設定
 1. [localstack](https://www.localstack.cloud/)でユーザ登録をしてtokenを取得
 1. `.devcontainer/.env`ファイルを作成し、`LOCALSTACK_AUTH_TOKEN`変数を設定
-1. VSCodeのDevContainer拡張機能で`Open in Container`を実行
+1. VSCodeのDevContainer拡張機能で`Open in Container`を実行 (これ以降の操作は全てコンテナ内のシェルで実行してください)
 1. `.env_local`ファイルを参考にして`.env`ファイルをルートディレクトリに作成
 
-    `MAIL_BACKEND`を`stdout`に設定すると、メール送信の代わりに標準出力に出力されます
+    `MAIL_BACKEND`を`stdout`に設定すると、メール送信の代わりにメールの内容が標準出力に出力されます。
+    その場合は`RESEND_API_KEY`、`MAIL_ADDRESS`、`TEST_MAIL_TO`、`SECRET_ARN_RESEND_API_KEY`は設定不要です。
 
-1. `cargo run --bin cli -- migration apply`でマイグレーション実行
 1. [aws cli](https://aws.amazon.com/jp/cli/)をインストール
 1. `.devcontainer/scripts/init_localstack.sh`でlocalstackの初期化処理を実行
+
+    出力されたjsonから`DatabaseUrl`という名前のシークレットの`ARN`をコピーし、`.env`ファイルにて環境変数`SECRET_ARN_DATABASE_URL`として設定
+
 1. [cargo lambda](https://www.cargo-lambda.info/)をインストール
-1. 別シェルで`cargo lambda watch`を実行
+1. `cargo run --bin cli -- migration apply`でマイグレーション実行
 
 #### APIサーバ起動方法
 1. `cargo run`でAPIサーバを起動
 
 #### ユーザ登録方法
 1. [フロントエンドリポジトリ](https://github.com/kwatanabe121/crypto-note-frontend)をクローンしてフロントエンド用のサーバをローカルで起動
-1. `cargo lambda invoke invite --data-ascii "{\"email\": \"test@test.com\"}"`を実行して招待メールを送信
+1. 別シェルで`cargo lambda watch`を実行
+1. `cargo lambda invoke invite --data-ascii '{"email": "test@test.com"}'`を実行して招待メールを送信
 1. 受信したメール(`MAIL_BACKEND=stdout`の場合は`cargo lambda watch`実行中のシェルの標準出力)に記載されているサインアップURLにアクセスし、パスキーを作成
 
 #### S3クリーンアップ方法
+1. 別シェルで`cargo lambda watch`を実行
 1. `cargo lambda invoke cleanup --data-ascii "{}"`を実行
 
 #### マイグレーション関連コマンド
@@ -235,4 +259,12 @@ erDiagram
 - `cargo run --bin cli -- migration reset`: DBを初期化してマイグレーションをやり直す
 - `cargo run --bin cli -- migration generate`: ソースコードのモデル定義を読み込んでマイグレーションファイルを生成
 - `cargo run --bin cli -- migration drop`: マイグレーションファイルを削除
+
+#### Resend設定方法
+ResendのAPI_KEYを持っている場合は以下の設定を行うことで招待メール等を実際にメールとして送信することができます。
+
+1. `.env`ファイルの中の`RESEND_API_KEY`、`MAIL_ADDRESS`、`TEST_MAIL_TO`を設定
+1. ` aws --endpoint-url http://localstack:4566 --profile localstack secretsmanager create-secret --name ResendApiKey --secret-string "<APIキー>"`を実行してlocalstackのSecretsManagerにシークレットを作成
+
+    出力されたjsonの中の`ARN`をコピーし、`.env`ファイルにて環境変数`SECRET_ARN_RESEND_API_KEY`として設定
 

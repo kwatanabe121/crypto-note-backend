@@ -36,7 +36,7 @@ services:
     env_file:
       - .env
     environment:
-      - SERVICES=s3
+      - SERVICES=s3,secretsmanager
       - PERSISTENCE=1
       - AWS_DEFAULT_REGION=ap-northeast-1
       - MAIN_CONTAINER_NAME=localstack
