@@ -9,6 +9,7 @@ use crypto_note::{
         mail::{MailBackend, resend::resend_mail_service::ResendMailService},
         persistence::{
             s3_client_service::S3ClientService,
+            s3_constants::content_payload_bucket,
             toasty::{
                 toasty_repository::ToastyRepository,
                 toasty_transaction_runner::ToastyTransactionRunner,
@@ -39,8 +40,13 @@ async fn main() {
     #[cfg(debug_assertions)]
     dotenv().ok();
 
+    content_payload_bucket();
+
     // log setting
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_ansi(false)
+        .init();
 
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
@@ -110,8 +116,8 @@ async fn main() {
 
     // webauthn
     let rp_id = env::var("RP_ID").expect("RP_ID not set");
-    let url = env::var("URL").expect("URL not set");
-    let url = Url::parse(&url).expect("failed to parse URL");
+    let url_env = env::var("URL").expect("URL not set");
+    let url = Url::parse(&url_env).expect("failed to parse URL");
     let webauthn = webauthn_rs::WebauthnBuilder::new(&rp_id, &url)
         .expect("failed to build webauthn_rs::WebauthnBuilder")
         .build()
@@ -146,6 +152,7 @@ async fn main() {
             vault_handler,
             session_handler,
             auth_middleware_state,
+            url_env,
         ),
     );
 

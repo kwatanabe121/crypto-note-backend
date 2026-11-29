@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::{
     infrastructure::persistence::{
         s3_client_service::MockS3ClientServiceInterface,
-        s3_constants::CONTENT_PAYLOAD_BUCKET,
+        s3_constants::content_payload_bucket,
         toasty::{
             repository::{
                 authentication::tests::SEED_TEST_USER_SQL,
@@ -614,7 +614,7 @@ fn create_new_file_and_update_file() {
             .expect_put()
             .once()
             .returning(|bucket, key, payload| {
-                assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+                assert_eq!(bucket, content_payload_bucket());
                 assert!(key.parse::<Uuid>().is_ok());
                 assert_eq!(payload.bytes().unwrap(), b"content".to_vec());
                 Ok(())
@@ -728,7 +728,7 @@ fn create_new_file_and_update_file() {
             .expect_put()
             .once()
             .returning(|bucket, key, payload| {
-                assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+                assert_eq!(bucket, content_payload_bucket());
                 assert!(key.parse::<Uuid>().is_ok());
                 assert_eq!(payload.bytes().unwrap(), b"content mod".to_vec());
                 Ok(())
@@ -798,7 +798,7 @@ fn add_new_revision_storage_limit() {
             .expect_put()
             .once()
             .returning(|bucket, key, payload| {
-                assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+                assert_eq!(bucket, content_payload_bucket());
                 assert!(key.parse::<Uuid>().is_ok());
                 assert_eq!(
                     payload.bytes().unwrap(),
@@ -1055,7 +1055,7 @@ fn s3_upload_failed() {
         let s3_upload_task_record = test_db
             .query_opt(
                 "SELECT * FROM \"s3_upload_tasks\" WHERE bucket = $1 AND object_key = $2",
-                &[&CONTENT_PAYLOAD_BUCKET, &content_payload_id.to_string()],
+                &[&content_payload_bucket(), &content_payload_id.to_string()],
             )
             .await
             .unwrap();
@@ -1305,7 +1305,7 @@ fn delete_revision() {
             .query_opt(
                 "SELECT * FROM \"s3_deletion_tasks\" WHERE bucket = $1 AND object_key = $2",
                 &[
-                    &CONTENT_PAYLOAD_BUCKET,
+                    &content_payload_bucket(),
                     &content_payloads[0].get::<&str, Uuid>("id").to_string(),
                 ],
             )
@@ -1433,7 +1433,7 @@ fn delete_revision() {
             .query_opt(
                 "SELECT * FROM \"s3_deletion_tasks\" WHERE bucket = $1 AND object_key = $2",
                 &[
-                    &CONTENT_PAYLOAD_BUCKET,
+                    &content_payload_bucket(),
                     &content_payloads[1].get::<&str, Uuid>("id").to_string(),
                 ],
             )
@@ -1665,7 +1665,7 @@ fn get_content_payload() {
 
         let mut s3_client = MockS3ClientServiceInterface::new();
         s3_client.expect_get().returning(|bucket, object_key| {
-            assert_eq!(bucket, CONTENT_PAYLOAD_BUCKET);
+            assert_eq!(bucket, content_payload_bucket());
             assert_eq!(object_key, test_content_payload_id(6).to_string());
             Ok(ByteStream::from_static(b"content_payload"))
         });
