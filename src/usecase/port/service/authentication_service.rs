@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use uuid::Uuid;
 use webauthn_rs::prelude::RequestChallengeResponse;
 
 use crate::usecase::{
@@ -10,8 +11,8 @@ use crate::usecase::{
     service::dto::{
         user_session::SessionInfo,
         webauthn_request::{
-            FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
-            VerifyEmailResponse,
+            FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
+            StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
         },
     },
 };
@@ -44,4 +45,14 @@ pub trait AuthenticationServiceInterface {
     async fn get_session_info(&mut self, session_token: UserSessionToken) -> Result<SessionInfo>;
 
     async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()>;
+
+    async fn start_passkey_registration(
+        &mut self,
+        user_id: Uuid,
+    ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)>;
+
+    async fn finish_passkey_registration(
+        &mut self,
+        req: FinishPasskeyRegistrationRequest,
+    ) -> Result<UserSessionToken>;
 }

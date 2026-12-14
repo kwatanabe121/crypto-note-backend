@@ -28,6 +28,7 @@ fn healthcheck() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -45,6 +46,7 @@ fn healthcheck() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );
@@ -67,6 +69,7 @@ fn auth_route() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -84,6 +87,7 @@ fn auth_route() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );
@@ -106,6 +110,7 @@ fn vault_route() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -123,6 +128,7 @@ fn vault_route() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );
@@ -157,6 +163,7 @@ fn session_route() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -174,6 +181,7 @@ fn session_route() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );
@@ -208,6 +216,7 @@ fn key_route() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", get(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -225,6 +234,7 @@ fn key_route() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );
@@ -259,6 +269,7 @@ fn origin_check() {
         let key_handler = Router::new().route("/test", get(|| async { "key test" }));
         let vault_handler = Router::new().route("/test", post(|| async { "vault test" }));
         let session_handler = Router::new().route("/test", get(|| async { "session test" }));
+        let user_setting_handler = Router::new().route("/test", get(|| async { "session test" }));
         let mut auth_service = MockAuthenticationServiceInterface::new();
         auth_service.expect_get_session_info().returning(|_| {
             Ok(SessionInfo {
@@ -276,6 +287,7 @@ fn origin_check() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             "https://minobox.dev".to_string(),
         );

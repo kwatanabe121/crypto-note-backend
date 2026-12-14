@@ -90,6 +90,7 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
     ) -> Result<bool> {
         let query = match user_info {
             UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
+            UserIdentifierOption::UserId(id) => UsersRecord::filter_by_id(id),
         };
 
         let count = query
@@ -107,6 +108,7 @@ impl<'a, E: Executor> UserRepository for ToastyUserRepository<'a, E> {
     ) -> Result<UserAuthData> {
         let query = match user_info {
             UserIdentifierOption::Email(email) => UsersRecord::filter_by_email(email),
+            UserIdentifierOption::UserId(id) => UsersRecord::filter_by_id(id),
         };
 
         let user = query

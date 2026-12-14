@@ -97,4 +97,23 @@ where
 
         Ok((user_master_key.into(), user_master_key_wrap.into()))
     }
+
+    async fn add_user_master_key_wrap(
+        &mut self,
+        user_master_key_id: Uuid,
+        passkey_id: Uuid,
+        key_wrap: ByteArray,
+    ) -> Result<UserMasterKeyWrap> {
+        let user_master_key_wrap = toasty::create!(UserMasterKeyWrapsRecord {
+            user_master_key_id,
+            wrapper_passkey_id: passkey_id,
+            key_wrap,
+            revoked_at: None
+        })
+        .exec(self.executor)
+        .await
+        .map_err(|_| UsecaseError::Db(DbError::QueryFailed))?;
+
+        Ok(user_master_key_wrap.into())
+    }
 }

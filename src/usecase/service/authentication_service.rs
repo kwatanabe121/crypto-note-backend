@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::TimeDelta;
+use uuid::Uuid;
 use webauthn_rs::prelude::{DiscoverableAuthentication, DiscoverableKey, RequestChallengeResponse};
 use webauthn_rs_proto::ResidentKeyRequirement;
 
@@ -36,14 +37,16 @@ use crate::{
             },
         },
         segments::webauthn_request::{
-            AUTHENTICATION_INITIAL_STATUS, AuthenticationStatus, SIGNUP_INITIAL_STATUS,
-            SignupStatus, WebAuthnRequestKindAndStatus,
+            AUTHENTICATION_INITIAL_STATUS, AuthenticationStatus, REGISTRATION_INITIAL_STATUS,
+            RegistrationStatus, SIGNUP_INITIAL_STATUS, SignupStatus, WebAuthnRequestKindAndStatus,
         },
         service::dto::{
             user_session::SessionInfo,
             webauthn_request::{
-                FinishAuthenticationRequest, FinishSignupRequest, SignupCompleteState,
-                SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
+                FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
+                PasskeyRegistrationCompleteState, PasskeyRegistrationRequestState,
+                SignupCompleteState, SignupWaitingAuthenticationState,
+                StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
             },
         },
     },
@@ -505,6 +508,180 @@ where
             .user_session()
             .revoke_session(session_token)
             .await
+    }
+
+    async fn start_passkey_registration(
+        &mut self,
+        user_id: Uuid,
+    ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)> {
+        let webauthn = self.webauthn.clone();
+
+        let challenge = self
+            .transaction
+            .run(|repository| {
+                Box::pin(async move {
+                    // ユーザ情報取得
+                    let user = repository
+                        .user()
+                        .get_user_auth_data(UserIdentifierOption::UserId(user_id))
+                        .await?;
+
+                    // チャレンジ発行
+                    let (mut challenge, passkey_registration) = webauthn
+                        .start_passkey_registration(
+                            user_id,
+                            &user.email.clone(),
+                            &user.email.clone(),
+                            None,
+                        )
+                        .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // トークン発行
+                    let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
+                        .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // ステート定義
+                    let state = serde_json::to_string(&PasskeyRegistrationRequestState {
+                        user_id,
+                        email: user.email.clone(),
+                        passkey_registration,
+                    })
+                    .map_err(|_| UsecaseError::InternalServerError)?
+                    .into_bytes();
+
+                    // WebAuthnリクエストをDBに登録
+                    repository
+                        .webauthn_request()
+                        .create_request(
+                            token.clone(),
+                            REGISTRATION_INITIAL_STATUS,
+                            state,
+                            TimeDelta::minutes(15),
+                        )
+                        .await?;
+
+                    // discoverable credentialを必須にする
+                    challenge.public_key.authenticator_selection = challenge
+                        .public_key
+                        .authenticator_selection
+                        .map(|mut selection| {
+                            selection.resident_key = Some(ResidentKeyRequirement::Required);
+                            selection.require_resident_key = true;
+                            selection
+                        });
+
+                    Ok((token, challenge))
+                })
+            })
+            .await?;
+
+        Ok(challenge)
+    }
+
+    async fn finish_passkey_registration(
+        &mut self,
+        req: FinishPasskeyRegistrationRequest,
+    ) -> Result<UserSessionToken> {
+        let webauthn = self.webauthn.clone();
+
+        let token = self
+            .transaction
+            .run(|repository| {
+                Box::pin(async move {
+                    let FinishPasskeyRegistrationRequest {
+                        token: request_token,
+                        reg,
+                        user_master_key_id,
+                        key_wrap,
+                        encrypted_passkey_name,
+                    } = req;
+
+                    // リクエストを検索
+                    let WebAuthnRequest {
+                        kind_and_status,
+                        state,
+                        ..
+                    } = repository
+                        .webauthn_request()
+                        .get_valid_request_by_token(request_token.clone())
+                        .await?;
+
+                    // トークンは登録リクエストかつ認証待ちステータスである必要がある
+                    if kind_and_status
+                        != WebAuthnRequestKindAndStatus::Registration(RegistrationStatus::Waiting)
+                    {
+                        return Err(UsecaseError::Application(
+                            ApplicationError::InconsistentData,
+                        ));
+                    }
+
+                    // 状態からデシリアライズ
+                    let PasskeyRegistrationRequestState {
+                        user_id,
+                        email: _email,
+                        passkey_registration,
+                    } = serde_json::from_slice::<PasskeyRegistrationRequestState>(&state).map_err(
+                        |_| UsecaseError::Application(ApplicationError::InconsistentData),
+                    )?;
+
+                    // チャレンジ検証
+                    let verified_passkey = webauthn
+                        .finish_passkey_registration(&reg, &passkey_registration)
+                        .map_err(|_| {
+                            UsecaseError::Verification(
+                                VerificationError::ChallengeVerificationFailed,
+                            )
+                        })?;
+
+                    // パスキー登録
+                    let passkey = repository
+                        .passkey()
+                        .create_passkey(
+                            user_id,
+                            encrypted_passkey_name,
+                            user_master_key_id,
+                            verified_passkey,
+                        )
+                        .await?;
+
+                    // ユーザマスターキー登録
+                    let user_master_key_wrap = repository
+                        .trn_user_master_key()
+                        .add_user_master_key_wrap(user_master_key_id, passkey.id, key_wrap)
+                        .await?;
+
+                    // セッション発行
+                    let session_token = repository
+                        .user_session()
+                        .issue_session(passkey.id, TimeDelta::hours(24))
+                        .await?;
+
+                    // リクエストを完了状態に遷移
+                    let state = serde_json::to_string(&PasskeyRegistrationCompleteState {
+                        user_id,
+                        passkey_id: passkey.id,
+                        user_master_key_id,
+                        user_master_key_wrap_id: user_master_key_wrap.id,
+                    })
+                    .map(Vec::from)
+                    .map_err(|_| UsecaseError::InternalServerError)?;
+                    repository
+                        .webauthn_request()
+                        .update_request(
+                            request_token,
+                            Some(WebAuthnRequestKindAndStatus::Registration(
+                                RegistrationStatus::Completed,
+                            )),
+                            Some(state),
+                        )
+                        .await?;
+
+                    Ok(session_token)
+                })
+            })
+            .await?;
+
+        Ok(token)
     }
 }
 

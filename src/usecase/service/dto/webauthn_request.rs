@@ -29,6 +29,12 @@ pub struct SignupCompleteState {
 /// 認証リクエストでのDBに保持する状態
 pub type AuthenticationRequestState = webauthn_rs::prelude::PasskeyAuthentication;
 
+/// パスキー登録リクエストの認証待ちステート
+pub type PasskeyRegistrationRequestState = SignupWaitingAuthenticationState;
+
+/// パスキー登録リクエストの完了ステート
+pub type PasskeyRegistrationCompleteState = SignupCompleteState;
+
 /// メール認証時のリクエスト
 pub struct VerifyEmailRequest {
     pub token: WebAuthnRequestToken,
@@ -50,4 +56,16 @@ pub struct FinishSignupRequest {
 pub struct FinishAuthenticationRequest {
     pub token: WebAuthnRequestToken,
     pub reg: PublicKeyCredential,
+}
+
+/// パスキー追加開始APIのレスポンス
+pub type StartPasskeyRegistrationResponse = CreationChallengeResponse;
+
+/// パスキー追加完了APIのリクエスト
+pub struct FinishPasskeyRegistrationRequest {
+    pub token: WebAuthnRequestToken,
+    pub reg: RegisterPublicKeyCredential,
+    pub user_master_key_id: Uuid,
+    pub key_wrap: ByteArray,
+    pub encrypted_passkey_name: ByteArray,
 }

@@ -21,6 +21,7 @@ use crypto_note::{
         key::key_handler::create_key_handler,
         middleware::authentication_middleware::AuthMiddlewareState,
         session::session_handler::create_session_handler,
+        user_setting::user_setting_handler::create_user_setting_handler,
         vault::vault_handler::create_vault_handler,
     },
     usecase::service::{
@@ -143,7 +144,8 @@ async fn main() {
     let auth_handler = create_auth_handler(auth_service.clone());
     let key_handler = create_key_handler(key_service);
     let vault_handler = create_vault_handler(vault_service);
-    let session_handler = create_session_handler(auth_service);
+    let session_handler = create_session_handler(auth_service.clone());
+    let user_setting_handler = create_user_setting_handler(auth_service.clone());
     let app = Router::new().nest(
         "/api",
         create_handler(
@@ -151,6 +153,7 @@ async fn main() {
             key_handler,
             vault_handler,
             session_handler,
+            user_setting_handler,
             auth_middleware_state,
             url_env,
         ),
