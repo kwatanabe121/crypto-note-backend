@@ -529,7 +529,10 @@ where
                     let creds = user
                         .passkeys
                         .into_iter()
-                        .map(|passkey| passkey.cred_data)
+                        .filter_map(|passkey| match passkey.revoked_at {
+                            None => None,
+                            Some(_) => Some(passkey.cred_data),
+                        })
                         .collect::<Vec<PasskeyCredData>>();
 
                     // チャレンジ発行
