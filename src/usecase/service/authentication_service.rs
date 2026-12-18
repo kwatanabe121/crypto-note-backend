@@ -3,7 +3,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::TimeDelta;
 use uuid::Uuid;
-use webauthn_rs::prelude::{DiscoverableAuthentication, DiscoverableKey, RequestChallengeResponse};
+use webauthn_rs::prelude::{
+    CredentialID, DiscoverableAuthentication, DiscoverableKey, RequestChallengeResponse,
+};
 use webauthn_rs_proto::ResidentKeyRequirement;
 
 use crate::{
@@ -635,8 +637,21 @@ where
                     let _passkey = repository.passkey().update_credential(&auth_result).await?;
 
                     // チャレンジ発行
+                    let exlucde_credentials = repository
+                        .user()
+                        .get_user_auth_data(UserIdentifierOption::UserId(user_id))
+                        .await?
+                        .passkeys
+                        .into_iter()
+                        .map(|passkey| passkey.cred_data.cred_id().clone())
+                        .collect::<Vec<CredentialID>>();
                     let (mut challenge, passkey_registration) = webauthn
-                        .start_passkey_registration(user_id, &email, &email, None)
+                        .start_passkey_registration(
+                            user_id,
+                            &email,
+                            &email,
+                            Some(exlucde_credentials),
+                        )
                         .map_err(|_| UsecaseError::InternalServerError)?;
 
                     // ステート定義
