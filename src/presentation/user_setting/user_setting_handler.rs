@@ -30,11 +30,11 @@ where
 {
     Router::new()
         .route(
-            "/passkey_registration/start",
+            "/passkey/start_registration",
             post(start_passkey_registration::<A>),
         )
         .route(
-            "/passkey_registration/finish",
+            "/passkey/finish_registration",
             post(finish_passkey_registration::<A>),
         )
         .with_state(UserSettingHandlerState { auth_service })
