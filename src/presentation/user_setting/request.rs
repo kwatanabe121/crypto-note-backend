@@ -1,6 +1,12 @@
 use serde::Deserialize;
 use uuid::Uuid;
-use webauthn_rs_proto::RegisterPublicKeyCredential;
+use webauthn_rs_proto::{PublicKeyCredential, RegisterPublicKeyCredential};
+
+#[derive(Deserialize)]
+pub struct AuthenticatePasskeyRegistrationRequestParameter {
+    pub token: String,
+    pub reg: PublicKeyCredential,
+}
 
 #[derive(Deserialize)]
 pub struct FinishPasskeyRegistrationRequestParameter {

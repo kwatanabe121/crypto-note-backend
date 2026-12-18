@@ -1,7 +1,7 @@
 use uuid::Uuid;
 use webauthn_rs::prelude::{
     AuthenticationResult, CreationChallengeResponse, CredentialID, DiscoverableAuthentication,
-    DiscoverableKey, Passkey, PasskeyRegistration, PublicKeyCredential,
+    DiscoverableKey, Passkey, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential, RequestChallengeResponse, WebauthnResult,
 };
 
@@ -36,6 +36,17 @@ pub trait WebAuthnServiceInterface {
         reg: &PublicKeyCredential,
         state: DiscoverableAuthentication,
         creds: &[DiscoverableKey],
+    ) -> WebauthnResult<AuthenticationResult>;
+
+    fn start_passkey_authentication(
+        &self,
+        creds: &[Passkey],
+    ) -> WebauthnResult<(RequestChallengeResponse, PasskeyAuthentication)>;
+
+    fn finish_passkey_authentication(
+        &self,
+        reg: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
     ) -> WebauthnResult<AuthenticationResult>;
 }
 
@@ -84,5 +95,20 @@ impl WebAuthnServiceInterface for webauthn_rs::Webauthn {
         creds: &[DiscoverableKey],
     ) -> WebauthnResult<AuthenticationResult> {
         self.finish_discoverable_authentication(reg, state, creds)
+    }
+
+    fn start_passkey_authentication(
+        &self,
+        creds: &[Passkey],
+    ) -> WebauthnResult<(RequestChallengeResponse, PasskeyAuthentication)> {
+        self.start_passkey_authentication(creds)
+    }
+
+    fn finish_passkey_authentication(
+        &self,
+        reg: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
+    ) -> WebauthnResult<AuthenticationResult> {
+        self.finish_passkey_authentication(reg, state)
     }
 }

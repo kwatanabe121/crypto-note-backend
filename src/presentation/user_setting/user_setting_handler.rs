@@ -3,17 +3,24 @@ use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
+use webauthn_rs_proto::CreationChallengeResponse;
 
 use crate::{
     presentation::user_setting::{
-        request::FinishPasskeyRegistrationRequestParameter,
+        request::{
+            AuthenticatePasskeyRegistrationRequestParameter,
+            FinishPasskeyRegistrationRequestParameter,
+        },
         response::StartPasskeyRegistrationResponseParameter,
     },
     usecase::{
         error::{UsecaseError, ValidationError},
         port::service::authentication_service::AuthenticationServiceInterface,
         service::dto::{
-            user_session::SessionInfo, webauthn_request::FinishPasskeyRegistrationRequest,
+            user_session::SessionInfo,
+            webauthn_request::{
+                AuthenticatePasskeyRegistrationRequest, FinishPasskeyRegistrationRequest,
+            },
         },
     },
     utility::base64::{base64decode, base64encode},
@@ -34,6 +41,10 @@ where
             post(start_passkey_registration::<A>),
         )
         .route(
+            "/passkey/authenticate_registration",
+            post(authenticate_passkey_registration::<A>),
+        )
+        .route(
             "/passkey/finish_registration",
             post(finish_passkey_registration::<A>),
         )
@@ -44,15 +55,34 @@ async fn start_passkey_registration<A: AuthenticationServiceInterface>(
     session_info: Extension<SessionInfo>,
     State(mut state): State<UserSettingHandlerState<A>>,
 ) -> Result<Json<StartPasskeyRegistrationResponseParameter>, UsecaseError> {
-    let (token, creation_challenge_response) = state
+    let (token, request_challenge_response) = state
         .auth_service
         .start_passkey_registration(session_info.user_id)
         .await?;
 
     Ok(Json(StartPasskeyRegistrationResponseParameter {
         token: base64encode(token),
-        creation_challenge_response,
+        request_challenge_response,
     }))
+}
+
+async fn authenticate_passkey_registration<A: AuthenticationServiceInterface>(
+    State(mut state): State<UserSettingHandlerState<A>>,
+    Json(req): Json<AuthenticatePasskeyRegistrationRequestParameter>,
+) -> Result<Json<CreationChallengeResponse>, UsecaseError> {
+    // base64デコード
+    let token = base64decode(req.token)
+        .map_err(|_| UsecaseError::Validation(ValidationError::Bas64DecodeFailed))?;
+
+    let creation_challenge_response = state
+        .auth_service
+        .authenticate_passkey_registration(AuthenticatePasskeyRegistrationRequest {
+            token,
+            reg: req.reg,
+        })
+        .await?;
+
+    Ok(Json(creation_challenge_response))
 }
 
 async fn finish_passkey_registration<A: AuthenticationServiceInterface>(

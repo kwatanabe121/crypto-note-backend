@@ -12,7 +12,7 @@ use crate::{
         port::{
             persistence::{
                 authentication::{
-                    passkey_repository::PasskeyRepository,
+                    passkey_repository::{PasskeyCredData, PasskeyRepository},
                     user_master_key_repository::TransactionalUserMasterKeyRepository,
                     user_repository::{
                         TransactionalUserRepository, UserIdentifierOption, UserRepository,
@@ -43,10 +43,11 @@ use crate::{
         service::dto::{
             user_session::SessionInfo,
             webauthn_request::{
+                AuthenticatePasskeyRegistrationRequest, AuthenticatePasskeyRegistrationResponse,
                 FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
                 PasskeyRegistrationCompleteState, PasskeyRegistrationRequestState,
-                SignupCompleteState, SignupWaitingAuthenticationState,
-                StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
+                PasskeyRegistrationWaitingAuthenticationState, SignupCompleteState,
+                SignupWaitingAuthenticationState, VerifyEmailRequest, VerifyEmailResponse,
             },
         },
     },
@@ -513,37 +514,132 @@ where
     async fn start_passkey_registration(
         &mut self,
         user_id: Uuid,
-    ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)> {
+    ) -> Result<(WebAuthnRequestToken, RequestChallengeResponse)> {
+        let webauthn = self.webauthn.clone();
+
+        let response = self
+            .transaction
+            .run(|repository| {
+                Box::pin(async move {
+                    // ユーザのパスキー取得
+                    let user = repository
+                        .user()
+                        .get_user_auth_data(UserIdentifierOption::UserId(user_id))
+                        .await?;
+                    let creds = user
+                        .passkeys
+                        .into_iter()
+                        .map(|passkey| passkey.cred_data)
+                        .collect::<Vec<PasskeyCredData>>();
+
+                    // チャレンジ発行
+                    let (mut response, passkey_authentication) = webauthn
+                        .start_passkey_authentication(&creds)
+                        .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // mediationを削除
+                    response.mediation = None;
+
+                    // トークン発行
+                    let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
+                        .map_err(|_| UsecaseError::InternalServerError)?;
+
+                    // 登録
+                    let state =
+                        serde_json::to_string(&PasskeyRegistrationWaitingAuthenticationState {
+                            user_id,
+                            email: user.email,
+                            passkey_authentication,
+                        })
+                        .map_err(|_| UsecaseError::InternalServerError)?
+                        .into_bytes();
+
+                    repository
+                        .webauthn_request()
+                        .create_request(
+                            token.clone(),
+                            REGISTRATION_INITIAL_STATUS,
+                            state,
+                            TimeDelta::minutes(15),
+                        )
+                        .await?;
+
+                    Ok((token, response))
+                })
+            })
+            .await?;
+
+        Ok(response)
+    }
+
+    async fn authenticate_passkey_registration(
+        &mut self,
+        req: AuthenticatePasskeyRegistrationRequest,
+    ) -> Result<AuthenticatePasskeyRegistrationResponse> {
         let webauthn = self.webauthn.clone();
 
         let challenge = self
             .transaction
             .run(|repository| {
                 Box::pin(async move {
-                    // ユーザ情報取得
-                    let user = repository
-                        .user()
-                        .get_user_auth_data(UserIdentifierOption::UserId(user_id))
+                    // リクエストを検索
+                    let WebAuthnRequest {
+                        kind_and_status,
+                        state,
+                        ..
+                    } = repository
+                        .webauthn_request()
+                        .get_valid_request_by_token(req.token.clone())
                         .await?;
+
+                    // トークンは登録リクエストかつ認証待ちステータスである必要がある
+                    if kind_and_status
+                        != WebAuthnRequestKindAndStatus::Registration(
+                            RegistrationStatus::WaitingAuthentication,
+                        )
+                    {
+                        return Err(UsecaseError::Application(
+                            ApplicationError::InconsistentData,
+                        ));
+                    }
+
+                    // 状態からデシリアライズ
+                    let PasskeyRegistrationWaitingAuthenticationState {
+                        user_id,
+                        email,
+                        passkey_authentication,
+                    } = serde_json::from_slice::<PasskeyRegistrationWaitingAuthenticationState>(
+                        &state,
+                    )
+                    .map_err(|_| UsecaseError::Application(ApplicationError::InconsistentData))?;
+
+                    // 認証
+                    let auth_result = webauthn
+                        .finish_passkey_authentication(&req.reg, &passkey_authentication)
+                        .map_err(|_| {
+                            UsecaseError::Verification(
+                                VerificationError::ChallengeVerificationFailed,
+                            )
+                        })?;
+
+                    if !auth_result.user_verified() {
+                        return Err(UsecaseError::Verification(
+                            VerificationError::ChallengeVerificationFailed,
+                        ));
+                    }
+
+                    // パスキー更新
+                    let _passkey = repository.passkey().update_credential(&auth_result).await?;
 
                     // チャレンジ発行
                     let (mut challenge, passkey_registration) = webauthn
-                        .start_passkey_registration(
-                            user_id,
-                            &user.email.clone(),
-                            &user.email.clone(),
-                            None,
-                        )
-                        .map_err(|_| UsecaseError::InternalServerError)?;
-
-                    // トークン発行
-                    let token = generate_random_bytes(WEBAUTHN_TOKEN_SIZE_IN_BYTE)
+                        .start_passkey_registration(user_id, &email, &email, None)
                         .map_err(|_| UsecaseError::InternalServerError)?;
 
                     // ステート定義
                     let state = serde_json::to_string(&PasskeyRegistrationRequestState {
                         user_id,
-                        email: user.email.clone(),
+                        email: email.clone(),
                         passkey_registration,
                     })
                     .map_err(|_| UsecaseError::InternalServerError)?
@@ -553,8 +649,10 @@ where
                     repository
                         .webauthn_request()
                         .create_request(
-                            token.clone(),
-                            REGISTRATION_INITIAL_STATUS,
+                            req.token.clone(),
+                            WebAuthnRequestKindAndStatus::Registration(
+                                RegistrationStatus::WaitingRegistration,
+                            ),
                             state,
                             TimeDelta::minutes(15),
                         )
@@ -570,7 +668,7 @@ where
                             selection
                         });
 
-                    Ok((token, challenge))
+                    Ok(challenge)
                 })
             })
             .await?;
@@ -608,7 +706,9 @@ where
 
                     // トークンは登録リクエストかつ認証待ちステータスである必要がある
                     if kind_and_status
-                        != WebAuthnRequestKindAndStatus::Registration(RegistrationStatus::Waiting)
+                        != WebAuthnRequestKindAndStatus::Registration(
+                            RegistrationStatus::WaitingRegistration,
+                        )
                     {
                         return Err(UsecaseError::Application(
                             ApplicationError::InconsistentData,

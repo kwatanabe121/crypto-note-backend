@@ -11,6 +11,7 @@ use crate::usecase::{
     service::dto::{
         user_session::SessionInfo,
         webauthn_request::{
+            AuthenticatePasskeyRegistrationRequest, AuthenticatePasskeyRegistrationResponse,
             FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
             StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
         },
@@ -50,6 +51,11 @@ pub trait AuthenticationServiceInterface {
         &mut self,
         user_id: Uuid,
     ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)>;
+
+    async fn authenticate_passkey_registration(
+        &mut self,
+        req: AuthenticatePasskeyRegistrationRequest,
+    ) -> Result<AuthenticatePasskeyRegistrationResponse>;
 
     async fn finish_passkey_registration(
         &mut self,

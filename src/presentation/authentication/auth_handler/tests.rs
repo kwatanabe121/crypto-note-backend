@@ -38,6 +38,7 @@ use crate::{
         service::dto::{
             user_session::SessionInfo,
             webauthn_request::{
+                AuthenticatePasskeyRegistrationRequest, AuthenticatePasskeyRegistrationResponse,
                 FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
                 StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
             },
@@ -100,6 +101,16 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
         user_id: Uuid,
     ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)> {
         self.lock().await.start_passkey_registration(user_id).await
+    }
+
+    async fn authenticate_passkey_registration(
+        &mut self,
+        req: AuthenticatePasskeyRegistrationRequest,
+    ) -> Result<AuthenticatePasskeyRegistrationResponse> {
+        self.lock()
+            .await
+            .authenticate_passkey_registration(req)
+            .await
     }
 
     async fn finish_passkey_registration(

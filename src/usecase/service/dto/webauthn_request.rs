@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use webauthn_rs::prelude::{
-    CreationChallengeResponse, PasskeyRegistration, PublicKeyCredential,
+    CreationChallengeResponse, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential,
 };
+use webauthn_rs_proto::RequestChallengeResponse;
 
 use crate::usecase::port::persistence::{
     authentication::webauthn_request_repository::WebAuthnRequestToken, dto::ByteArray,
@@ -30,6 +31,14 @@ pub struct SignupCompleteState {
 pub type AuthenticationRequestState = webauthn_rs::prelude::PasskeyAuthentication;
 
 /// パスキー登録リクエストの認証待ちステート
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PasskeyRegistrationWaitingAuthenticationState {
+    pub user_id: Uuid,
+    pub email: String,
+    pub passkey_authentication: PasskeyAuthentication,
+}
+
+/// パスキー登録リクエストの登録待ちステート
 pub type PasskeyRegistrationRequestState = SignupWaitingAuthenticationState;
 
 /// パスキー登録リクエストの完了ステート
@@ -59,7 +68,13 @@ pub struct FinishAuthenticationRequest {
 }
 
 /// パスキー追加開始APIのレスポンス
-pub type StartPasskeyRegistrationResponse = CreationChallengeResponse;
+pub type StartPasskeyRegistrationResponse = RequestChallengeResponse;
+
+/// パスキー追加処理認証APIのレスポンス
+pub type AuthenticatePasskeyRegistrationResponse = CreationChallengeResponse;
+
+/// パスキー追加処理認証APIのリクエスト
+pub type AuthenticatePasskeyRegistrationRequest = FinishAuthenticationRequest;
 
 /// パスキー追加完了APIのリクエスト
 pub struct FinishPasskeyRegistrationRequest {
