@@ -648,13 +648,12 @@ where
                     // WebAuthnリクエストをDBに登録
                     repository
                         .webauthn_request()
-                        .create_request(
+                        .update_request(
                             req.token.clone(),
-                            WebAuthnRequestKindAndStatus::Registration(
+                            Some(WebAuthnRequestKindAndStatus::Registration(
                                 RegistrationStatus::WaitingRegistration,
-                            ),
-                            state,
-                            TimeDelta::minutes(15),
+                            )),
+                            Some(state),
                         )
                         .await?;
 
