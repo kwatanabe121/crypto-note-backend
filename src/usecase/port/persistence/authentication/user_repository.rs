@@ -8,6 +8,7 @@ use crate::usecase::{
 
 pub enum UserIdentifierOption {
     Email(String),
+    UserId(Uuid),
 }
 
 #[cfg_attr(test, mockall::automock)]

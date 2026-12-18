@@ -29,6 +29,13 @@ pub trait TransactionalUserMasterKeyRepository {
         passkey_id: Uuid,
         key_wrap: ByteArray,
     ) -> Result<(UserMasterKey, UserMasterKeyWrap)>;
+
+    async fn add_user_master_key_wrap(
+        &mut self,
+        user_master_key_id: Uuid,
+        passkey_id: Uuid,
+        key_wrap: ByteArray,
+    ) -> Result<UserMasterKeyWrap>;
 }
 
 #[async_trait]
@@ -62,6 +69,21 @@ impl<T: TransactionalUserMasterKeyRepository + Send> TransactionalUserMasterKeyR
             &mut **self,
             id,
             user_id,
+            passkey_id,
+            key_wrap,
+        )
+        .await
+    }
+
+    async fn add_user_master_key_wrap(
+        &mut self,
+        user_master_key_id: Uuid,
+        passkey_id: Uuid,
+        key_wrap: ByteArray,
+    ) -> Result<UserMasterKeyWrap> {
+        <T as TransactionalUserMasterKeyRepository>::add_user_master_key_wrap(
+            &mut **self,
+            user_master_key_id,
             passkey_id,
             key_wrap,
         )

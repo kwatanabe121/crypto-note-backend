@@ -20,6 +20,7 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
     key_handler: Router,
     vault_handler: Router,
     session_handler: Router,
+    user_setting_handler: Router,
     auth_middleware_state: AuthMiddlewareState<A>,
     allowed_origin: String,
 ) -> Router {
@@ -39,6 +40,7 @@ pub fn create_handler<A: AuthenticationServiceInterface + Clone + Send + Sync + 
 
     Router::new()
         .nest("/vault", vault_handler)
+        .nest("/user_setting", user_setting_handler)
         .nest("/session", session_handler)
         .nest("/key", key_handler)
         .route_layer(require_authenticated_middleware)

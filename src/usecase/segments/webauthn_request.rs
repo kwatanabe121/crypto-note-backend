@@ -26,8 +26,11 @@ impl ToString for SignupStatus {
 /// 新規パスキー登録リクエストのステータス
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum RegistrationStatus {
-    /// チャレンジ発行済、クライアントからのレスポンス待ち
-    Waiting,
+    /// パスキー登録捜査のための認証待ち
+    WaitingAuthentication,
+
+    /// パスキー登録待ち
+    WaitingRegistration,
 
     /// 完了
     Completed,
@@ -36,7 +39,8 @@ pub enum RegistrationStatus {
 impl ToString for RegistrationStatus {
     fn to_string(&self) -> String {
         match self {
-            Self::Waiting => String::from("waiting"),
+            Self::WaitingAuthentication => String::from("waiting_authentication"),
+            Self::WaitingRegistration => String::from("waiting_registration"),
             Self::Completed => String::from("completed"),
         }
     }
@@ -80,7 +84,7 @@ pub const SIGNUP_INITIAL_STATUS: WebAuthnRequestKindAndStatus =
 
 /// 新規パスキー登録リクエストの初期ステータス
 pub const REGISTRATION_INITIAL_STATUS: WebAuthnRequestKindAndStatus =
-    WebAuthnRequestKindAndStatus::Registration(RegistrationStatus::Waiting);
+    WebAuthnRequestKindAndStatus::Registration(RegistrationStatus::WaitingAuthentication);
 
 /// 認証リクエストの初期ステータス
 pub const AUTHENTICATION_INITIAL_STATUS: WebAuthnRequestKindAndStatus =
@@ -123,14 +127,18 @@ impl WebAuthnRequestKindAndStatus {
             },
 
             "registration" => match &state[..] {
-                "waiting" => Ok(WebAuthnRequestKindAndStatus::Registration(
-                    RegistrationStatus::Waiting,
+                "waiting_authentication" => Ok(WebAuthnRequestKindAndStatus::Registration(
+                    RegistrationStatus::WaitingAuthentication,
+                )),
+                "waiting_registration" => Ok(WebAuthnRequestKindAndStatus::Registration(
+                    RegistrationStatus::WaitingRegistration,
                 )),
                 "completed" => Ok(WebAuthnRequestKindAndStatus::Registration(
                     RegistrationStatus::Completed,
                 )),
                 _ => error,
             },
+
             "authentication" => match &state[..] {
                 "waiting" => Ok(WebAuthnRequestKindAndStatus::Authentication(
                     AuthenticationStatus::Waiting,

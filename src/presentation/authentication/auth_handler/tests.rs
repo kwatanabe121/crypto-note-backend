@@ -9,6 +9,7 @@ use axum::{
 use axum_extra::extract::cookie::Cookie;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
+use uuid::Uuid;
 use webauthn_rs::prelude::{CreationChallengeResponse, RequestChallengeResponse};
 
 use crate::{
@@ -37,8 +38,9 @@ use crate::{
         service::dto::{
             user_session::SessionInfo,
             webauthn_request::{
-                FinishAuthenticationRequest, FinishSignupRequest, VerifyEmailRequest,
-                VerifyEmailResponse,
+                AuthenticatePasskeyRegistrationRequest, AuthenticatePasskeyRegistrationResponse,
+                FinishAuthenticationRequest, FinishPasskeyRegistrationRequest, FinishSignupRequest,
+                StartPasskeyRegistrationResponse, VerifyEmailRequest, VerifyEmailResponse,
             },
         },
     },
@@ -92,6 +94,30 @@ impl AuthenticationServiceInterface for Arc<Mutex<MockAuthenticationServiceInter
 
     async fn revoke_session(&mut self, session_token: UserSessionToken) -> Result<()> {
         self.lock().await.revoke_session(session_token).await
+    }
+
+    async fn start_passkey_registration(
+        &mut self,
+        user_id: Uuid,
+    ) -> Result<(WebAuthnRequestToken, StartPasskeyRegistrationResponse)> {
+        self.lock().await.start_passkey_registration(user_id).await
+    }
+
+    async fn authenticate_passkey_registration(
+        &mut self,
+        req: AuthenticatePasskeyRegistrationRequest,
+    ) -> Result<AuthenticatePasskeyRegistrationResponse> {
+        self.lock()
+            .await
+            .authenticate_passkey_registration(req)
+            .await
+    }
+
+    async fn finish_passkey_registration(
+        &mut self,
+        req: FinishPasskeyRegistrationRequest,
+    ) -> Result<UserSessionToken> {
+        self.lock().await.finish_passkey_registration(req).await
     }
 }
 
