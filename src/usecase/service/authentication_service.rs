@@ -532,8 +532,8 @@ where
                         .passkeys
                         .into_iter()
                         .filter_map(|passkey| match passkey.revoked_at {
-                            None => None,
-                            Some(_) => Some(passkey.cred_data),
+                            None => Some(passkey.cred_data),
+                            Some(_) => None,
                         })
                         .collect::<Vec<PasskeyCredData>>();
 
