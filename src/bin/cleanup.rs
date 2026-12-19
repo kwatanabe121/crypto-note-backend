@@ -19,6 +19,10 @@ use dotenvy::dotenv;
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 
 async fn handler(_: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
+    run_cleanup().await
+}
+
+async fn run_cleanup() -> Result<(), Error> {
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
 
@@ -85,5 +89,9 @@ async fn main() -> Result<(), Error> {
         .with_ansi(false)
         .init();
 
-    lambda_runtime::run(service_fn(handler)).await
+    match env::args().nth(1).as_deref() {
+        Some("--once") => run_cleanup().await,
+        None => lambda_runtime::run(service_fn(handler)).await,
+        Some(_) => Err("expected --once or no argument for Lambda".into()),
+    }
 }

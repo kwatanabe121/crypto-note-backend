@@ -37,6 +37,10 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
         .as_str()
         .expect("\"email\" not provided");
 
+    send_invite(email).await
+}
+
+async fn send_invite(email: &str) -> Result<(), Error> {
     // s3 client
     let builder = aws_config::defaults(BehaviorVersion::latest());
 
@@ -145,12 +149,23 @@ async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
         .await
         .expect("failed to start signup");
 
-    println!("mail is sent to {email}");
+    println!("invitation sent");
 
     Ok(())
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    lambda_runtime::run(service_fn(handler)).await
+    match env::args().nth(1).as_deref() {
+        Some("--once") => {
+            let email = env::var("INVITE_EMAIL")?;
+            let email = email.trim();
+            if email.is_empty() {
+                return Err("INVITE_EMAIL must not be empty".into());
+            }
+            send_invite(email).await
+        }
+        None => lambda_runtime::run(service_fn(handler)).await,
+        Some(_) => Err("expected --once or no argument for Lambda".into()),
+    }
 }
