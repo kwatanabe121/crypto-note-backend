@@ -27,11 +27,6 @@ use resend_rs::Resend;
 use webauthn_rs::prelude::Url;
 
 async fn handler(event: LambdaEvent<serde_json::Value>) -> Result<(), Error> {
-    #[cfg(debug_assertions)]
-    dotenv().ok();
-
-    content_payload_bucket();
-
     // email
     let email = event.payload["email"]
         .as_str()
@@ -156,16 +151,27 @@ async fn send_invite(email: &str) -> Result<(), Error> {
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    match env::args().nth(1).as_deref() {
+    #[cfg(debug_assertions)]
+    dotenv().ok();
+
+    content_payload_bucket();
+
+    let mut args = env::args().skip(1);
+
+    match args.next().as_deref() {
         Some("--once") => {
-            let email = env::var("INVITE_EMAIL")?;
+            let email = args.next().ok_or("email argument is required")?;
+            if args.next().is_some() {
+                return Err("too many arguments".into());
+            }
+
             let email = email.trim();
             if email.is_empty() {
-                return Err("INVITE_EMAIL must not be empty".into());
+                return Err("email must not be empty".into());
             }
             send_invite(email).await
         }
         None => lambda_runtime::run(service_fn(handler)).await,
-        Some(_) => Err("expected --once or no argument for Lambda".into()),
+        Some(_) => Err("usage: inivite --once <email>".into()),
     }
 }
