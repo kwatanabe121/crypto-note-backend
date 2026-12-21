@@ -5,7 +5,7 @@ on:
     branches:
       - github-actions
 
-premissions:
+permissions:
   id-token: write
 
 jobs:
