@@ -62,14 +62,14 @@ jobs:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SERVICE: ${{ vars.ECS_SERVICE }}
         run: |
-          TASK_DEFINITION_ARN=${aws ecs describe-service \
+          TASK_DEFINITION_ARN=$(aws ecs describe-services \
             --cluster "$ECS_CLUSTER" \
             --services "$ECS_SERVICE" \
             --query 'services[0].taskDefinition' \
-            --output text}
+            --output text)
 
           if [ -z "$TASK_DEFINITION_ARN" ] || [ "$TASK_DEFINITION_ARN" = "None" ]; then
-            echo "Faild to get current task definition"
+            echo "Failed to get current task definition"
             exit 1
           fi
 
@@ -83,7 +83,7 @@ jobs:
           container-name: ${{ vars.ECS_CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
 
-      - name: Deploy Amaozon ECS task definition
+      - name: Deploy Amazon ECS task definition
         id: deploy
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
