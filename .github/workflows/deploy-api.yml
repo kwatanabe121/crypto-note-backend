@@ -1,0 +1,14 @@
+name: Deploy API
+
+on:
+  push:
+    branches:
+      - github-actions
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Show commit SHA
+        run: echo "$GITHUB_SHA"
