@@ -5,6 +5,9 @@ on:
     branches:
       - github-actions
 
+premissions:
+  id-token: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
